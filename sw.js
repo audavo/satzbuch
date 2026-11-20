@@ -1,5 +1,5 @@
 /* Satzbuch service worker: app works offline, updates arrive on the next start. */
-const CACHE = 'satzbuch-v1';
+const CACHE = 'satzbuch-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'guides.js', 'vendor/zxing.min.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'

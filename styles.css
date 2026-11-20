@@ -415,3 +415,29 @@ body.sheet-open { overflow: hidden; }
 /* Data & backup sheet */
 .data-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .off-note { font-size: 0.75rem; color: var(--muted); }
+
+/* Food entry detail */
+.food-open { background: none; border: 0; padding: 0; margin: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+.food-open:hover .food-name { color: var(--accent); }
+.nut-table-wrap { overflow-x: auto; }
+.nut-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.nut-table th { text-align: left; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.nut-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); }
+.nut-table td.num, .nut-table th:not(:first-child) { text-align: right; }
+.nut-table tr:last-child td { border-bottom: 0; }
+
+/* Workout feedback */
+.fb-ex { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 5px; min-width: 0; }
+.fb-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fb-head h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trend { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.trend.up { background: var(--good-soft); color: var(--good); }
+.trend.same { background: var(--surface-2); color: var(--muted); }
+.trend.down { background: var(--bad-soft); color: var(--bad); }
+.trend.new { background: var(--accent-soft); color: var(--accent); }
+.trend.pr { background: var(--warn); color: #fff; }
+.fb-next { font-size: 0.88rem; background: var(--accent-soft); border-radius: var(--r-sm); padding: 7px 10px; display: grid; gap: 2px; }
+.fb-next span { font-size: 0.78rem; color: var(--muted); }
+.fb-tips { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: 0.9rem; }
+.tile .pos { color: var(--good); font-weight: 600; }
+.tile .neg { color: var(--bad); font-weight: 600; }
