@@ -1,0 +1,437 @@
+/* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
+'use strict';
+
+const APP_VERSION = '2.0.0';
+const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
+function render() {
+  const fn = VIEWS[S.view] || viewTraining;
+  app.innerHTML = fn();
+  const navView = S.view === 'erstellen' ? 'plan' : S.view === 'auswertung' ? 'verlauf' : S.view;
+  document.querySelectorAll('[data-nav]').forEach((b) => { if (b.dataset.nav === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  renderRest(); renderSheet(); renderEntry();
+}
+function go(view) {
+  if (S.view !== view) {
+    stopLiveScan();
+    if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; window.scrollTo(0, 0);
+  }
+  try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
+  render();
+}
+function renderRest() {
+  const bar = $('#restbar');
+  if (!restT || !S.active) { bar.hidden = true; return; }
+  const left = (restT.end - Date.now()) / 1000;
+  bar.hidden = false;
+  $('#rest-time').textContent = fmtTime(Math.ceil(left));
+  $('#rest-label').textContent = 'Pause · danach ' + restT.label;
+  $('#rest-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, left / restT.total))})`;
+}
+function tick() {
+  if (S.active) { const el = document.getElementById('elapsed'); if (el) el.textContent = fmtTime((Date.now() - S.active.startedAt) / 1000); }
+  if (restT) { if (Date.now() >= restT.end) { restT = null; beep(); } renderRest(); }
+}
+function setRestAfter(e, idx) {
+  const a = S.active, exIdx = a.exercises.indexOf(e);
+  const remaining = e.sets.some((x) => !x.done);
+  let nextEx = remaining ? e : a.exercises.slice(exIdx + 1).find((x) => x.sets.some((y) => !y.done));
+  const partner = e.ss ? a.exercises[exIdx + 1] : null;
+  const prevSs = exIdx > 0 && a.exercises[exIdx - 1].ss ? a.exercises[exIdx - 1] : null;
+  if (prevSs && prevSs.sets.some((x) => !x.done)) nextEx = prevSs;
+  if (partner && partner.sets.some((x) => !x.done)) restT = null;
+  else if (nextEx && e.target.rest) restT = { end: Date.now() + e.target.rest * 1000, total: e.target.rest, label: nextEx === e ? `${e.name}, Satz ${e.sets.findIndex((x) => !x.done) + 1}` : nextEx.name };
+  else restT = null;
+  const nx = e.sets[idx + 1];
+  if (nx && !nx.done) ['w', 'd'].forEach((f) => { if (nx[f] === '' && e.sets[idx][f] !== '') nx[f] = e.sets[idx][f]; });
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click', (ev) => {
+  const nav = ev.target.closest('[data-nav]');
+  if (nav) { go(nav.dataset.nav); return; }
+  const b = ev.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const a = b.dataset.act, ds = b.dataset;
+  const p = curPlan();
+  switch (a) {
+    case 'go': go(ds.to); break;
+    case 'go-create': S.ui.tab = ds.tab || 'new'; if (S.gen && S.gen.status !== 'running') S.gen = null; go('erstellen'); break;
+    case 'gen-tab': S.ui.tab = ds.tab; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break;
+    case 'set-type': { const t = typeOf(ds.val); S.form.type = t.id; S.form.goal = t.goals[0].id; const eq = TYPE_EQUIP[t.id] || []; if (eq.length && !eq.includes(S.form.equipment)) S.form.equipment = eq[0]; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break; }
+    case 'chip': {
+      const g = ds.group;
+      if (ds.multi) { const arr = S.form[g]; const i = arr.indexOf(ds.val); if (i >= 0) arr.splice(i, 1); else arr.push(ds.val); } else S.form[g] = ds.val;
+      render(); break;
+    }
+    case 'set-ab': S.form.ab = ds.val === '1'; render(); break;
+    case 'gen-run': runGen('new'); break;
+    case 'import-run': runGen('import'); break;
+    case 'gen-stop': if (S.gen && S.gen.ctl) S.gen.ctl.abort(); S.gen = null; render(); break;
+    case 'gen-discard': S.gen = null; render(); break;
+    case 'gen-accept': {
+      if (!S.gen || !S.gen.result) break;
+      const np = S.gen.result; np.createdAt = Date.now();
+      if (S.gen.kind !== 'import') S.profile = clone(Object.assign({}, S.form, { importText: undefined, updatedAt: Date.now() }));
+      S.gen = null; S.ui.edit = false; addPlan(np); S.ui.flash = `„${np.name}“ ist jetzt dein aktiver Plan.`; go('training'); break;
+    }
+    case 'example-load': { const np = normalizePlan(clone(EXAMPLE_PLAN), 'example', 'bodybuilding'); addPlan(np); go('training'); break; }
+    case 'manual-plan': {
+      const np = { id: uid(), source: 'manual', type: S.form.type || 'bodybuilding', createdAt: Date.now(), name: 'Mein Trainingsplan', summary: '', progression: '', weeks: 6, days: [{ id: uid(), name: 'Tag A', week: '', focus: '', exercises: [normEx({ name: 'Übung 1' })] }] };
+      addPlan(np); S.ui.edit = true; go('plan'); break;
+    }
+    case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
+    case 'start-day': startWorkout(ds.plan, ds.day); break;
+    case 'day-toggle': S.ui.openDays[ds.day] = !S.ui.openDays[ds.day]; render(); break;
+    case 'set-done': {
+      ensureAudio();
+      const e = findEx(ds.ex); if (!e) break;
+      const i = +ds.i, s = e.sets[i];
+      if (!s.done) {
+        const missing = completeSet(e, i);
+        if (missing) { render(); const inp = document.getElementById(missing); if (inp) inp.focus(); break; }
+        s.done = true; setRestAfter(e, i);
+      } else s.done = false;
+      save(); render(); break;
+    }
+    case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
+    case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } e.sets.splice(i, 1); save(); render(); break; }
+    case 'add-ex-session': {
+      const name = str(S.ui.newEx); if (!name) { const inp = document.getElementById('new-ex'); if (inp) inp.focus(); break; }
+      const mode = detectMode(name, ''), reps = mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-12';
+      S.active.exercises.push(buildActiveEx({ name, mode, sets: mode === 'strecke' ? 1 : 3, reps, rpe: 8, rest: 90, notes: '' }, planById(S.active.planId)));
+      S.ui.newEx = ''; save(); render(); break;
+    }
+    case 'finish-ask': S.ui.confirm = { kind: 'finish' }; render(); break;
+    case 'discard-ask': S.ui.confirm = { kind: 'discard' }; render(); break;
+    case 'finish-confirm': finishWorkout(); break;
+    case 'discard-confirm': S.active = null; restT = null; S.ui.confirm = null; save(); releaseWake(); window.scrollTo(0, 0); render(); break;
+    case 'confirm-cancel': S.ui.confirm = null; render(); break;
+    case 'rest-plus': if (restT) { restT.end += 15000; restT.total += 15; renderRest(); } break;
+    case 'rest-skip': restT = null; renderRest(); break;
+    /* plan editing (selected plan) */
+    case 'edit-toggle': S.ui.edit = !S.ui.edit; S.ui.confirm = null; if (!S.ui.edit && p) { sortDays(p); save(); } render(); break;
+    case 'ex-add': { const d = p && p.days.find((x) => x.id === ds.day); if (!d) break; d.exercises.push(normEx({ name: 'Neue Übung' })); save(); render(); const inp = document.getElementById('en-' + d.exercises[d.exercises.length - 1].id); if (inp) { inp.focus(); inp.select(); } break; }
+    case 'ex-del': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; d.exercises = d.exercises.filter((e) => e.id !== ds.ex); save(); render(); break; }
+    case 'ex-move': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; const i = d.exercises.findIndex((e) => e.id === ds.ex), j = i + Number(ds.dir); if (j < 0 || j >= d.exercises.length) break; const [m] = d.exercises.splice(i, 1); d.exercises.splice(j, 0, m); save(); render(); break; }
+    case 'day-add': { if (!p) break; const lastDay = p.days[p.days.length - 1]; p.days.push({ id: uid(), name: 'Neuer Tag', week: lastDay ? lastDay.week || '' : '', focus: '', exercises: [normEx({ name: 'Neue Übung' })] }); save(); render(); break; }
+    case 'day-del': if (p) { p.days = p.days.filter((d) => d.id !== ds.day); save(); render(); } break;
+    case 'plan-del-ask': S.ui.confirm = { kind: 'plan-del' }; render(); break;
+    case 'plan-del-confirm': if (p) { S.plans = S.plans.filter((x) => x.id !== p.id); S.sel = S.plans[0] ? S.plans[0].id : null; } S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
+    /* exercise sheet */
+    case 'ex-open': { let ctx = { kind: 'view' }; try { ctx = JSON.parse(ds.ctx || '{}'); } catch (e) { /* keep view */ } openEx(ds.name, ds.hint, ctx, ds.tab); break; }
+    case 'ex-tab': if (S.ui.exs) { S.ui.exs.tab = ds.tab; render(); } break;
+    case 'ex-close': { const nm = S.ui.exs && S.ui.exs.name; S.ui.exs = null; render(); const back = nm && [...document.querySelectorAll('[data-act="ex-open"]')].find((x) => x.dataset.name === nm); if (back) back.focus(); break; }
+    case 'ex-explain': explainAI(); break;
+    case 'swap-ai': swapAI(); break;
+    case 'swap-scope': if (S.ui.exs) { S.ui.exs.scope = ds.val; render(); } break;
+    case 'swap-pick': applySwap(ds.name); break;
+    case 'swap-custom': applySwap(S.ui.exs && S.ui.exs.custom); break;
+    /* nutrition */
+    case 'nut-view': S.ui.nutView = ds.v; S.ui.nutAdd = null; S.ui.goalEdit = false; if (ds.v === 'woche') S.ui.nutWeek = weekStart(keyToDate(S.ui.nutDate).getTime()); if (ds.v === 'monat') S.ui.nutMonth = S.ui.nutDate.slice(0, 7); render(); break;
+    case 'nut-day': { const nk = shiftKey(S.ui.nutDate, Number(ds.dir)); if (nk <= dayKey(Date.now())) { S.ui.nutDate = nk; S.ui.nutAdd = null; render(); } break; }
+    case 'nut-today': S.ui.nutDate = dayKey(Date.now()); S.ui.nutAdd = null; render(); break;
+    case 'nut-week': { const nw = weekStart(S.ui.nutWeek + Number(ds.dir) * 7 * DAY + 12 * 3600e3); if (nw <= weekStart(Date.now())) { S.ui.nutWeek = nw; render(); } break; }
+    case 'nut-month': { const [y, m] = (S.ui.nutMonth || dayKey(Date.now()).slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 1 + Number(ds.dir), 1); if (d.getTime() <= Date.now()) { S.ui.nutMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; render(); } break; }
+    case 'nut-goto': S.ui.nutDate = ds.k; S.ui.nutView = 'tag'; S.ui.nutAdd = null; window.scrollTo(0, 0); render(); break;
+    case 'nut-add': if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = { meal: ds.meal, step: 'menu' }; render(); break;
+    case 'nut-close': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = null; render(); break;
+    case 'nut-step': {
+      const na = S.ui.nutAdd; if (!na) break;
+      na.step = ds.step; na.error = null;
+      if (ds.step === 'manual') na.manual = na.manual || { name: '', amount: '100', kcal: '', protein: '', carbs: '', fat: '' };
+      render();
+      const focusId = { describe: 'nut-text', foods: 'food-q', manual: 'mn-name' }[ds.step];
+      if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+      break;
+    }
+    case 'busy-cancel': { const na = S.ui.nutAdd; if (!na) break; if (na.ctl) na.ctl.abort(); backFromBusy(na, null); break; }
+    case 'scan': startLiveScan(); break;
+    case 'scan-cancel': stopLiveScan(); if (S.ui.nutAdd) { S.ui.nutAdd.step = 'menu'; render(); } break;
+    case 'scan-manual': { stopLiveScan(); const na = S.ui.nutAdd; if (!na) break; na.step = 'scan-fail'; na.error = null; render(); const el = document.getElementById('ean-in'); if (el) el.focus(); break; }
+    case 'scan-photo': { stopLiveScan(); const inp = $('#file-barcode'); inp.value = ''; inp.click(); break; }
+    case 'label-photo': readLabel(true); break;
+    case 'meal-photo': estimateMeal(true); break;
+    case 'ean-lookup': handleEan(S.ui.nutAdd && S.ui.nutAdd.eanInput); break;
+    case 'barcode-ai': readBarcodeAI(); break;
+    case 'product-new': { const na = S.ui.nutAdd; if (!na) break; na.draft = emptyDraft(''); na.draft.id = 'f' + uid(); na.labelRead = false; na.step = 'new-product'; render(); break; }
+    case 'food-edit': { const na = S.ui.nutAdd; if (!na || !na.food) break; na.draft = draftFrom(na.food); na.labelRead = false; na.step = 'new-product'; render(); break; }
+    case 'food-pick': { const f = S.nut.foods[ds.id]; if (f) openAmount(f); break; }
+    case 'product-save': {
+      const na = S.ui.nutAdd; if (!na || !na.draft) break;
+      const d = na.draft, kcal = num(d.per100.kcal);
+      if (kcal == null) { na.error = 'Trag mindestens die Kalorien pro 100 ' + d.unit + ' ein.'; render(); break; }
+      const id = d.id || d.ean || 'f' + uid(), old = S.nut.foods[id] || {};
+      const per100 = {}; NUTRIENTS.forEach(([nk]) => { per100[nk] = num(d.per100[nk]); }); per100.kcal = kcal;
+      ['protein', 'carbs', 'fat'].forEach((nk) => { if (per100[nk] == null) per100[nk] = 0; });
+      const food = { id, ean: d.ean || '', name: str(d.name) || (d.ean ? 'Produkt ' + d.ean : 'Lebensmittel'), brand: str(d.brand), unit: d.unit === 'ml' ? 'ml' : 'g', portion: num(d.portion), per100, lastAmount: old.lastAmount || null, usedAt: Date.now(), uses: old.uses || 0 };
+      S.nut.foods[id] = food; save(); na.labelRead = false; openAmount(food); break;
+    }
+    case 'amount-quick': { const na = S.ui.nutAdd; if (!na) break; na.amount = fmt(Number(ds.val)); render(); break; }
+    case 'amount-add': {
+      const na = S.ui.nutAdd; if (!na || !na.food) break;
+      const amt = num(na.amount); if (!amt || amt <= 0) { na.error = 'Gib eine Menge größer als 0 ein.'; render(); break; }
+      const f = na.food, v = scaleFood(f, amt), day = ensureDay(S.ui.nutDate);
+      day.entries.push(Object.assign({ id: uid(), meal: na.meal, name: f.name, amount: amt, unit: f.unit || 'g', foodId: f.id, ts: Date.now() }, v));
+      f.lastAmount = amt; f.usedAt = Date.now(); f.uses = (f.uses || 0) + 1;
+      save(); S.ui.nutAdd = null; render(); break;
+    }
+    case 'estimate-run': estimateMeal(null); break;
+    case 'est-del': { const na = S.ui.nutAdd; if (!na || !na.items) break; na.items.splice(Number(ds.i), 1); render(); break; }
+    case 'est-add': {
+      const na = S.ui.nutAdd; if (!na || !na.items || !na.items.length) break;
+      const day = ensureDay(S.ui.nutDate);
+      na.items.forEach((it) => day.entries.push({ id: uid(), meal: na.meal, name: it.name, amount: it.grams || null, unit: 'g', kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, estimated: true, ts: Date.now() }));
+      save(); S.ui.nutAdd = null; render(); break;
+    }
+    case 'manual-add': {
+      const na = S.ui.nutAdd; if (!na || !na.manual) break;
+      const m = na.manual;
+      if (!str(m.name) || num(m.kcal) == null) { na.error = 'Name und Kalorien sind nötig.'; render(); break; }
+      ensureDay(S.ui.nutDate).entries.push({ id: uid(), meal: na.meal, name: str(m.name), amount: num(m.amount), unit: 'g', kcal: Math.round(num(m.kcal)), protein: r1(num(m.protein) || 0), carbs: r1(num(m.carbs) || 0), fat: r1(num(m.fat) || 0), ts: Date.now() });
+      save(); S.ui.nutAdd = null; render(); break;
+    }
+    case 'entry-del': { const day = S.nut.days[S.ui.nutDate]; if (!day) break; day.entries = day.entries.filter((e) => e.id !== ds.id); if (S.ui.entry && S.ui.entry.id === ds.id) S.ui.entry = null; save(); render(); break; }
+    case 'entry-open': { const e = findEntry(ds.id); if (!e) break; S.ui.entry = { id: e.id, amount: e.amount ? fmt(e.amount) : '', meal: e.meal }; render(); break; }
+    case 'entry-close': S.ui.entry = null; render(); break;
+    case 'entry-save': {
+      const u = S.ui.entry, e = u && findEntry(u.id); if (!e) break;
+      const food = e.foodId ? S.nut.foods[e.foodId] : null, amt = num(u.amount);
+      if ((food || e.amount) && (!amt || amt <= 0)) break;
+      if (amt && amt !== e.amount) {
+        if (food) Object.assign(e, scaleFood(food, amt)); else if (e.amount) Object.assign(e, scaleEntry(e, amt));
+        e.amount = amt; if (food) food.lastAmount = amt;
+      }
+      e.meal = u.meal || e.meal;
+      save(); S.ui.entry = null; render(); break;
+    }
+    case 'off-search': offSearch(); break;
+    case 'off-pick': { const st = S.ui.offRes, f = st && st.items[Number(ds.i)]; if (!f) break; const food = S.nut.foods[f.id] || f; food.usedAt = Date.now(); S.nut.foods[food.id] = food; save(); openAmount(food); break; }
+    case 'water': { const day = ensureDay(S.ui.nutDate); day.water = Math.max(0, (day.water || 0) + Number(ds.ml)); saveSoon(); render(); break; }
+    case 'goal-edit': S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); break;
+    case 'goal-cancel': S.ui.goalEdit = false; render(); break;
+    case 'goal-calc': {
+      const d = S.ui.goalDraft; if (!d) break;
+      const w = num(d.weight), h = num(d.height), age = num(d.age);
+      d.open = true;
+      if (!w || !h || !age) { d.error = 'Für die Berechnung brauche ich Gewicht, Größe und Alter.'; render(); break; }
+      const bmr = 10 * w + 6.25 * h - 5 * age + (d.sex === 'w' ? -161 : 5);
+      const kcal = Math.round((bmr * Number(d.activity) + (d.target === 'abnehmen' ? -450 : d.target === 'aufbauen' ? 250 : 0)) / 10) * 10;
+      const protein = Math.round(w * (d.target === 'abnehmen' ? 2.2 : d.target === 'aufbauen' ? 2.0 : 1.8)), fat = Math.round(w * 0.9);
+      d.kcal = String(kcal); d.protein = String(protein); d.fat = String(fat);
+      d.carbs = String(Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)));
+      d.water = String(Math.max(2000, Math.round((w * 35) / 250) * 250));
+      d.error = null; render(); break;
+    }
+    case 'goal-save': {
+      const d = S.ui.goalDraft; if (!d) break;
+      const vals = { kcal: num(d.kcal), protein: num(d.protein), carbs: num(d.carbs), fat: num(d.fat), water: num(d.water) };
+      if (!vals.kcal || vals.kcal < 800) { d.error = 'Trag ein Kalorienziel von mindestens 800 kcal ein.'; render(); break; }
+      ['protein', 'carbs', 'fat'].forEach((nk) => { vals[nk] = Math.max(0, Math.round(vals[nk] || 0)); });
+      vals.water = Math.max(500, Math.round(vals.water || 3000)); vals.kcal = Math.round(vals.kcal);
+      vals.body = { weight: num(d.weight), height: num(d.height), age: num(d.age), sex: d.sex, activity: d.activity, target: d.target };
+      S.nut.goals = vals; save(); S.ui.goalEdit = false; render(); break;
+    }
+    /* history & feedback */
+    case 'feedback-open': S.ui.feedbackId = ds.id; go('auswertung'); break;
+    case 'coach-run': runCoach(ds.id); break;
+    case 'hist-toggle': S.ui.openHist = S.ui.openHist === ds.id ? null : ds.id; S.ui.confirm = null; render(); break;
+    case 'hist-del-ask': S.ui.confirm = { kind: 'hist-del', id: ds.id }; render(); break;
+    case 'hist-del-confirm': S.workouts = S.workouts.filter((w) => w.id !== ds.id); S.ui.confirm = null; save(); render(); break;
+    /* Claude chat bridge */
+    case 'bridge-copy': {
+      const j = bridgeJob; if (!j) break;
+      const done = () => { if (bridgeJob === j) { j.copied = true; renderBridge(); } };
+      const fallback = () => { const det = document.querySelector('#bridge details'); if (det) det.open = true; const ta = document.getElementById('bridge-prompt'); if (ta) { ta.focus(); ta.select(); } };
+      try { navigator.clipboard.writeText(j.prompt).then(done, fallback); } catch (e) { fallback(); }
+      break;
+    }
+    case 'bridge-paste': {
+      const j = bridgeJob; if (!j) break;
+      const fail = () => { if (bridgeJob === j) { j.error = 'Einfügen ging nicht automatisch. Tipp lange ins Feld und wähle „Einfügen“.'; renderBridge(); } };
+      try { navigator.clipboard.readText().then((t) => { if (bridgeJob === j) { j.answer = t; j.error = null; renderBridge(); } }, fail); } catch (e) { fail(); }
+      break;
+    }
+    case 'bridge-apply': {
+      const j = bridgeJob; if (!j) break;
+      const v = parseLoose(j.answer);
+      if (v == null || typeof v !== 'object') { j.error = 'In der Antwort sind keine lesbaren Daten. Kopiere Claudes ganze Antwort und füge sie noch einmal ein.'; renderBridge(); break; }
+      bridgeJob = null; renderBridge(); j.resolve(v); break;
+    }
+    case 'bridge-cancel': closeBridge(); break;
+    /* data & backup */
+    case 'data-open': S.ui.data = { msg: null, err: false, pending: null }; renderData(); break;
+    case 'data-close': S.ui.data = null; renderData(); break;
+    case 'backup-export': exportBackup(); break;
+    case 'backup-pick': { const inp = $('#file-backup'); inp.value = ''; inp.click(); break; }
+    case 'backup-discard': if (S.ui.data) { S.ui.data.pending = null; renderData(); } break;
+    case 'backup-apply': {
+      const d = S.ui.data; if (!d || !d.pending) break;
+      applyData(d.pending.data); lsWrite();
+      d.pending = null; d.msg = 'Backup geladen.'; d.err = false;
+      render(); renderData(); break;
+    }
+  }
+});
+
+/* ---------- inputs ---------- */
+function onBind(ev) {
+  const el = ev.target; const kind = el.dataset && el.dataset.bind; if (!kind) return;
+  const ds = el.dataset, v = el.type === 'checkbox' ? el.checked : el.value;
+  const p = curPlan();
+  if (kind === 'set') { const e = findEx(ds.ex); if (!e) return; e.sets[+ds.i][ds.f] = v; saveSoon(); }
+  else if (kind === 'form') S.form[ds.f] = v;
+  else if (kind === 'nutf') { if (S.ui.nutAdd) S.ui.nutAdd[ds.f] = v; }
+  else if (kind === 'bridge') { if (bridgeJob) bridgeJob.answer = v; }
+  else if (kind === 'draft') { const na = S.ui.nutAdd; if (na && na.draft) { na.draft[ds.f] = v; if (ds.f === 'unit' && ev.type === 'change') render(); } }
+  else if (kind === 'draft100') { const na = S.ui.nutAdd; if (na && na.draft) na.draft.per100[ds.f] = v; }
+  else if (kind === 'manual') { const na = S.ui.nutAdd; if (na && na.manual) na.manual[ds.f] = v; }
+  else if (kind === 'goal') { if (S.ui.goalDraft) S.ui.goalDraft[ds.f] = v; }
+  else if (kind === 'foodq') { S.ui.foodQuery = v; refreshFoodResults(); }
+  else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
+  else if (kind === 'exnote') {
+    const x = S.ui.exs; if (!x) return;
+    const k = exSlug(x.name), t = String(v);
+    if (str(t)) S.exnotes[k] = { name: x.name, text: t, at: Date.now() }; else delete S.exnotes[k];
+    saveSoon();
+  }
+  else if (kind === 'entry') {
+    if (!S.ui.entry) return;
+    S.ui.entry[ds.f] = v;
+    if (ds.f === 'amount') { const e = findEntry(S.ui.entry.id), box = document.getElementById('entry-rows'); if (e && box) box.innerHTML = entryRows(e, e.foodId ? S.nut.foods[e.foodId] : null, v); }
+  }
+  else if (kind === 'nutAmount') {
+    const na = S.ui.nutAdd; if (!na || !na.food) return;
+    na.amount = v;
+    const pv = document.getElementById('amount-preview'), sv = scaleFood(na.food, num(v) || 0);
+    if (pv) pv.textContent = `= ${fmt(sv.kcal, 0)} kcal · ${macroText(sv)}`;
+  }
+  else if (kind === 'ui') S.ui[ds.f] = v;
+  else if (kind === 'prog') { if (ev.type === 'change') { S.ui.progEx = v; render(); } }
+  else if (kind === 'plan' && p) {
+    if (ds.f === 'weeks') { const n = parseInt(v, 10); if (n >= 1 && n <= 52) { p.weeks = n; if (ev.type === 'change') render(); } }
+    else if (ds.f === 'startDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) p.startDate = keyToDate(v).getTime(); }
+    else if (ds.f === 'scale') { p.scale = v === 'rir' ? 'rir' : 'rpe'; if (ev.type === 'change') render(); }
+    else if (ds.f === 'type') { if (TYPES.some((t) => t.id === v)) p.type = v; if (ev.type === 'change') render(); }
+    else if (ds.f === 'repeat') p.repeat = !!v;
+    else p[ds.f] = v;
+    saveSoon();
+  } else if (kind === 'rir' && p) {
+    if (!Array.isArray(p.rir)) p.rir = [];
+    const i = Number(ds.i), s = String(v).trim().replace(',', '.');
+    while (p.rir.length <= i) p.rir.push(null);
+    p.rir[i] = !parseRir(s) ? null : /^\d+(\.\d+)?$/.test(s) ? Number(s) : s.toUpperCase() === 'D' ? 'D' : s;
+    saveSoon();
+  } else if (kind === 'day' && p) { const d = p.days.find((x) => x.id === ds.day); if (d) { d[ds.f] = ds.f === 'week' ? String(v).trim().toUpperCase().slice(0, 3) : v; saveSoon(); } }
+  else if (kind === 'ex' && p) {
+    const { ex } = findPlanEx(p.id, ds.day, ds.ex); if (!ex) return;
+    if (ds.f === 'sets') { const n = parseInt(v, 10); if (n >= 1 && n <= 20) ex.sets = n; }
+    else if (ds.f === 'rest') { const n = parseInt(v, 10); if (n >= 0 && n <= 900) ex.rest = n; }
+    else if (ds.f === 'rpe') { const n = num(v); const r = n == null ? null : isRir(p) && modeOf(ex) === 'kraft' ? 10 - n : n; if (r != null && r >= 1 && r <= 10) ex.rpe = r; }
+    else if (ds.f === 'mode') { if (MODES.some((m) => m.id === v)) { ex.mode = v; if (ev.type === 'change') render(); } }
+    else if (ds.f === 'name') { ex.name = v; if (ev.type === 'change') { const m = detectMode(v, ex.reps); if (m !== ex.mode) { ex.mode = m; render(); } } }
+    else ex[ds.f] = v;
+    saveSoon();
+  }
+}
+document.addEventListener('input', onBind);
+document.addEventListener('change', (ev) => { const t = ev.target; if (t.tagName === 'SELECT' || (t.dataset && t.dataset.bind === 'ex' && t.dataset.f === 'name')) onBind(ev); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    if (bridgeJob) { ev.preventDefault(); closeBridge(); return; }
+    if (S.ui.data) { ev.preventDefault(); S.ui.data = null; renderData(); return; }
+    if (scanReader) { ev.preventDefault(); stopLiveScan(); return; }
+    if (S.ui.exs) { ev.preventDefault(); const b = document.getElementById('ex-title-close'); if (b) b.click(); return; }
+    if (S.ui.entry) { ev.preventDefault(); S.ui.entry = null; render(); return; }
+  }
+  if (ev.key !== 'Enter') return;
+  const id = ev.target.id;
+  const clickAct = (act) => { ev.preventDefault(); const b = document.querySelector(`[data-act="${act}"]`); if (b) b.click(); };
+  if (id === 'new-ex') clickAct('add-ex-session');
+  else if (id === 'swap-custom') clickAct('swap-custom');
+  else if (id === 'ean-in') { ev.preventDefault(); handleEan(ev.target.value); }
+  else if (id === 'food-q') { ev.preventDefault(); ev.target.blur(); offSearch(); }
+  else if (id === 'nut-amount') clickAct('amount-add');
+});
+const pickFile = (id, fn) => $(id).addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f && S.ui.nutAdd) fn(f); });
+pickFile('#file-barcode', onBarcodeFile);
+pickFile('#file-label', readLabel);
+pickFile('#file-meal', estimateMeal);
+$('#file-backup').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f || !S.ui.data) return;
+  const d = S.ui.data;
+  f.text().then((t) => {
+    const obj = parseLoose(t);
+    if (!obj || obj.app !== 'satzbuch' || !obj.data) { d.msg = 'Das ist keine Satzbuch-Backup-Datei.'; d.err = true; d.pending = null; renderData(); return; }
+    const x = obj.data, plans = Array.isArray(x.plans) ? x.plans : x.plan ? [x.plan] : [];
+    const foods = x.nut && x.nut.foods ? Object.keys(x.nut.foods).length : 0;
+    d.pending = { data: x, summary: `${(x.workouts || []).length} Einheiten, ${plans.length === 1 ? 'Plan „' + plans[0].name + '“' : plans.length + ' Pläne'}, ${foods} Produkte` };
+    d.msg = null; d.err = false; renderData();
+  }, () => { d.msg = 'Die Datei ließ sich nicht lesen.'; d.err = true; renderData(); });
+});
+
+/* ---------- data & backup sheet ---------- */
+function exportPayload() { return { app: 'satzbuch', version: 2, exportedAt: new Date().toISOString(), data: dataPayload() }; }
+async function exportBackup() {
+  const d = S.ui.data; if (!d) return;
+  const name = `satzbuch-backup-${dayKey(Date.now())}.json`, text = JSON.stringify(exportPayload());
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Satzbuch-Backup' });
+      d.msg = 'Backup weitergegeben. Speicher es am besten in iCloud Drive („In Dateien sichern“).'; d.err = false; renderData(); return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a'); link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  d.msg = 'Backup gespeichert: ' + name; d.err = false; renderData();
+}
+function renderData() {
+  const el = $('#datasheet'), d = S.ui.data;
+  if (!d) { el.hidden = true; el.innerHTML = ''; syncSheetLock(); return; }
+  el.hidden = false; syncSheetLock();
+  const nDays = Object.values(S.nut.days).filter((x) => x && x.entries && x.entries.length).length;
+  el.innerHTML = `<div class="sheet-backdrop" data-act="data-close"></div>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="data-title">
+      ${sheetHead('Auf diesem Gerät', 'Daten & Backup', 'data-close', 'data-title')}
+      <div class="sheet-body">
+        <p class="small muted">Alle Daten liegen nur auf diesem iPhone. Speicher ab und zu ein Backup in iCloud Drive, damit nichts verloren geht, falls du die App löschst.</p>
+        <div class="tiles">
+          <div class="tile"><b>${S.plans.length}</b><span>${S.plans.length === 1 ? 'Plan' : 'Pläne'}</span></div>
+          <div class="tile"><b>${S.workouts.length}</b><span>Einheiten</span></div>
+          <div class="tile"><b>${nDays}</b><span>Ernährungstage</span></div>
+        </div>
+        ${d.msg ? `<p class="${d.err ? 'err' : 'copied'}">${esc(d.msg)}</p>` : ''}
+        <button class="btn primary" type="button" data-act="backup-export">Backup speichern</button>
+        <section class="stack"><h4>Backup laden</h4>
+          <p class="small muted">Ersetzt die Daten auf diesem Gerät.</p>
+          ${d.pending ? `<div class="confirm"><strong>Daten ersetzen?</strong><p class="small">${esc(d.pending.summary)}. Was jetzt auf diesem Gerät gespeichert ist, wird überschrieben.</p>
+            <div class="btn-row"><button class="btn danger solid" type="button" data-act="backup-apply">Ersetzen</button><button class="btn" type="button" data-act="backup-discard">Abbrechen</button></div></div>`
+          : '<button class="btn" type="button" data-act="backup-pick">Backup-Datei auswählen</button>'}
+        </section>
+        <p class="small muted">Satzbuch ${APP_VERSION} · Produktdaten von Open Food Facts (ODbL)</p>
+      </div>
+    </div>`;
+}
+
+/* ---------- boot ---------- */
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* not supported */ }
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== S.view) { S.view = h; S.ui.confirm = null; S.ui.exs = null; render(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !wakeLock) requestWake(); });
+(function boot() {
+  applyData(lsRead());
+  if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { ['w', 'r', 't', 'd', 'rpe'].forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
+  if (S.profile) ['type', 'goal', 'level', 'days', 'minutes', 'equipment', 'focus', 'ab', 'limits', 'notes'].forEach((k) => { if (S.profile[k] != null) S.form[k] = clone(S.profile[k]); });
+  if (S.form.level === 'erfahren') S.form.level = 'fortgeschritten';
+  if (!TYPES.some((t) => t.id === S.form.type)) S.form.type = 'bodybuilding';
+  if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
+  if (!Array.isArray(S.form.focus)) S.form.focus = [];
+  const dl = document.createElement('datalist'); dl.id = 'ex-catalog';
+  dl.innerHTML = [...new Set(CAT.exercises.map((e) => e.n))].sort((a, b) => a.localeCompare(b, 'de')).map((n) => `<option value="${esc(n)}"></option>`).join('');
+  document.body.appendChild(dl);
+  const h0 = (location.hash || '').slice(1);
+  S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : 'training';
+  render();
+  setInterval(tick, 500);
+})();

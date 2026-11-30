@@ -1,0 +1,994 @@
+/* Satzbuch training: plans, cycle logic, sessions, exercise sheet, feedback and progress. */
+'use strict';
+
+const EXAMPLE_PLAN = {
+  name: 'Ganzkörper 3×', type: 'bodybuilding', summary: 'Drei Ganzkörper-Einheiten pro Woche mit den wichtigsten Grundübungen. Gut als Start, bis du deinen eigenen Plan hast.',
+  progression: 'Doppelte Progression: Erreichst du in allen Sätzen das obere Ende der Wiederholungen, steigerst du beim nächsten Mal das Gewicht.',
+  weeks: 6,
+  days: [
+    { name: 'Tag A', focus: 'Ganzkörper, Schwerpunkt Kniebeuge & Drücken', exercises: [
+      { name: 'Kniebeuge (Langhantel)', sets: 3, reps: '6-8', rpe: 8, rest: 150, notes: 'Hüftbreit, Knie über die Zehen schieben, aufrechter Oberkörper.' },
+      { name: 'Bankdrücken (Langhantel)', sets: 3, reps: '6-8', rpe: 8, rest: 150 },
+      { name: 'Rudern vorgebeugt (Langhantel)', sets: 3, reps: '8-10', rpe: 8, rest: 120 },
+      { name: 'Rumänisches Kreuzheben', sets: 2, reps: '8-10', rpe: 7, rest: 120 },
+      { name: 'Seitheben (Kurzhantel)', sets: 3, reps: '12-15', rpe: 9, rest: 60 },
+      { name: 'Unterarmstütz (Plank)', sets: 3, reps: '30-45 s', rpe: 7, rest: 60, mode: 'zeit' } ] },
+    { name: 'Tag B', focus: 'Ganzkörper, Schwerpunkt Kreuzheben & Ziehen', exercises: [
+      { name: 'Kreuzheben (Langhantel)', sets: 3, reps: '5', rpe: 7.5, rest: 180, notes: 'Rücken neutral, Stange nah am Körper.' },
+      { name: 'Schulterdrücken (Kurzhantel)', sets: 3, reps: '8-10', rpe: 8, rest: 120 },
+      { name: 'Latzug', sets: 3, reps: '8-12', rpe: 8, rest: 90 },
+      { name: 'Ausfallschritte (Kurzhantel)', sets: 3, reps: '10-12', rpe: 8, rest: 90, notes: 'Wiederholungen pro Bein.' },
+      { name: 'Bizepscurls (Kurzhantel)', sets: 2, reps: '10-12', rpe: 9, rest: 60 },
+      { name: 'Trizepsdrücken am Kabel', sets: 2, reps: '10-12', rpe: 9, rest: 60 } ] },
+    { name: 'Tag C', focus: 'Ganzkörper, Schwerpunkt Beine & Oberkörper-Volumen', exercises: [
+      { name: 'Beinpresse', sets: 3, reps: '10-12', rpe: 8, rest: 120 },
+      { name: 'Schrägbankdrücken (Kurzhantel)', sets: 3, reps: '8-10', rpe: 8, rest: 120 },
+      { name: 'Klimmzüge (assistiert)', sets: 3, reps: '6-10', rpe: 8, rest: 120 },
+      { name: 'Hip Thrust', sets: 3, reps: '8-12', rpe: 8, rest: 90 },
+      { name: 'Face Pulls', sets: 3, reps: '12-15', rpe: 8, rest: 60 },
+      { name: 'Hängendes Beinheben', sets: 3, reps: '10-15', rpe: 8, rest: 60 } ] }
+  ]
+};
+
+/* ---------- plan generation via Claude ---------- */
+const JSON_SHAPE = '{"name":"Push/Pull/Beine A/B","summary":"2-3 Sätze, worum es im Plan geht","weeks":8,"progression":"1-2 Sätze, wie gesteigert wird und wann Deload ist","scale":"rir","rir":[3,3,2,2,"0-1","0-1","D"],"repeat":true,"days":[{"name":"Push A","week":"A","focus":"Brust, Schultern, Trizeps","exercises":[{"name":"Schrägbankdrücken (Kurzhantel)","mode":"kraft","sets":3,"reps":"6-8","rpe":8,"rest":150,"ss":false,"notes":"kurzer Hinweis oder leer"}]}]}';
+const RULES_SHARED = [
+  '- "mode" je Übung: "kraft" für Gewicht × Wiederholungen, "zeit" für Übungen auf Zeit (z. B. Plank, "reps": "45 s"), "strecke" für Laufen, Rudern, Rad, SkiErg, Sled, Farmers Carry usw. mit der Strecke in "reps" (z. B. "1000 m" oder "5 km").',
+  '- Supersätze als zwei aufeinanderfolgende Übungen: die erste bekommt "ss": true, beide einen Hinweis in "notes". Sonst "ss": false.',
+  '- Intensitätstechniken wie Dropset, Myo-Reps oder Rest-Pause gehören in "notes". Tempo- oder Pulsvorgaben (z. B. "Zone 2", "Pace 5:30 /km") ebenfalls.',
+  '- Pausen ("rest", Sekunden): schwere Grundübungen 150-180, Maschinen und Kabel 90-120, Isolation 60-75, Intervalle = Trab- oder Gehpause.',
+  '- Legt der Plan die Intensität pro Woche fest (z. B. Wiederholungen im Tank / RIR), setze "scale": "rir" und "rir" als Array mit einem Eintrag pro Woche: Zahl, Bereich wie "0-1" oder "D" für eine Deload-Woche. Beginnt der Zyklus danach von vorn, "repeat": true. Sonst "scale": "rpe", "rir": [] und "repeat": false.'
+];
+const TYPE_RULES = {
+  bodybuilding: '- Muskelaufbau: 6 bis 15 Wiederholungen, pro Muskel etwa 10 bis 20 harte Sätze pro Woche, Grund- und Isolationsübungen gemischt.',
+  kraft: '- Maximalkraft: Grundübungen (Kniebeuge, Bankdrücken, Kreuzheben, Schulterdrücken) mit 3 bis 6 Wiederholungen und langen Pausen, dazu Assistenzübungen mit 6 bis 12 Wiederholungen.',
+  hyrox: '- Hyrox-Vorbereitung: Laufen (Intervalle, Tempo, lockere lange Läufe), die 8 Stationen (SkiErg 1000 m, Sled Push 50 m, Sled Pull 50 m, Burpee Broad Jumps 80 m, Rudern 1000 m, Farmers Carry 200 m, Sandbag Lunges 100 m, Wall Balls 100 Wdh.) und Kraft. Mindestens eine Einheit pro Woche mit Laufen im Wechsel mit Stationen ("Compromised Running"). Fehlen Hyrox-Geräte, nimm passende Ersatzübungen.',
+  ausdauer: '- Ausdauer: Hauptsächlich lockere Einheiten im Grundlagenbereich (Zone 2), dazu ein bis zwei Intervall- oder Tempo-Einheiten pro Woche. Umfang langsam steigern, höchstens etwa 10 % pro Woche. Jede Einheit als Übungen: z. B. Einlaufen, Hauptteil (Intervalle "6 × 800 m" als 6 Sätze mit "reps": "800 m"), Auslaufen. Ein bis zwei kurze Kraft- oder Stabilisationsübungen sind erlaubt.',
+  functional: '- Functional Training: Ganzkörper, Kraftausdauer, Zirkel und Intervalle. Mische Kraftübungen ("kraft"), Übungen auf Zeit ("zeit") und kurze Cardio-Abschnitte ("strecke").',
+  mobility: '- Mobilität: Dehn- und Mobilisationsübungen, meist "mode": "zeit" (z. B. "45 s" pro Seite), ruhige Intensität (RPE 5 bis 6), kurze Pausen.'
+};
+
+function genPrompt(f) {
+  const t = typeOf(f.type), goal = labelOf(t.goals, f.goal);
+  const strength = ['bodybuilding', 'kraft', 'functional'].includes(f.type);
+  return [
+    'Du bist erfahrener Sportwissenschaftler und Coach. Erstelle einen individuellen Trainingsplan (einen Mesozyklus).',
+    '',
+    'Angaben der Person:',
+    '- Trainingsart: ' + t.label,
+    '- Ziel: ' + goal,
+    '- Trainingserfahrung: ' + labelOf(LEVELS, f.level) + ' (die App ist für Einsteiger und leicht Fortgeschrittene: sichere, gut erlernbare Übungen bevorzugen)',
+    '- Trainingstage pro Woche: ' + f.days,
+    '- Zeit pro Einheit: etwa ' + f.minutes + ' Minuten',
+    f.type === 'ausdauer' ? '- Sportarten: ' + (f.sports.length ? f.sports.join(', ') : 'Laufen') : f.type !== 'mobility' ? '- Trainingsort / Equipment: ' + labelOf(EQUIP, f.equipment) : false,
+    strength ? '- Schwerpunkte: ' + (f.focus.length ? f.focus.join(', ') : 'keine besonderen') : false,
+    str(f.event) ? '- Wettkampf / Zieltermin: ' + str(f.event) : false,
+    '- Beschwerden / Einschränkungen: ' + (str(f.limits) || 'keine angegeben'),
+    '- Weitere Infos: ' + (str(f.notes) || 'keine'),
+    '',
+    'Regeln:',
+    TYPE_RULES[f.type] || false,
+    f.ab && strength
+      ? '- A- und B-Wochen im Wechsel: Woche A und Woche B haben je ' + f.days + ' Trainingstage mit gleicher Aufteilung, aber anderen Übungsvarianten. Gib also ' + (2 * Number(f.days)) + ' Tage zurück, mit "week": "A" bzw. "B", erst alle A-Tage, dann alle B-Tage, und hänge A oder B an den Tagesnamen (z. B. "Push A").'
+      : '- Genau ' + f.days + ' Trainingstage, "week" jeweils "".',
+    '- Jeder Tag mit 3 bis 8 Übungen, die in die Zeit pro Einheit passen.',
+    ...RULES_SHARED,
+    '- Beschwerden berücksichtigen. Übungsnamen auf Deutsch, so wie man sie im Gym kennt, mit Gerät in Klammern, z. B. "Rudern (Kurzhantel)".',
+    '- "reps" als Text: Bereich wie "8-10", feste Zahl wie "5", Zeit wie "30-45 s" oder Strecke wie "1000 m".',
+    '- "rpe" ist die Ziel-Intensität auf der RPE-Skala 5 bis 10 (10 = maximal). "rest" ist die Pause in Sekunden.',
+    '- "weeks" ist die Länge des Zyklus (4 bis 12 Wochen).',
+    '',
+    'Antworte nur mit JSON in genau dieser Form, ohne weiteren Text:',
+    JSON_SHAPE
+  ].filter((l) => l !== false).join('\n');
+}
+function importPrompt(text, type) {
+  return [
+    'Wandle den folgenden Trainingsplan in strukturiertes JSON um. Trainingsart: ' + typeOf(type).label + '.',
+    'Übernimm Trainingstage, Übungen, Sätze und Wiederholungen so genau wie möglich. Ändere nichts am Inhalt.',
+    'Fehlt die Intensität, schätze "rpe" (5 bis 10): Grundübungen 8, Isolationsübungen 9, lockere Ausdauer 6.',
+    '- A/B-Wochen oder A/B-Varianten (z. B. "Push A" und "Push B"): übernimm ALLE Tage beider Wochen, setze "week" auf "A" bzw. "B" und sortiere erst alle A-Tage, dann alle B-Tage. Ohne solche Varianten "week": "".',
+    ...RULES_SHARED,
+    'Gibt der Plan mehrere Phasen mit unterschiedlichen Übungen an, nimm die aktuelle Phase als Trainingstage und beschreibe den Rest kurz in "progression".',
+    '"reps" als Text: Bereich wie "8-10", Zahl wie "5", Zeit wie "30 s" oder Strecke wie "1000 m".',
+    '',
+    'Antworte nur mit JSON in genau dieser Form, ohne weiteren Text:',
+    JSON_SHAPE,
+    '',
+    'Der Plan:',
+    '"""',
+    text.slice(0, 40000),
+    '"""'
+  ].join('\n');
+}
+
+function normEx(e) {
+  const name = str(e && e.name) || 'Übung', reps = str(e && e.reps) || '8-12';
+  const mode = e && MODES.some((m) => m.id === e.mode) ? e.mode : detectMode(name, reps);
+  return { id: uid(), name, mode, sets: clampInt(e && e.sets, 1, 20, 3), reps, rpe: clampNum(e && e.rpe, 5, 10, 8), rest: clampInt(e && e.rest, 0, 900, 90), ss: !!(e && e.ss), notes: str(e && e.notes) };
+}
+function sortDays(plan) {
+  if (!plan || !plan.days.some((d) => d.week)) return;
+  const order = [];
+  plan.days.forEach((d) => { if (!order.includes(d.week || '')) order.push(d.week || ''); });
+  order.sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de')));
+  plan.days = order.flatMap((w) => plan.days.filter((d) => (d.week || '') === w));
+}
+function weekLabels(plan) { const out = []; (plan ? plan.days : []).forEach((d) => { if (d.week && !out.includes(d.week)) out.push(d.week); }); return out; }
+function normalizePlan(raw, source, type) {
+  const days = raw && Array.isArray(raw.days) ? raw.days : [];
+  const cleaned = days.filter((d) => d && Array.isArray(d.exercises) && d.exercises.length);
+  if (!cleaned.length) throw { message: 'Im Ergebnis war kein Trainingstag mit Übungen. Versuch es noch einmal.' };
+  const plan = {
+    id: uid(), source, createdAt: Date.now(), type: TYPES.some((t) => t.id === (type || raw.type)) ? type || raw.type : 'bodybuilding',
+    name: str(raw.name) || 'Mein Trainingsplan', summary: str(raw.summary), progression: str(raw.progression),
+    weeks: clampInt(raw.weeks, 1, 52, 6),
+    scale: raw.scale === 'rir' ? 'rir' : 'rpe',
+    rir: Array.isArray(raw.rir) && raw.rir.some((v) => parseRir(v)) ? raw.rir.slice(0, 52).map((v) => (parseRir(v) ? v : null)) : null,
+    repeat: !!raw.repeat,
+    days: cleaned.slice(0, 14).map((d, i) => ({ id: uid(), name: str(d.name) || 'Tag ' + (i + 1), week: str(d.week).toUpperCase().slice(0, 3), focus: str(d.focus), exercises: d.exercises.slice(0, 16).map(normEx) }))
+  };
+  sortDays(plan);
+  return plan;
+}
+async function runGen(kind) {
+  const f = S.form;
+  if (kind === 'import' && str(f.importText).length < 20) { S.gen = { status: 'error', kind, error: 'Füge zuerst deinen Plan in das Textfeld ein.' }; render(); return; }
+  const ctl = new AbortController();
+  const g = { status: 'running', kind, ctl, result: null, error: null };
+  S.gen = g; render();
+  try {
+    const raw = await AI.json(kind === 'import' ? importPrompt(f.importText, f.type) : genPrompt(f), { signal: ctl.signal });
+    if (S.gen !== g) return;
+    g.result = normalizePlan(raw, kind === 'import' ? 'import' : 'claude', f.type);
+    g.status = 'done';
+  } catch (e) {
+    if (S.gen !== g) return;
+    const msg = aiErr(e);
+    if (msg == null) { S.gen = null; render(); return; }
+    g.status = 'error'; g.error = msg;
+  }
+  render();
+}
+function addPlan(p) { S.plans.push(p); S.sel = p.id; save(); }
+
+/* ---------- cycle logic (per plan) ---------- */
+const planStart = (p) => { const d = new Date(p.startDate || p.createdAt || Date.now()); d.setHours(0, 0, 0, 0); return d.getTime(); };
+function cyclePos(p) {
+  if (!p) return { cycle: 1, week: 1, abs: 1 };
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const abs = Math.floor(Math.round((t.getTime() - planStart(p)) / DAY) / 7) + 1;
+  const n = p.weeks || 6;
+  if (abs < 1 || !p.repeat) return { cycle: 1, week: abs, abs };
+  return { cycle: Math.floor((abs - 1) / n) + 1, week: ((abs - 1) % n) + 1, abs };
+}
+const planWeek = (p) => cyclePos(p).week;
+function cycleWeekRange(p) { const s = planStart(p) + (cyclePos(p).abs - 1) * 7 * DAY; return { start: s, end: s + 7 * DAY }; }
+function parseRir(v) {
+  if (v == null || v === '') return null;
+  const s = String(v).trim().toLowerCase().replace(/,/g, '.');
+  if (s === 'd' || s.startsWith('deload')) return { deload: true, lo: 4, hi: 4, label: 'Deload' };
+  const m = s.match(/^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$/);
+  if (m) { const a = Math.min(+m[1], +m[2]), b = Math.max(+m[1], +m[2]); return { lo: a, hi: b, label: a === b ? fmt(a) : `${fmt(a)}–${fmt(b)}` }; }
+  const n = Number(s);
+  return s !== '' && isFinite(n) && n >= 0 && n <= 10 ? { lo: n, hi: n, label: fmt(n) } : null;
+}
+function weekRir(p, wk) { const arr = p && Array.isArray(p.rir) ? p.rir : null; return arr ? parseRir(arr[wk - 1]) : null; }
+const curRir = (p) => weekRir(p, planWeek(p));
+const isRir = (p) => !!(p && p.scale === 'rir');
+function targetRpe(ex, p) { const r = curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - r.lo : ex.rpe; }
+function intensity(rpe, p, mode) { if (rpe == null) return ''; return isRir(p) && (mode || 'kraft') === 'kraft' ? 'RIR ' + fmt(10 - rpe) : 'RPE ' + fmt(rpe); }
+function targetLabel(ex, p) {
+  const r = curRir(p), mode = modeOf(ex);
+  if (r && r.deload) return 'Deload';
+  if (!r || mode !== 'kraft') return intensity(ex.rpe, p, mode);
+  if (isRir(p)) return 'RIR ' + r.label;
+  return r.lo === r.hi ? 'RPE ' + fmt(10 - r.lo) : `RPE ${fmt(10 - r.hi)}–${fmt(10 - r.lo)}`;
+}
+const deloadSets = (n) => Math.max(1, Math.ceil(n / 2));
+function phaseOf(p, wk) { return p && Array.isArray(p.phases) ? p.phases.find((x) => wk >= x.from && wk <= x.to) || null : null; }
+
+/* ---------- sets per mode ---------- */
+const setText = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) + (s.weight ? ' · ' + fmt(s.weight) + ' kg' : '')
+  : mode === 'strecke' ? `${fmtDist(s.dist)} in ${fmtTime(s.sec || 0)}${s.dist >= 200 && s.sec ? ' (' + fmtPace(s.sec / (s.dist / 1000)) + ')' : ''}`
+  : (s.weight ? fmt(s.weight) + ' kg × ' : '') + s.reps;
+const setShort = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) : mode === 'strecke' ? `${fmtDist(s.dist)} ${fmtTime(s.sec || 0)}` : (s.weight ? fmt(s.weight) + '×' : '') + s.reps;
+const setsText = (sets, mode) => sets.map((s) => setShort(s, mode)).join(' · ');
+const setVol = (sets) => sets.reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
+const bestE1 = (sets) => Math.max(0, ...sets.map((s) => e1rm(s.weight || 0, s.reps || 0)));
+const paceOf = (sets) => { const d = sets.reduce((a, s) => a + (s.dist || 0), 0), t = sets.reduce((a, s) => a + (s.sec || 0), 0); return d > 0 && t > 0 ? t / (d / 1000) : 0; };
+function metricOf(sets, mode) { return mode === 'zeit' ? Math.max(0, ...sets.map((s) => s.sec || 0)) : mode === 'strecke' ? paceOf(sets) : bestE1(sets); }
+const lowerBetter = (mode) => mode === 'strecke';
+const sameKey = (n) => String(n || '').trim().toLowerCase();
+
+function lastPerformance(name, filter, mode) {
+  const key = sameKey(name);
+  for (const w of S.workouts) {
+    if (w.deload || (filter && !filter(w))) continue;
+    const e = (w.exercises || []).find((x) => sameKey(x.name) === key && (!mode || (x.mode || 'kraft') === mode));
+    if (e && e.sets && e.sets.length) return { date: w.startedAt, sets: e.sets, mode: e.mode || 'kraft', cycle: w.cycle || 1, week: w.week || null };
+  }
+  return null;
+}
+function suggestion(ex, p) {
+  const mode = modeOf(ex), last = lastPerformance(ex.name, null, mode);
+  if (!last) { const other = lastPerformance(ex.name); return other ? { lastText: setsText(other.sets, other.mode), date: other.date, reason: '' } : null; }
+  const lastText = setsText(last.sets, last.mode), date = last.date;
+  const info = curRir(p), pos = cyclePos(p);
+  if (mode === 'zeit') {
+    const best = Math.max(0, ...last.sets.map((s) => s.sec || 0)), rg = parseRangeSec(ex.reps);
+    const wt = Math.max(0, ...last.sets.map((s) => s.weight || 0)) || null;
+    if (info && info.deload) return { sec: rg ? rg.lo : best, weight: wt, reason: 'Deload: halbe Sätze, ruhiger.', lastText, date };
+    if (rg && best < rg.lo) return { sec: rg.lo, weight: wt, reason: `Ziel sind mindestens ${fmtDur(rg.lo)}.`, lastText, date };
+    return { sec: best + 5, weight: wt, reason: rg && best >= rg.hi ? 'Ziel geschafft: 5 Sekunden länger oder etwas mehr Gewicht.' : '5 Sekunden länger als letztes Mal anpeilen.', lastText, date };
+  }
+  if (mode === 'strecke') {
+    const dist = parseDist(ex.reps), same = last.sets.filter((s) => s.sec && (!dist || s.dist === dist)), ref = same.length ? same : last.sets.filter((s) => s.sec);
+    if (!ref.length) return { lastText, date, reason: '' };
+    const avg = ref.reduce((a, s) => a + s.sec, 0) / ref.length;
+    if (info && info.deload) return { sec: Math.round(avg * 1.05), dist: ref[0].dist, reason: 'Deload: halbe Sätze, ruhiges Tempo.', lastText, date };
+    return { sec: Math.round(avg), dist: ref[0].dist, reason: same.length && dist ? `Ziel: gleich schnell oder schneller als letztes Mal (Ø ${fmtTime(avg)}).` : `Letztes Mal im Schnitt ${fmtPace(paceOf(ref))}.`, lastText, date };
+  }
+  const range = parseRange(ex.reps);
+  const topW = Math.max(0, ...last.sets.map((s) => s.weight || 0));
+  const work = last.sets.filter((s) => (s.weight || 0) === topW);
+  const rpes = work.map((s) => s.rpe).filter((r) => r != null);
+  const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+  const roundW = (x) => (x >= 20 ? Math.round(x / 2.5) * 2.5 : Math.round(x * 2) / 2);
+  const step = (x) => (x >= 20 ? 2.5 : 1);
+  if (info && info.deload) return { weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.', lastText, date };
+  if (p && p.repeat && pos.cycle > 1 && last.cycle < pos.cycle) {
+    const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft');
+    const rtop = ref ? Math.max(0, ...ref.sets.map((s) => s.weight || 0)) : 0;
+    if (rtop > 0) return { weight: rtop + step(rtop), reps: range ? range.lo : null, reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).`, lastText, date };
+  }
+  let weight = topW || null, reps = range ? range.lo : null, reason = '';
+  if (range) {
+    const hitTop = work.length >= Math.min(ex.sets, last.sets.length) && work.every((s) => s.reps >= range.hi);
+    const easy = avgRpe == null || avgRpe <= ex.rpe + 0.25;
+    if (hitTop && easy && topW > 0) { weight = topW + step(topW); reps = range.lo; reason = 'Alle Sätze am oberen Ende geschafft, also mehr Gewicht.'; }
+    else if (hitTop && easy) { reps = range.hi + 1; reason = 'Ziel erreicht: eine Wiederholung mehr oder schwerere Variante.'; }
+    else {
+      const best = Math.max(...work.map((s) => s.reps));
+      if (best < range.lo && topW > 0) {
+        weight = roundW(topW * 0.92); if (weight >= topW) weight = topW - step(topW);
+        reps = range.lo; reason = `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.`;
+      } else {
+        const hard = avgRpe != null && avgRpe > ex.rpe + 1;
+        reps = Math.min(range.hi, Math.max(range.lo, best + (hard ? 0 : 1)));
+        reason = hard ? 'Letztes Mal war es sehr schwer: Gewicht halten.' : 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.';
+      }
+    }
+  }
+  return { weight, reps, reason, lastText, date };
+}
+const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight) + ' kg' : ''].filter(Boolean).join(' · ')
+  : mode === 'strecke' ? (s.sec ? `${s.dist ? fmtDist(s.dist) + ' in ' : ''}≤ ${fmtTime(s.sec)}` : '')
+  : [s.weight ? fmt(s.weight) + ' kg' : '', s.reps ? String(s.reps) : ''].filter(Boolean).join(' × ');
+
+/* ---------- session ---------- */
+function buildActiveEx(ex, p) {
+  const tr = targetRpe(ex, p), r = curRir(p), mode = modeOf(ex);
+  const n = r && r.deload ? deloadSets(ex.sets) : ex.sets;
+  return {
+    id: uid(), planExId: ex.id || null, name: ex.name, mode, notes: ex.notes || '', ss: !!ex.ss,
+    target: { sets: n, reps: ex.reps, rpe: tr, rest: ex.rest, label: targetLabel(ex, p) },
+    sug: suggestion(Object.assign({}, ex, { rpe: tr }), p),
+    sets: Array.from({ length: n }, () => ({ w: '', r: '', t: '', d: '', rpe: '', done: false }))
+  };
+}
+function nextDay(p) {
+  if (!p || !p.days.length) return null;
+  const last = S.workouts.find((w) => w.planId === p.id);
+  if (!last) return p.days[0];
+  const i = p.days.findIndex((d) => d.id === last.dayId);
+  return p.days[(i + 1) % p.days.length] || p.days[0];
+}
+let wakeLock = null;
+function requestWake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {}); } catch (e) { /* not allowed */ } }
+function releaseWake() { try { if (wakeLock) wakeLock.release(); } catch (e) { /* ignore */ } wakeLock = null; }
+function startWorkout(planId, dayId) {
+  const p = planById(planId); if (!p) return;
+  const day = p.days.find((d) => d.id === dayId); if (!day) return;
+  const pos = cyclePos(p), r = curRir(p);
+  S.active = { id: uid(), planId: p.id, planName: p.name, dayId: day.id, dayName: day.name, startedAt: Date.now(), cycle: pos.cycle, week: pos.week, deload: !!(r && r.deload), exercises: day.exercises.map((ex) => buildActiveEx(ex, p)) };
+  S.ui.confirm = null; save(); requestWake();
+  go('training'); window.scrollTo(0, 0);
+}
+function workoutStats(w) {
+  let sets = 0, vol = 0, dist = 0, sec = 0;
+  (w.exercises || []).forEach((e) => e.sets.forEach((s) => { sets++; vol += (s.weight || 0) * (s.reps || 0); dist += s.dist || 0; sec += s.sec || 0; }));
+  return { sets, vol, dist, sec };
+}
+function savedSet(s, mode) {
+  const rpe = num(s.rpe);
+  if (mode === 'zeit') return { sec: parseDur(s.t) || 0, weight: num(s.w) || 0, rpe };
+  if (mode === 'strecke') return { dist: parseDist(s.d) || 0, sec: parseDur(s.t, 'min') || 0, rpe };
+  return { weight: num(s.w) || 0, reps: num(s.r) || 0, rpe };
+}
+function finishWorkout() {
+  const a = S.active; if (!a) return;
+  const w = {
+    id: a.id, planId: a.planId, dayId: a.dayId, dayName: a.dayName, startedAt: a.startedAt, finishedAt: Date.now(),
+    cycle: a.cycle || 1, week: a.week || null, deload: !!a.deload,
+    duration: Math.round((Date.now() - a.startedAt) / 1000),
+    exercises: a.exercises.map((e) => ({ name: e.name, mode: e.mode || 'kraft', target: e.target, sets: e.sets.filter((s) => s.done).map((s) => savedSet(s, e.mode || 'kraft')) })).filter((e) => e.sets.length)
+  };
+  S.workouts.unshift(w); sortWorkouts();
+  S.active = null; restT = null; S.ui.confirm = null;
+  save(); releaseWake();
+  S.ui.openHist = w.id; S.ui.feedbackId = w.id;
+  go('auswertung');
+}
+const findEx = (id) => S.active && S.active.exercises.find((e) => e.id === id);
+function findPlanEx(planId, dayId, exId) { const p = planById(planId), d = p && p.days.find((x) => x.id === dayId); return d ? { p, d, ex: d.exercises.find((e) => e.id === exId) } : {}; }
+/* default values for a set: what the app would fill in when you just tick it */
+function setDefaults(e) {
+  const sug = e.sug || {}, mode = e.mode || 'kraft', km = targetKm(e.target.reps);
+  if (mode === 'zeit') { const rg = parseRangeSec(e.target.reps); const sec = sug.sec || (rg ? rg.lo : null); return { t: sec ? (sec < 60 ? String(sec) : fmtTime(sec)) : '', w: sug.weight ? fmt(sug.weight) : '' }; }
+  if (mode === 'strecke') { const d = parseDist(e.target.reps) || sug.dist; return { d: d ? (km ? fmt(d / 1000, 2) : String(d)) : '', t: sug.sec ? fmtTime(sug.sec) : '' }; }
+  const r = parseRange(e.target.reps);
+  return { w: sug.weight ? fmt(sug.weight) : '', r: sug.reps ? String(sug.reps) : r ? String(r.lo) : '' };
+}
+/* returns the id of an input that still needs a value, or null when the set could be ticked */
+function completeSet(e, i) {
+  const s = e.sets[i], dv = setDefaults(e), mode = e.mode || 'kraft';
+  const need = mode === 'zeit' ? ['t'] : mode === 'strecke' ? ['d', 't'] : ['r'];
+  ['w', 'r', 't', 'd'].forEach((f) => { if (s[f] === '' && dv[f]) s[f] = dv[f]; });
+  const miss = need.find((f) => str(s[f]) === '' || (f === 't' ? parseDur(s[f], mode === 'strecke' ? 'min' : null) == null : num(s[f]) == null));
+  return miss ? `${miss}-${e.id}-${i}` : null;
+}
+
+/* ---------- beep ---------- */
+let actx = null;
+function ensureAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; } }
+function beep() {
+  try {
+    if (actx) {
+      const t = actx.currentTime;
+      [0, 0.28].forEach((off) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t + off);
+        g.gain.exponentialRampToValueAtTime(0.22, t + off + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.22);
+        o.connect(g); g.connect(actx.destination); o.start(t + off); o.stop(t + off + 0.25);
+      });
+    }
+  } catch (e) { /* no audio */ }
+  try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch (e) { /* no vibration */ }
+}
+
+/* ---------- exercise sheet: guide, personal note, swap ---------- */
+function openEx(name, hint, ctx, tab) {
+  S.ui.exs = { name, hint: hint || '', ctx: ctx || { kind: 'view' }, tab: tab || 'info', swap: null, scope: 'today', custom: '', info: null };
+  render();
+  const cb = document.getElementById('ex-title-close'); if (cb) cb.focus();
+}
+async function explainAI() {
+  const x = S.ui.exs; if (!x) return;
+  const name = x.name; x.info = { running: true, error: null }; render();
+  const prompt = [
+    `Erkläre die Übung "${name}" für jemanden, der noch nicht lange trainiert.` + (x.hint ? ` Hinweis aus dem Trainingsplan: "${x.hint}".` : ''),
+    'Sachlich, auf Deutsch, kurze klare Sätze. Beschreibe die übliche, sichere Ausführung.',
+    'Antworte nur mit JSON in dieser Form:',
+    '{"muscles":"Hauptmuskeln, kurz","setup":"1-2 Sätze zu Einstellung und Ausgangsposition","steps":["3 bis 5 kurze Schritte"],"cues":["3 bis 4 Punkte, worauf man achten muss"],"mistakes":["2 bis 3 häufige Fehler"],"breathing":"1 Satz zur Atmung"}'
+  ].join('\n');
+  try {
+    const r = await AI.json(prompt);
+    const arr = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean).slice(0, 8) : []);
+    const d = r && typeof r === 'object' ? { muscles: str(r.muscles), setup: str(r.setup), steps: arr(r.steps), cues: arr(r.cues), mistakes: arr(r.mistakes), breathing: str(r.breathing), name, at: Date.now() } : null;
+    if (!d || !d.steps.length) throw { message: 'Die Antwort ließ sich nicht lesen. Versuch es noch einmal.' };
+    S.exinfo[exSlug(name)] = d; save();
+    if (S.ui.exs === x) x.info = null;
+  } catch (e) { if (S.ui.exs === x) x.info = { running: false, error: aiErr(e) }; }
+  render();
+}
+async function swapAI() {
+  const x = S.ui.exs; if (!x) return;
+  const ctx = x.ctx, p = ctx.kind === 'plan' ? planById(ctx.planId) : ctx.kind === 'session' && S.active ? planById(S.active.planId) : curPlan();
+  const day = ctx.kind === 'plan' ? (findPlanEx(ctx.planId, ctx.dayId, ctx.exId).d || {}).name : S.active && S.active.dayName;
+  const pf = S.profile || {};
+  x.swap = { running: true, items: [], error: null }; render();
+  const prompt = `Nenne 5 gleichwertige Alternativen zur Übung "${x.name}". Kontext: ${p ? typeOf(p.type).label + '-Plan' : 'Trainingsplan'}${day ? ', Trainingstag ' + day : ''}, Level: ${labelOf(LEVELS, pf.level || 'leicht')}, Equipment: ${labelOf(EQUIP, pf.equipment || 'gym')}.
+Gleiche Muskelgruppe bzw. gleicher Trainingseffekt und ähnliche Belastung. Bevorzuge Übungen, die auch Einsteiger sicher ausführen können. Übungsnamen auf Deutsch mit Gerät in Klammern.
+Antworte nur mit einem JSON-Array: [{"name":"Rudern (Kurzhantel)","why":"höchstens 8 Wörter, warum sie passt"}]`;
+  try {
+    const arr = await AI.json(prompt);
+    if (S.ui.exs !== x) return;
+    x.swap.items = (Array.isArray(arr) ? arr : []).filter((it) => it && it.name).slice(0, 6).map((it) => ({ name: str(it.name), why: str(it.why) }));
+    x.swap.running = false;
+    if (!x.swap.items.length) x.swap.error = 'Keine Alternativen gefunden.';
+  } catch (e) { if (S.ui.exs !== x) return; x.swap = { running: false, items: [], error: aiErr(e) }; }
+  render();
+}
+function renameEx(ex, name) { const old = modeOf(ex); ex.name = name; ex.mode = detectMode(name, ex.reps); if (ex.mode !== old) ex.reps = DEFAULT_TARGET[ex.mode]; }
+function applySwap(newName) {
+  const x = S.ui.exs; newName = str(newName); if (!x || !newName) return;
+  const ctx = x.ctx;
+  if (ctx.kind === 'plan') { const { ex } = findPlanEx(ctx.planId, ctx.dayId, ctx.exId); if (ex) renameEx(ex, newName); }
+  else if (ctx.kind === 'session') {
+    const e = findEx(ctx.exId);
+    if (e) {
+      const p = planById(S.active.planId), oldMode = e.mode;
+      e.name = newName; e.mode = detectMode(newName, e.target.reps);
+      if (e.mode !== oldMode) e.target = Object.assign({}, e.target, { reps: DEFAULT_TARGET[e.mode], label: intensity(e.target.rpe, p, e.mode) });
+      e.sug = suggestion({ name: newName, mode: e.mode, reps: e.target.reps, sets: e.target.sets, rpe: e.target.rpe }, p);
+      if (e.mode !== oldMode) e.sets.forEach((s) => { if (!s.done) Object.assign(s, { w: '', r: '', t: '', d: '' }); });
+      if (x.scope === 'plan' && e.planExId && p) { p.days.forEach((d) => d.exercises.forEach((pe) => { if (pe.id === e.planExId) renameEx(pe, newName); })); }
+    }
+  }
+  S.ui.exs = null; S.ui.flash = `Getauscht: ${x.name} → ${newName}`;
+  save(); render();
+}
+function guideHtml(d) {
+  const list = (items, tag) => `<${tag}>${items.map((v) => `<li>${esc(v)}</li>`).join('')}</${tag}>`;
+  return `${d.setup ? `<section><h4>Ausgangsposition</h4><p>${esc(d.setup)}</p></section>` : ''}
+    <section><h4>Ausführung</h4>${list(d.steps || [], 'ol')}</section>
+    ${d.cues && d.cues.length ? `<section><h4>Darauf achten</h4>${list(d.cues, 'ul')}</section>` : ''}
+    ${d.mistakes && d.mistakes.length ? `<section><h4>Häufige Fehler</h4>${list(d.mistakes, 'ul')}</section>` : ''}
+    ${d.breathing ? `<section><h4>Atmung</h4><p>${esc(d.breathing)}</p></section>` : ''}
+    ${d.extra ? `<section><h4>Intensitätstechnik</h4><p>${esc(d.extra)}</p></section>` : ''}`;
+}
+function renderSheet() {
+  const el = $('#sheet'), x = S.ui.exs;
+  if (!x) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; syncSheetLock(); } return; }
+  const scrollTop = el.querySelector('.sheet-body') ? el.querySelector('.sheet-body').scrollTop : 0;
+  el.hidden = false; syncSheetLock();
+  const g = guideFor(x.name), grp = CAT.groups[exGroup(x.name)] || null;
+  const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.name + ' richtige Ausführung');
+  let body = '';
+  if (x.tab === 'info') {
+    body = `${x.hint ? `<p class="note">Dein Plan: ${esc(x.hint)}</p>` : ''}
+      ${g ? guideHtml(g) : '<p class="muted">Für diese Übung ist keine Anleitung eingebaut.</p>'}
+      ${x.info && x.info.running ? '<div class="gen-status"><span class="spinner"></span><span class="small">Warte auf Claudes Antwort …</span></div>' : ''}
+      ${x.info && x.info.error ? `<p class="err">${esc(x.info.error)}</p>` : ''}
+      <div class="btn-row"><a class="btn" href="${yt}" target="_blank" rel="noopener">Videos auf YouTube ↗</a>
+      <button class="btn ${g ? 'ghost' : 'primary'}" type="button" data-act="ex-explain">${g ? 'Von Claude neu erklären lassen' : 'Von Claude erklären lassen'}</button></div>
+      <p class="small muted">Bei Schmerzen abbrechen, und im Zweifel die Technik von einer Trainerin oder einem Trainer prüfen lassen.</p>`;
+  } else if (x.tab === 'note') {
+    body = `<label class="field" for="ex-note">Deine Notiz zu dieser Übung<textarea id="ex-note" rows="4" placeholder="z. B. Sitz auf Stufe 4, Griff eng, linke Schulter zwickt bei tiefen Wiederholungen" data-bind="exnote">${esc(noteOf(x.name))}</textarea></label>
+      <p class="small muted">Wird automatisch gespeichert und erscheint bei dieser Übung in allen Plänen und im Training.</p>
+      ${x.hint ? `<p class="note">Hinweis aus dem Plan: ${esc(x.hint)}</p>` : ''}`;
+  } else {
+    const alts = catAlternatives(x.name);
+    const sw = x.swap;
+    body = `${x.ctx.kind === 'session' ? `<div class="seg" role="group" aria-label="Wie lange tauschen"><button type="button" aria-pressed="${x.scope === 'today'}" data-act="swap-scope" data-val="today">Nur heute</button><button type="button" aria-pressed="${x.scope === 'plan'}" data-act="swap-scope" data-val="plan">Auch im Plan</button></div>` : ''}
+      ${alts.length ? `<section><h4>Gleiche Muskeln${grp ? ': ' + esc(grp.why) : ''}</h4><div class="swap">${alts.map((it) => `<button class="swap-item" type="button" data-act="swap-pick" data-name="${esc(it.name)}"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</button>`).join('')}</div></section>`
+        : '<p class="small muted">Für diese Übung kenne ich keine eingebauten Alternativen. Claude findet welche.</p>'}
+      <section><h4>Vorschläge von Claude</h4>
+        ${sw && sw.running ? '<div class="gen-status"><span class="spinner"></span><span class="small">Warte auf Claudes Antwort …</span></div>' : ''}
+        ${sw && sw.error ? `<p class="err">${esc(sw.error)}</p>` : ''}
+        ${sw && sw.items.length ? `<div class="swap">${sw.items.map((it) => `<button class="swap-item" type="button" data-act="swap-pick" data-name="${esc(it.name)}"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</button>`).join('')}</div>` : ''}
+        ${sw && sw.running ? '' : `<button class="btn" type="button" data-act="swap-ai">${sw && sw.items.length ? 'Andere Vorschläge holen' : 'Claude nach passenden Übungen fragen'}</button>`}
+        <p class="small muted">Claude berücksichtigt deine Trainingsart, dein Level und dein Equipment.</p>
+      </section>
+      <section><h4>Eigene Übung</h4><div class="add-ex"><input class="inp" id="swap-custom" list="ex-catalog" placeholder="Name der Übung" value="${esc(x.custom)}" data-bind="exs" data-f="custom"><button class="btn" type="button" data-act="swap-custom">Tauschen</button></div></section>`;
+  }
+  el.innerHTML = `<div class="sheet-backdrop" data-act="ex-close"></div>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="ex-title">
+      ${sheetHead(esc(grp ? grp.label : 'Übung'), esc(x.name), 'ex-close', 'ex-title')}
+      <div class="sheet-tabs seg three" role="tablist">${[['info', 'Anleitung'], ['note', noteOf(x.name) ? 'Notiz •' : 'Notiz'], ['swap', 'Tauschen']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${x.tab === k}" aria-pressed="${x.tab === k}" data-act="ex-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="sheet-body">${g && x.tab === 'info' && g.muscles ? `<p class="small muted">${esc(g.muscles)}</p>` : ''}${body}</div>
+    </div>`;
+  const b = el.querySelector('.sheet-body'); if (b && scrollTop) b.scrollTop = scrollTop;
+}
+
+/* ---------- small view parts ---------- */
+const moreBtn = (name, hint, ctx) => `<button class="more-btn" type="button" aria-label="${esc(name)}: Anleitung, Notiz, Tauschen" data-act="ex-open" data-name="${esc(name)}" data-hint="${esc(hint || '')}" data-ctx="${esc(JSON.stringify(ctx))}">${svgI('more', 18)}</button>`;
+const typeTag = (p) => `<span class="type-tag t-${esc(p.type)}">${esc(typeOf(p.type).label)}</span>`;
+const myNote = (name) => { const n = noteOf(name); return n ? `<p class="my-note">${svgI('pen', 13)}<span>${esc(n)}</span></p>` : ''; };
+function exDose(ex, p, raw) {
+  const r = raw ? null : curRir(p);
+  const sets = r && r.deload ? deloadSets(ex.sets) : ex.sets;
+  return `${sets} × ${esc(ex.reps)}${raw ? (ex.rpe ? ' · RPE ' + fmt(ex.rpe) : '') : ' · ' + esc(targetLabel(ex, p))}`;
+}
+function exLi(ex, p, day, opts) {
+  opts = opts || {};
+  const n = noteOf(ex.name);
+  return `<li><div class="ex-main"><span class="ex-name">${esc(ex.name)}${ex.ss ? ' <span class="ss-tag">Supersatz ↓</span>' : ''}</span>
+    <span class="ex-dose">${exDose(ex, p, opts.raw)}${opts.rest && ex.rest ? ' · Pause ' + fmtTime(ex.rest) : ''}</span>
+    ${ex.notes ? `<small class="ex-note">${esc(ex.notes)}</small>` : ''}${n ? `<small class="ex-mynote">${svgI('pen', 11)} ${esc(n)}</small>` : ''}</div>
+    ${opts.raw ? '' : moreBtn(ex.name, ex.notes, { kind: 'plan', planId: p.id, dayId: day.id, exId: ex.id })}</li>`;
+}
+function planSwitch(withAdd) {
+  if (S.plans.length < 2 && !withAdd) return '';
+  return `<div class="plan-switch" role="group" aria-label="Pläne">${S.plans.map((p) => `<button class="pchip" type="button" aria-pressed="${p.id === S.sel}" data-act="plan-sel" data-id="${p.id}"><i class="tdot t-${esc(p.type)}"></i>${esc(p.name)}</button>`).join('')}
+    ${withAdd ? `<button class="pchip add" type="button" data-act="go-create" data-tab="new">${svgI('plus', 14)} Neuer Plan</button>` : ''}</div>`;
+}
+function cycleBar(p) {
+  const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk), ph = phaseOf(p, wk);
+  const cells = Array.from({ length: n }, (_, i) => `<span class="${i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''}"></span>`).join('');
+  const label = wk < 1 ? `Start am ${dateShort(planStart(p))}`
+    : wk <= n ? `${p.repeat ? `Zyklus ${pos.cycle} · ` : ''}Woche ${wk}/${n}${ph ? ' · ' + esc(ph.name) : ''}${r ? (r.deload ? ' · Deload' : ` · ${esc(r.label)} im Tank`) : ''}`
+    : `Zyklus beendet (${n} Wochen)`;
+  return `<div class="cycle"><span class="small muted num">${label}</span><div class="cycle-track" style="grid-template-columns:repeat(${n},1fr)">${cells}</div></div>`;
+}
+function rirRow(p) {
+  if (!Array.isArray(p.rir) || !p.rir.some((v) => v != null && v !== '')) return '';
+  const wk = planWeek(p);
+  return `<div class="stack" style="gap:6px"><p class="small"><strong>Wiederholungen im Tank pro Woche</strong></p><div class="rir-row">${Array.from({ length: p.weeks || 6 }, (_, i) => { const v = weekRir(p, i + 1); return `<span class="rir-cell ${i + 1 === wk ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>
+    ${Array.isArray(p.phases) && p.phases.length ? `<ul class="phase-list">${p.phases.map((ph) => `<li class="${wk >= ph.from && wk <= ph.to ? 'now' : ''}"><span class="num">W${ph.from}${ph.to !== ph.from ? '–' + ph.to : ''}</span><span><strong>${esc(ph.name)}.</strong> ${esc(ph.text)}</span></li>`).join('')}</ul>` : ''}
+    ${p.repeat ? '<p class="small muted">Danach beginnt der nächste Zyklus wieder bei Woche 1, mit höheren Gewichten als im letzten Zyklus.</p>' : ''}</div>`;
+}
+const flash = () => { const f = S.ui.flash; S.ui.flash = null; return f ? `<p class="flash" role="status">${esc(f)}</p>` : ''; };
+
+/* ---------- views ---------- */
+function startChoices() {
+  return `<div class="choices">
+    <button class="choice primary" type="button" data-act="go-create" data-tab="new">Plan von Claude erstellen lassen<small>Bodybuilding, Kraft, Hyrox, Ausdauer und mehr</small></button>
+    <button class="choice" type="button" data-act="go-create" data-tab="import">Vorhandenen Plan einfügen<small>Zum Beispiel aus deinem Claude-Chat</small></button>
+    <div class="choice-row"><button class="choice" type="button" data-act="manual-plan">Selbst zusammenstellen</button><button class="choice" type="button" data-act="example-load">Beispielplan</button></div>
+  </div>`;
+}
+function viewWelcome() {
+  return `<section class="hero"><p class="eyebrow">Dein Trainingsbuch</p><h1>Plan holen, eintragen, besser werden.</h1>
+    <p>Claude baut dir einen Plan für dein Ziel. Im Training trägst du Sätze, Gewicht, Zeit oder Strecke ein, und die App sagt dir, was du beim nächsten Mal anpeilen solltest.</p></section>
+  ${startChoices()}`;
+}
+function viewTraining() {
+  if (S.active) return viewSession();
+  const p = curPlan();
+  if (!p) return viewWelcome();
+  const nd = nextDay(p), range = cycleWeekRange(p);
+  const mine = S.workouts.filter((w) => w.planId === p.id);
+  const thisWeek = mine.filter((w) => w.startedAt >= range.start && w.startedAt < range.end).length;
+  const last = mine[0];
+  const over = !p.repeat && planWeek(p) > (p.weeks || 6);
+  const ph = phaseOf(p, planWeek(p));
+  const labels = weekLabels(p), curW = nd && nd.week ? nd.week : '';
+  const weekDays = labels.length && curW ? p.days.filter((d) => d.week === curW) : p.days;
+  const others = p.days.filter((d) => !nd || d.id !== nd.id);
+  return `${flash()}${planSwitch(false)}
+  <section class="plan-head">
+    <div class="ph-top">${typeTag(p)}<span class="small muted num">Diese Woche ${thisWeek}/${weekDays.length}${last ? ` · zuletzt ${esc(weekday(last.startedAt))} ${dateShort(last.startedAt)}` : ''}</span></div>
+    <h1>${esc(p.name)}</h1>
+    ${cycleBar(p)}
+    ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
+  </section>
+  ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
+  ${nd ? `<article class="day next">
+    <div class="day-head"><div><p class="day-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2>${nd.focus ? `<p class="small muted">${esc(nd.focus)}</p>` : ''}</div><span class="small muted num">${nd.exercises.length} Übungen</span></div>
+    <ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>
+    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">Training starten</button></div>
+  </article>` : ''}
+  ${others.length ? `<section class="panel tight"><h3>Anderen Tag trainieren</h3><div class="row-list">
+    ${others.map((d) => `<button class="row-btn" type="button" data-act="start-day" data-plan="${p.id}" data-day="${d.id}"><span><strong>${esc(d.name)}</strong><small class="muted">${esc(d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '))}</small></span>${svgI('play', 16)}</button>`).join('')}
+  </div></section>` : ''}`;
+}
+function rpeSelect(id, val, attrs, rir) {
+  const opts = rir ? [['', '–'], ['10', '0'], ['9', '1'], ['8', '2'], ['7', '3'], ['6', '4'], ['5', '5']] : RPE_OPTS.map((o) => [o, o ? fmt(+o) : '–']);
+  return `<select id="${id}" ${attrs} aria-label="${rir ? 'Wiederholungen im Tank' : 'RPE'}">${opts.map(([v, l]) => `<option value="${v}" ${String(val) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+function setCols(e) {
+  const mode = e.mode || 'kraft', km = targetKm(e.target.reps);
+  if (mode === 'zeit') return [['t', 'Zeit', 'Dauer'], ['w', 'kg', 'Gewicht']];
+  if (mode === 'strecke') return [['d', km ? 'km' : 'm', 'Strecke'], ['t', 'Zeit', 'Zeit']];
+  return [['w', 'kg', 'Gewicht'], ['r', 'Wdh.', 'Wiederholungen']];
+}
+function viewSession() {
+  const a = S.active, p = planById(a.planId);
+  const rir = isRir(p);
+  const total = a.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const done = a.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  const c = S.ui.confirm, sph = phaseOf(p, a.week);
+  return `${flash()}
+  <section class="session-head">
+    <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h1>${esc(a.dayName)}</h1></div>
+    <div style="text-align:right"><span class="clock" id="elapsed">${fmtTime((Date.now() - a.startedAt) / 1000)}</span><p class="small muted num">${done}/${total} Sätze</p></div>
+  </section>
+  <div class="progress-line" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
+  ${sph ? `<p class="phase-note"><strong>${esc(sph.name)}:</strong> ${esc(sph.text)}</p>` : a.deload ? '<p class="phase-note"><strong>Deload:</strong> halbe Sätze, etwas leichter.</p>' : ''}
+  ${a.exercises.map((e, ei) => {
+    const mode = e.mode || 'kraft', cols = setCols(e), dv = setDefaults(e);
+    const partner = e.ss ? a.exercises[ei + 1] : null;
+    const prevSs = ei > 0 && a.exercises[ei - 1].ss ? a.exercises[ei - 1] : null;
+    const d = e.sets.filter((s) => s.done).length;
+    const sg = e.sug && sugText(e.sug, mode);
+    const useRir = rir && mode === 'kraft';
+    return `
+    <article class="ex-card ${d === e.sets.length && d ? 'complete' : ''}">
+      <header class="ex-head"><div><h3>${esc(e.name)}</h3><p class="target">${e.target.sets} × ${esc(e.target.reps)} · ${esc(e.target.label || intensity(e.target.rpe, p, mode))}${e.target.rest ? ' · Pause ' + fmtTime(e.target.rest) : ''}</p></div>
+        <div class="ex-head-r"><span class="count">${d}/${e.sets.length}</span>${moreBtn(e.name, e.notes, { kind: 'session', exId: e.id })}</div></header>
+      ${e.sug && e.sug.lastText ? `<p class="sug"><span>Zuletzt ${dateShort(e.sug.date)}: ${esc(e.sug.lastText)}</span>${sg ? `<strong>Heute: ${esc(sg)}</strong>` : ''}${e.sug.reason ? `<em>${esc(e.sug.reason)}</em>` : ''}</p>` : ''}
+      ${partner ? `<p class="ss-line">Supersatz: direkt weiter mit <strong>${esc(partner.name)}</strong>, Pause erst danach.</p>` : ''}
+      ${prevSs ? `<p class="ss-line">Supersatz mit <strong>${esc(prevSs.name)}</strong>: nach diesem Satz Pause.</p>` : ''}
+      ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ''}${myNote(e.name)}
+      <div class="sets">
+        <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span><span></span></div>
+        ${e.sets.map((s, i) => `
+        <div class="set-row ${s.done ? 'done' : ''}">
+          <span class="set-no">${i + 1}</span>
+          ${cols.map(([f, , aria]) => `<input id="${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${esc(dv[f] || (f === 't' ? 'm:ss' : ''))}" value="${esc(s[f])}" data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
+          ${rpeSelect(`p-${e.id}-${i}`, s.rpe, `data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir)}
+          <button class="tick" type="button" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
+        </div>`).join('')}
+      </div>
+      <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}</div>
+    </article>`;
+  }).join('')}
+  <div class="panel tight">
+    <label class="field" for="new-ex">Übung hinzufügen</label>
+    <div class="add-ex"><input class="inp" id="new-ex" list="ex-catalog" placeholder="z. B. Wadenheben" value="${esc(S.ui.newEx)}" data-bind="ui" data-f="newEx"><button class="btn" type="button" data-act="add-ex-session">Hinzufügen</button></div>
+  </div>
+  ${c && c.kind === 'finish' ? `<div class="confirm ok"><strong>Training abschließen?</strong><p class="small">${done ? `${done} Sätze werden gespeichert. Nicht abgehakte Sätze fallen weg.` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p><div class="btn-row">${done ? '<button class="btn primary" type="button" data-act="finish-confirm">Speichern</button>' : ''}<button class="btn" type="button" data-act="confirm-cancel">Weiter trainieren</button></div></div>`
+    : c && c.kind === 'discard' ? `<div class="confirm"><strong>Training verwerfen?</strong><p class="small">Alle Einträge dieser Einheit gehen verloren.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="discard-confirm">Verwerfen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>`
+    : `<button class="btn primary big" type="button" data-act="finish-ask">Training abschließen</button>
+       <button class="btn ghost" type="button" data-act="discard-ask" style="align-self:center">Training verwerfen</button>`}`;
+}
+
+function planDayEdit(p, d) {
+  const rir = isRir(p);
+  return `<article class="day">
+    <div class="edit-ex">
+      <div class="day-fields"><label class="field">Name des Tages<input id="dn-${d.id}" value="${esc(d.name)}" data-bind="day" data-day="${d.id}" data-f="name"></label>
+      <label class="field">Woche<input id="dw-${d.id}" value="${esc(d.week || '')}" placeholder="A, B" maxlength="3" data-bind="day" data-day="${d.id}" data-f="week"></label></div>
+      <label class="field">Fokus<input id="df-${d.id}" value="${esc(d.focus)}" placeholder="z. B. Brust, Schultern" data-bind="day" data-day="${d.id}" data-f="focus"></label>
+    </div>
+    ${d.exercises.map((ex, i) => {
+      const mode = modeOf(ex), useRir = rir && mode === 'kraft', ml = MODES.find((m) => m.id === mode);
+      const at = (f) => `data-bind="ex" data-day="${d.id}" data-ex="${ex.id}" data-f="${f}"`;
+      return `
+    <div class="edit-ex">
+      <div class="day-fields wide"><label class="field">Übung<input id="en-${ex.id}" list="ex-catalog" value="${esc(ex.name)}" ${at('name')}></label>
+        <label class="field">Erfassung<select id="em-${ex.id}" ${at('mode')}>${MODES.map((m) => `<option value="${m.id}" ${m.id === mode ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label></div>
+      <div class="edit-grid">
+        <label class="field">Sätze<input id="es-${ex.id}" inputmode="numeric" value="${ex.sets}" ${at('sets')}></label>
+        <label class="field">${ml.target}<input id="er-${ex.id}" value="${esc(ex.reps)}" placeholder="${mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-10'}" ${at('reps')}></label>
+        <label class="field">${useRir ? 'RIR' : 'RPE'}<input id="ep-${ex.id}" inputmode="decimal" value="${fmt(useRir ? 10 - ex.rpe : ex.rpe)}" ${at('rpe')}></label>
+        <label class="field">Pause (s)<input id="et-${ex.id}" inputmode="numeric" value="${ex.rest}" ${at('rest')}></label>
+      </div>
+      <label class="field">Hinweis im Plan<input id="eh-${ex.id}" value="${esc(ex.notes)}" placeholder="optional, z. B. letzter Satz Dropset" ${at('notes')}></label>
+      <div class="ex-tools">
+        ${i < d.exercises.length - 1 ? `<label class="check"><input type="checkbox" id="ess-${ex.id}" ${ex.ss ? 'checked' : ''} ${at('ss')}>Supersatz mit nächster</label>` : '<span class="check"></span>'}
+        <button class="btn sm" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-tab="swap" data-ctx="${esc(JSON.stringify({ kind: 'plan', planId: p.id, dayId: d.id, exId: ex.id }))}">${svgI('swap', 15)} Tauschen</button>
+        <button class="icon-btn" type="button" aria-label="Nach oben" data-act="ex-move" data-dir="-1" data-day="${d.id}" data-ex="${ex.id}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+        <button class="icon-btn" type="button" aria-label="Nach unten" data-act="ex-move" data-dir="1" data-day="${d.id}" data-ex="${ex.id}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+        <button class="icon-btn" type="button" aria-label="Übung entfernen" data-act="ex-del" data-day="${d.id}" data-ex="${ex.id}">${ICON.trash}</button>
+      </div>
+    </div>`; }).join('')}
+    <div class="day-foot">
+      <button class="btn sm" type="button" data-act="ex-add" data-day="${d.id}">+ Übung</button>
+      ${p.days.length > 1 ? `<button class="btn sm danger" type="button" data-act="day-del" data-day="${d.id}">Tag entfernen</button>` : ''}
+    </div>
+  </article>`;
+}
+function planDayCard(p, d) {
+  const open = !!S.ui.openDays[d.id];
+  return `<article class="day">
+    <button class="day-toggle" type="button" aria-expanded="${open}" data-act="day-toggle" data-day="${d.id}">
+      <span><strong>${esc(d.name)}</strong><small class="muted">${esc(d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '))}</small></span>
+      <span class="small muted num">${d.exercises.length} Üb.</span>${svgI('chev', 16)}</button>
+    ${open ? `<ul class="ex-list">${d.exercises.map((ex) => exLi(ex, p, d, { rest: true })).join('')}</ul>
+      <div class="day-foot"><button class="btn sm" type="button" data-act="start-day" data-plan="${p.id}" data-day="${d.id}">${svgI('play', 14)} Diesen Tag starten</button></div>` : ''}
+  </article>`;
+}
+function planGroups(p) {
+  const labels = weekLabels(p);
+  if (!labels.length) return [{ title: '', days: p.days }];
+  return [...labels, ''].map((l) => {
+    const days = p.days.filter((d) => (d.week || '') === l);
+    return { title: l ? `Woche ${l} · ${days.length} ${days.length === 1 ? 'Tag' : 'Tage'}` : 'Ohne Woche', days };
+  }).filter((g) => g.days.length);
+}
+const SOURCE = { example: 'Beispielplan', import: 'Eingefügt', manual: 'Eigener Plan', claude: 'Von Claude' };
+function viewPlan() {
+  const p = curPlan();
+  if (!p) return `<section class="hero"><p class="eyebrow">Plan</p><h1>Noch kein Trainingsplan</h1></section>${startChoices()}`;
+  const ed = S.ui.edit, c = S.ui.confirm;
+  return `${flash()}${planSwitch(true)}
+  <section class="plan-head">
+    <div class="section-head"><div class="ph-top">${typeTag(p)}<span class="small muted">${SOURCE[p.source] || 'Plan'} · ${p.days.length} Tage</span></div>
+      <button class="btn sm ${ed ? 'primary' : ''}" type="button" data-act="edit-toggle">${ed ? 'Fertig' : 'Bearbeiten'}</button></div>
+    ${ed ? `<div class="row2"><label class="field">Name des Plans<input id="plan-name" value="${esc(p.name)}" data-bind="plan" data-f="name"></label>
+            <label class="field">Trainingsart<select id="plan-type" data-bind="plan" data-f="type">${TYPES.map((t) => `<option value="${t.id}" ${t.id === p.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label></div>
+            <div class="row2"><label class="field">Länge des Zyklus (Wochen)<input id="plan-weeks" inputmode="numeric" value="${p.weeks}" data-bind="plan" data-f="weeks"></label>
+            <label class="field">Start des Zyklus<input id="plan-start" type="date" value="${dayKey(planStart(p))}" data-bind="plan" data-f="startDate"></label></div>
+            <label class="field">Intensität bei Kraftübungen<select id="plan-scale" data-bind="plan" data-f="scale"><option value="rpe" ${p.scale !== 'rir' ? 'selected' : ''}>RPE (1–10, 10 = Versagen)</option><option value="rir" ${p.scale === 'rir' ? 'selected' : ''}>RIR (Wiederholungen im Tank)</option></select></label>
+            <div class="field">Wiederholungen im Tank pro Woche: Zahl, Bereich wie 0-1 oder D für Deload (leer = Wert der Übung)<div class="rir-edit">${Array.from({ length: p.weeks || 6 }, (_, i) => { const raw = Array.isArray(p.rir) && p.rir[i] != null ? String(p.rir[i]) : ''; return `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" value="${esc(raw)}" data-bind="rir" data-i="${i}"></label>`; }).join('')}</div></div>
+            <label class="check"><input type="checkbox" id="plan-repeat" ${p.repeat ? 'checked' : ''} data-bind="plan" data-f="repeat">Danach automatisch mit Zyklus 2 weitermachen</label>`
+      : `<h1>${esc(p.name)}</h1>${cycleBar(p)}
+         ${p.summary ? `<p class="small muted">${esc(p.summary)}</p>` : ''}
+         ${p.progression || rirRow(p) ? `<details class="plan-more"><summary>Steigerung & Zyklus</summary><div class="stack" style="padding-top:8px">${p.progression ? `<p class="small">${esc(p.progression)}</p>` : ''}${rirRow(p)}</div></details>` : ''}`}
+  </section>
+  ${planGroups(p).map((g) => `${g.title ? `<p class="week-label">${esc(g.title)}</p>` : ''}${g.days.map((d) => (ed ? planDayEdit(p, d) : planDayCard(p, d))).join('')}`).join('')}
+  ${ed ? `<button class="btn" type="button" data-act="day-add">+ Trainingstag</button>
+    ${c && c.kind === 'plan-del' ? `<div class="confirm"><strong>„${esc(p.name)}“ löschen?</strong><p class="small">Der Plan wird entfernt. Dein Trainingsverlauf bleibt erhalten.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="plan-del-confirm">Plan löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>`
+      : '<button class="btn danger" type="button" data-act="plan-del-ask" style="align-self:flex-start">Plan löschen</button>'}`
+  : `<p class="small muted">Tipp auf ${svgI('more', 14)} bei einer Übung für Anleitung, Notiz oder Tauschen.</p>`}`;
+}
+
+function chipGroup(group, list, multi) {
+  const val = S.form[group];
+  return list.map((it) => {
+    const id = typeof it === 'string' ? it : it.id;
+    const on = multi ? val.includes(id) : val === id;
+    return typeof it === 'string' || !it.hint
+      ? `<button class="chip" type="button" aria-pressed="${on}" data-act="chip" data-group="${group}" data-val="${esc(id)}" ${multi ? 'data-multi="1"' : ''}>${esc(typeof it === 'string' ? it : it.label)}</button>`
+      : `<button class="chip-card" type="button" aria-pressed="${on}" data-act="chip" data-group="${group}" data-val="${esc(id)}">${esc(it.label)}<small>${esc(it.hint)}</small></button>`;
+  }).join('');
+}
+const TYPE_EQUIP = { bodybuilding: ['gym', 'home-rack', 'home-db', 'bodyweight'], kraft: ['gym', 'home-rack', 'home-db'], functional: ['gym', 'home-db', 'bodyweight'], hyrox: ['gym-hyrox', 'gym', 'home-db'], ausdauer: [], mobility: [] };
+function viewCreate() {
+  const f = S.form, g = S.gen, tab = S.ui.tab, t = typeOf(f.type);
+  const running = g && g.status === 'running';
+  const strength = ['bodybuilding', 'kraft', 'functional'].includes(f.type);
+  let status = '';
+  if (running) status = `<div class="panel"><div class="gen-status"><span class="spinner"></span><span class="small">Warte auf Claudes Antwort …</span></div><p class="small muted">Folge den beiden Schritten im Fenster. Wenn du es geschlossen hast, starte einfach neu.</p><button class="btn" type="button" data-act="gen-stop" style="justify-self:start">Abbrechen</button></div>`;
+  else if (g && g.status === 'error') status = `<div class="panel"><p class="err">${esc(g.error)}</p></div>`;
+  else if (g && g.status === 'done') {
+    const p = g.result;
+    status = `<section class="stack" id="gen-result">
+      <div class="panel"><div class="ph-top">${typeTag(p)}<span class="small muted">${p.days.length} Tage · ${p.weeks} Wochen</span></div><h2>${esc(p.name)}</h2>${p.summary ? `<p class="small muted">${esc(p.summary)}</p>` : ''}${p.progression ? `<p class="small"><strong>Steigerung:</strong> ${esc(p.progression)}</p>` : ''}</div>
+      ${planGroups(p).map((gr) => `${gr.title ? `<p class="week-label">${esc(gr.title)}</p>` : ''}${gr.days.map((d) => `<article class="day"><div class="day-head"><div><h3>${esc(d.name)}</h3>${d.focus ? `<p class="small muted">${esc(d.focus)}</p>` : ''}</div></div><ul class="ex-list">${d.exercises.map((ex) => exLi(ex, p, d, { raw: true })).join('')}</ul></article>`).join('')}`).join('')}
+      ${S.plans.length ? '<p class="small muted">Kommt zu deinen Plänen dazu. Alte Pläne kannst du unter Plan → Bearbeiten löschen.</p>' : ''}
+      <button class="btn primary big" type="button" data-act="gen-accept">Plan übernehmen</button>
+      <div class="btn-row"><button class="btn" type="button" data-act="${g.kind === 'import' ? 'import-run' : 'gen-run'}">Noch einmal erstellen</button><button class="btn ghost" type="button" data-act="gen-discard">Verwerfen</button></div>
+    </section>`;
+  }
+  const typePick = `<fieldset><legend>Trainingsart</legend><div class="type-grid">${TYPES.map((x) => `<button class="chip-card" type="button" aria-pressed="${f.type === x.id}" data-act="set-type" data-val="${x.id}"><span><i class="tdot t-${x.id}"></i>${esc(x.label)}</span><small>${esc(x.hint)}</small></button>`).join('')}</div></fieldset>`;
+  const equip = TYPE_EQUIP[f.type] || [];
+  const body = tab === 'import'
+    ? `<div class="panel">${typePick}
+        <label class="field" for="f-import">Füge deinen Plan hier ein. Format egal, Claude liest Tage, Übungen, Sätze, Zeiten und Strecken heraus.</label>
+        <textarea class="inp" id="f-import" rows="10" style="min-height:200px;resize:vertical" placeholder="Tag 1 – Push&#10;Bankdrücken 4×6–8&#10;…" data-bind="form" data-f="importText">${esc(f.importText)}</textarea>
+        <button class="btn primary big" type="button" data-act="import-run" ${running ? 'disabled' : ''}>Plan einlesen</button>
+      </div>`
+    : `<div class="panel">${typePick}
+        <fieldset><legend>Ziel</legend><div class="goal-grid">${chipGroup('goal', t.goals)}</div></fieldset>
+        <fieldset><legend>Erfahrung</legend><div class="goal-grid three">${chipGroup('level', LEVELS)}</div></fieldset>
+        <div class="row2">
+          <label class="field">Tage pro Woche<select id="f-days" data-bind="form" data-f="days">${['1', '2', '3', '4', '5', '6'].map((v) => `<option ${f.days === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label class="field">Minuten pro Einheit<select id="f-minutes" data-bind="form" data-f="minutes">${['20', '30', '45', '60', '75', '90', '120'].map((v) => `<option ${f.minutes === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        </div>
+        ${equip.length ? `<fieldset><legend>Wo trainierst du?</legend><div class="chips">${chipGroup('equipment', EQUIP.filter((e) => equip.includes(e.id)))}</div></fieldset>` : ''}
+        ${f.type === 'ausdauer' ? `<fieldset><legend>Sportarten</legend><div class="chips">${chipGroup('sports', SPORTS, true)}</div></fieldset>` : ''}
+        ${strength ? `<fieldset><legend>Wochenrhythmus</legend><div class="goal-grid">
+          <button class="chip-card" type="button" aria-pressed="${!f.ab}" data-act="set-ab" data-val="0">Jede Woche gleich<small>Feste Trainingstage</small></button>
+          <button class="chip-card" type="button" aria-pressed="${!!f.ab}" data-act="set-ab" data-val="1">A/B-Wochen<small>Zwei Varianten im Wechsel</small></button></div></fieldset>
+          <fieldset><legend>Schwerpunkte <span class="muted small">(optional)</span></legend><div class="chips">${chipGroup('focus', FOCUS, true)}</div></fieldset>` : ''}
+        ${f.type === 'hyrox' || f.type === 'ausdauer' ? `<label class="field">Wettkampf oder Zieltermin <span class="muted">(optional)</span><input id="f-event" value="${esc(f.event)}" placeholder="${f.type === 'hyrox' ? 'z. B. Hyrox Hamburg am 14.03., Open-Klasse' : 'z. B. 10-km-Lauf am 12.04.'}" data-bind="form" data-f="event"></label>` : ''}
+        <label class="field">Beschwerden oder Einschränkungen<input id="f-limits" value="${esc(f.limits)}" placeholder="z. B. Knie links, kein Überkopfdrücken" data-bind="form" data-f="limits"></label>
+        <label class="field">Sonst noch etwas?<textarea id="f-notes" placeholder="z. B. 1,82 m, 84 kg, will Klimmzüge schaffen" data-bind="form" data-f="notes">${esc(f.notes)}</textarea></label>
+        <button class="btn primary big" type="button" data-act="gen-run" ${running ? 'disabled' : ''}>Plan erstellen lassen</button>
+      </div>`;
+  return `<button class="btn ghost back" type="button" data-act="go" data-to="${S.plans.length ? 'plan' : 'training'}">← Zurück</button>
+  <section class="hero"><h1>Neuer Trainingsplan</h1>${S.plans.length ? '<p class="small">Du kannst mehrere Pläne gleichzeitig haben, z. B. einen für Kraft und einen für Hyrox.</p>' : ''}</section>
+  <div class="seg" role="group" aria-label="Art"><button type="button" aria-pressed="${tab === 'new'}" data-act="gen-tab" data-tab="new">Neu erstellen</button><button type="button" aria-pressed="${tab === 'import'}" data-act="gen-tab" data-tab="import">Plan einfügen</button></div>
+  ${g && g.status === 'done' ? '' : body}
+  ${status}
+  ${g && g.status === 'done' ? '' : '<p class="small muted center">Ohne Claude: <button class="link" type="button" data-act="manual-plan">leeren Plan anlegen</button> oder <button class="link" type="button" data-act="example-load">Beispielplan laden</button></p>'}`;
+}
+
+function viewHistory() {
+  if (!S.workouts.length) {
+    return `<section class="hero"><p class="eyebrow">Verlauf</p><h1>Noch keine Einheiten</h1></section>
+    <div class="panel empty"><p>Hier erscheinen deine abgeschlossenen Trainings mit allen Sätzen.</p>${S.plans.length ? '<button class="btn primary" type="button" data-act="go" data-to="training">Zum Training</button>' : ''}</div>`;
+  }
+  const groups = [];
+  S.workouts.forEach((w) => { const k = weekStart(w.startedAt); let g = groups.find((x) => x.k === k); if (!g) { g = { k, items: [] }; groups.push(g); } g.items.push(w); });
+  const c = S.ui.confirm, multi = S.plans.length > 1;
+  return `<section class="hero"><p class="eyebrow">Verlauf</p><h1>${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}</h1></section>
+  ${groups.map((g) => `
+    <p class="week-label num">KW ${isoWeek(g.k)} · ${dateShort(g.k)} – ${dateShort(g.k + 6 * DAY)} · ${g.items.length}×</p>
+    ${g.items.map((w) => {
+      const st = workoutStats(w), open = S.ui.openHist === w.id, p = planById(w.planId), rir = isRir(p);
+      return `<article class="hist">
+        <button class="hist-head" type="button" aria-expanded="${open}" data-act="hist-toggle" data-id="${w.id}">
+          <span class="hist-date">${esc(weekday(w.startedAt))}<small>${dateShort(w.startedAt)}</small></span>
+          <span class="hist-name">${p && multi ? `<i class="tdot t-${esc(p.type)}"></i>` : ''}${esc(w.dayName)}</span>
+          <span class="hist-meta">${w.duration ? Math.round(w.duration / 60) + ' min' : 'nachgetragen'} · ${st.sets} Sätze</span>
+        </button>
+        ${open ? `<div class="hist-body">
+          ${p && multi ? `<p class="small muted">${esc(p.name)}</p>` : ''}
+          ${st.sets ? `<p class="small muted num">${w.duration ? 'Dauer ' + fmtTime(w.duration) : ''}${st.vol ? ' · Volumen ' + fmt(st.vol, 0) + ' kg' : ''}${st.dist ? ' · ' + fmtDist(st.dist) : ''}</p>` : ''}
+          ${w.exercises.map((e) => { const mode = e.mode || 'kraft'; return `<div class="hist-ex"><strong>${esc(e.name)}</strong><span class="hist-sets">${e.sets.map((s) => `${setText(s, mode)}${s.rpe != null ? (rir && mode === 'kraft' ? ' · RIR ' + fmt(10 - s.rpe) : ' @' + fmt(s.rpe)) : ''}`).join('  ·  ')}</span></div>`; }).join('')}
+          <div class="btn-row">${w.exercises.length ? `<button class="btn sm" type="button" data-act="feedback-open" data-id="${w.id}">Auswertung</button>` : ''}
+          ${c && c.kind === 'hist-del' && c.id === w.id ? '' : `<button class="btn sm danger" type="button" data-act="hist-del-ask" data-id="${w.id}">Löschen</button>`}</div>
+          ${c && c.kind === 'hist-del' && c.id === w.id ? `<div class="confirm"><strong>Einheit löschen?</strong><p class="small">Das lässt sich nicht rückgängig machen.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="hist-del-confirm" data-id="${w.id}">Löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>` : ''}
+        </div>` : ''}
+      </article>`;
+    }).join('')}`).join('')}`;
+}
+
+/* ---------- workout feedback ---------- */
+function analyzeWorkout(w) {
+  const earlier = (x) => x.id !== w.id && x.startedAt < w.startedAt;
+  const p = planById(w.planId), rir = isRir(p);
+  const planDay = p && p.days.find((d) => d.id === w.dayId);
+  const isLatest = S.workouts[0] && S.workouts[0].id === w.id;
+  const rows = (w.exercises || []).map((e) => {
+    const mode = e.mode || 'kraft', lb = lowerBetter(mode);
+    const prev = lastPerformance(e.name, earlier, mode);
+    const pm = prev;
+    const v = metricOf(e.sets, mode), pv = pm ? metricOf(pm.sets, mode) : 0;
+    let best = 0;
+    S.workouts.forEach((x) => { if (!earlier(x)) return; (x.exercises || []).forEach((y) => { if (sameKey(y.name) === sameKey(e.name) && (y.mode || 'kraft') === mode) { const m = metricOf(y.sets, mode); if (m > 0) best = best === 0 ? m : lb ? Math.min(best, m) : Math.max(best, m); } }); });
+    let status = 'new';
+    if (pm) {
+      if (v === 0 || pv === 0) { const r = e.sets.reduce((a, s) => a + (s.reps || 0), 0), pr = pm.sets.reduce((a, s) => a + (s.reps || 0), 0); status = r > pr ? 'up' : r < pr ? 'down' : 'same'; }
+      else if (lb) status = v < pv * 0.99 ? 'up' : v > pv * 1.02 ? 'down' : 'same';
+      else status = v > pv * 1.005 ? 'up' : v < pv * 0.97 ? 'down' : 'same';
+    }
+    const pr = !w.deload && v > 0 && best > 0 && (lb ? v < best * 0.995 : v > best + 0.05);
+    const range = mode === 'kraft' ? parseRange(e.target && e.target.reps) : null;
+    const planned = e.target && e.target.sets ? e.target.sets : e.sets.length;
+    const below = range ? e.sets.filter((s) => s.reps < range.lo).length : 0;
+    const rpes = e.sets.map((s) => s.rpe).filter((r) => r != null);
+    const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+    const tr = e.target && e.target.rpe != null ? e.target.rpe : null;
+    let effort = null;
+    if (avgRpe != null && tr != null && !w.deload) { const dd = avgRpe - tr; effort = dd >= 1 ? 'hard' : dd <= -1.5 ? 'easy' : 'ok'; }
+    const pex = planDay && planDay.exercises.find((x) => sameKey(x.name) === sameKey(e.name));
+    const next = isLatest && pex ? suggestion(Object.assign({}, pex, { rpe: targetRpe(pex, p) }), p) : null;
+    return { name: e.name, mode, sets: e.sets, prev, v, status, pr, planned, below, avgRpe, tr, effort, next, range };
+  });
+  const prevSame = S.workouts.find((x) => earlier(x) && x.dayId && x.dayId === w.dayId && !x.deload && (x.exercises || []).length);
+  const vol = workoutStats(w).vol, pvol = prevSame ? workoutStats(prevSame).vol : 0;
+  const ups = rows.filter((r) => r.status === 'up').length, downs = rows.filter((r) => r.status === 'down').length;
+  const prs = rows.filter((r) => r.pr).length, compared = rows.filter((r) => r.status !== 'new').length;
+  let headline;
+  if (w.deload) headline = 'Deload erledigt. Jetzt erholen, nächste Woche geht es stärker weiter.';
+  else if (!compared) headline = 'Einheit gespeichert. Ab dem nächsten Mal siehst du hier den Vergleich.';
+  else if (prs) headline = prs === 1 ? 'Stark: ein neuer Bestwert!' : `Stark: ${prs} neue Bestwerte!`;
+  else if (ups >= Math.ceil(compared / 2)) headline = `Gute Einheit: bei ${ups} von ${compared} Übungen besser.`;
+  else if (downs >= 2 && downs > ups) headline = 'Heute lief es zäher. Achte auf Schlaf, Essen und genug Pause.';
+  else headline = 'Solide Einheit: Leistung gehalten.';
+  const tips = [];
+  const lab = (r, mode) => (rir && mode === 'kraft' ? `RIR ${fmt(10 - r)}` : `RPE ${fmt(r)}`);
+  rows.forEach((r) => {
+    if (r.effort === 'easy') tips.push(`${r.name}: Es war leichter als geplant (${lab(r.avgRpe, r.mode)} statt ${lab(r.tr, r.mode)}). Nächstes Mal ${r.mode === 'kraft' ? 'ruhig schwerer' : 'ruhig zügiger'}.`);
+    if (r.effort === 'hard') tips.push(`${r.name}: Du warst näher am Limit als geplant (${lab(r.avgRpe, r.mode)} statt ${lab(r.tr, r.mode)}). ${r.mode === 'kraft' ? 'Gewicht halten und sauber bleiben.' : 'Tempo halten, nicht steigern.'}`);
+    if (r.below) tips.push(`${r.name}: ${r.below} ${r.below === 1 ? 'Satz lag' : 'Sätze lagen'} unter ${r.range.lo} Wiederholungen. Gewicht etwas reduzieren.`);
+    if (r.sets.length < r.planned) tips.push(`${r.name}: ${r.sets.length} von ${r.planned} Sätzen gemacht.`);
+  });
+  if (!rows.some((r) => r.avgRpe != null) && rows.length && !w.deload) tips.push(`Trag pro Satz ${rir ? 'die Wiederholungen im Tank (RIR) bzw. die RPE' : 'die Intensität (RPE)'} ein, dann werden Auswertung und Vorschläge genauer.`);
+  return { rows, vol, pvol, headline, tips, p };
+}
+const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], new: ['new', 'Neu'] };
+const metricText = (r) => !r.v ? '' : r.mode === 'strecke' ? `Ø ${fmtPace(r.v)}` : r.mode === 'zeit' ? '' : Math.min(...r.sets.map((s) => s.reps || 99)) <= 12 ? `≈ ${fmt(r.v)} kg 1RM` : '';
+function viewFeedback() {
+  const w = S.workouts.find((x) => x.id === S.ui.feedbackId);
+  if (!w) { S.view = 'verlauf'; return viewHistory(); }
+  const A = analyzeWorkout(w), st = workoutStats(w);
+  const dv = A.pvol ? Math.round(((A.vol - A.pvol) / A.pvol) * 100) : null;
+  const cw = S.ui.coach && S.ui.coach.id === w.id ? S.ui.coach : null;
+  const endurance = A.p && ['hyrox', 'ausdauer'].includes(A.p.type);
+  const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
+    : `<div class="tile"><b>${st.dist ? fmt(st.dist / 1000, 1) : fmt(st.sec / 60, 0)}</b><span>${st.dist ? 'Kilometer' : 'Minuten aktiv'}</span></div>`;
+  return `
+  <button class="btn ghost back" type="button" data-act="go" data-to="verlauf">← Verlauf</button>
+  <section class="hero"><p class="eyebrow">Auswertung · ${esc(w.dayName)} · ${esc(weekday(w.startedAt))}, ${dateShort(w.startedAt)}</p><h1>${esc(A.headline)}</h1></section>
+  <div class="tiles">
+    <div class="tile"><b>${w.duration ? Math.round(w.duration / 60) : '–'}</b><span>Minuten</span></div>
+    <div class="tile"><b>${st.sets}</b><span>Sätze</span></div>
+    ${third}
+  </div>
+  <section class="stack">
+    ${A.rows.map((r) => `
+    <article class="fb-ex">
+      <div class="fb-head"><h3>${esc(r.name)}</h3><span class="trend ${TREND[r.status][0]}">${TREND[r.status][1]}</span>${r.pr ? '<span class="trend pr">Bestwert</span>' : ''}</div>
+      <p class="small num"><strong>Heute:</strong> ${esc(setsText(r.sets, r.mode))}${metricText(r) ? ` <span class="muted">(${esc(metricText(r))})</span>` : ''}</p>
+      ${r.prev ? `<p class="small muted num">Letztes Mal (${dateShort(r.prev.date)}): ${esc(setsText(r.prev.sets, r.prev.mode))}</p>` : ''}
+      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>Nächstes Mal: ${esc(sugText(r.next, r.mode))}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
+    </article>`).join('')}
+  </section>
+  ${A.tips.length ? `<section class="panel"><h3>Hinweise</h3><ul class="fb-tips">${A.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
+  <section class="panel">
+    <h3>Feedback von Claude</h3>
+    ${w.coach ? `<p>${esc(w.coach.summary)}</p>${w.coach.tips && w.coach.tips.length ? `<ul class="fb-tips">${w.coach.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`
+      : '<p class="small muted">Claude schaut sich die Einheit im Vergleich zum Plan und zum letzten Mal an und gibt dir konkrete Tipps.</p>'}
+    ${cw && cw.error ? `<p class="err">${esc(cw.error)}</p>` : ''}
+    <button class="btn ${w.coach ? '' : 'primary'}" type="button" data-act="coach-run" data-id="${w.id}" style="justify-self:start" ${cw && cw.running ? 'disabled' : ''}>${cw && cw.running ? 'Warte auf Claude …' : w.coach ? 'Neues Feedback holen' : 'Feedback von Claude holen'}</button>
+  </section>
+  <div class="btn-row"><button class="btn primary" type="button" data-act="go" data-to="training">Fertig</button><button class="btn" type="button" data-act="go" data-to="fortschritt">Fortschritt ansehen</button></div>`;
+}
+async function runCoach(id) {
+  const w = S.workouts.find((x) => x.id === id); if (!w) return;
+  const A = analyzeWorkout(w), p = A.p, rir = isRir(p);
+  const r = p ? weekRir(p, w.week) : null, ph = p ? phaseOf(p, w.week) : null;
+  const lab = (v, mode) => (rir && mode === 'kraft' ? 'RIR ' + fmt(10 - v) : 'RPE ' + fmt(v));
+  const tgt = (name) => { const e = w.exercises.find((x) => x.name === name); return e && e.target ? e.target.reps : '?'; };
+  const lines = A.rows.map((row) => `- ${row.name} (Ziel ${row.planned} × ${tgt(row.name)}${row.tr != null ? ', ' + lab(row.tr, row.mode) : ''}): heute ${setsText(row.sets, row.mode)}${row.avgRpe != null ? ' (Ø ' + lab(row.avgRpe, row.mode) + ')' : ''}; letztes Mal ${row.prev ? setsText(row.prev.sets, row.prev.mode) : 'keine Daten'}`);
+  const prompt = [
+    `Du bist mein Coach (${p ? typeOf(p.type).label : 'Training'}). Gib mir ein kurzes, ehrliches Feedback zu meiner heutigen Einheit. Ich bin ${labelOf(LEVELS, (S.profile && S.profile.level) || 'leicht')}.`,
+    `Einheit: ${w.dayName}, ${w.duration ? Math.round(w.duration / 60) + ' Minuten' : 'Dauer unbekannt'}.` + (w.week ? ` Zyklus ${w.cycle || 1}, Woche ${w.week}` + (ph ? ` (${ph.name})` : '') + (r ? (r.deload ? ', Deload-Woche' : `, Ziel ${r.label} Wiederholungen im Tank`) : '') + '.' : ''),
+    'Format: Gewicht in kg × Wiederholungen, Zeiten in m:ss, Strecken in m oder km.',
+    ...lines,
+    '',
+    'Antworte nur mit JSON: {"summary":"2 bis 3 Sätze Gesamteinschätzung","tips":["2 bis 4 konkrete Tipps für die nächste Einheit, je ein Satz"]}'
+  ].join('\n');
+  S.ui.coach = { id, running: true, error: null }; render();
+  try {
+    const res = await AI.json(prompt);
+    const summary = str(res && res.summary), tips = Array.isArray(res && res.tips) ? res.tips.map(str).filter(Boolean).slice(0, 5) : [];
+    if (!summary) throw { message: 'Die Antwort ließ sich nicht lesen. Versuch es noch einmal.' };
+    w.coach = { summary, tips, at: Date.now() }; save();
+    S.ui.coach = null;
+  } catch (e) { const m = aiErr(e); S.ui.coach = m ? { id, running: false, error: m } : null; }
+  render();
+}
+
+/* ---------- charts & progress ---------- */
+function lineChart(pts, fy, label) {
+  fy = fy || ((v) => fmt(v, 0));
+  const W = 380, H = 190, pl = 44, pr = 58, pt = 14, pb = 26;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const span = Math.max(y1 - y0, 5);
+  y0 = Math.max(0, Math.floor((y0 - span * 0.2) / 5) * 5); y1 = Math.ceil((y1 + span * 0.2) / 5) * 5;
+  if (y1 === y0) y1 = y0 + 5;
+  const sx = (x) => pl + (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)) * (W - pl - pr);
+  const sy = (y) => pt + (1 - (y - y0) / (y1 - y0)) * (H - pt - pb);
+  const ticks = [0, 1, 2, 3, 4].map((i) => y0 + ((y1 - y0) * i) / 4);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  const area = `${line} L${sx(pts[pts.length - 1].x).toFixed(1)},${sy(y0)} L${sx(pts[0].x).toFixed(1)},${sy(y0)} Z`;
+  const last = pts[pts.length - 1];
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label || 'Verlauf')}">
+    ${ticks.map((t) => `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${sy(t)}" y2="${sy(t)}"/><text class="axis-t" x="${pl - 8}" y="${sy(t) + 4}" text-anchor="end">${esc(fy(t))}</text>`).join('')}
+    <path class="area" d="${area}"/><path class="line" d="${line}"/>
+    ${pts.map((p, i) => `<circle class="dot ${i === pts.length - 1 ? 'end' : ''}" cx="${sx(p.x)}" cy="${sy(p.y)}" r="${i === pts.length - 1 ? 5 : 3.5}"/>`).join('')}
+    <text class="val-t" x="${sx(last.x) + 9}" y="${sy(last.y) + 4}">${esc(fy(last.y))}</text>
+    <text class="axis-t" x="${pl}" y="${H - 8}">${dateShort(x0)}</text>
+    <text class="axis-t" x="${W - pr}" y="${H - 8}" text-anchor="end">${dateShort(x1)}</text>
+  </svg>`;
+}
+function barChart(bars, fv, label, goal) {
+  const W = 380, H = 160, pl = 4, pr = goal ? 34 : 4, pt = 20, pb = 24;
+  const max = Math.max(1, goal ? goal * 1.2 : 0, ...bars.map((b) => b.v));
+  const bw = (W - pl - pr) / bars.length;
+  const sy = (y) => pt + (1 - y / max) * (H - pt - pb);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+    <line class="grid" x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}"/>
+    ${bars.map((b, i) => {
+      const y = b.v ? sy(b.v) : H - pb - 3, h = H - pb - y;
+      const x = pl + i * bw + bw * 0.18, bwi = bw * 0.64;
+      return `<rect class="bar ${b.cls || ''} ${b.v ? '' : 'empty'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwi.toFixed(1)}" height="${Math.max(3, h).toFixed(1)}" rx="3"/>
+        ${b.v && fv ? `<text class="val-t" x="${(x + bwi / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${esc(fv(b.v))}</text>` : ''}
+        <text class="axis-t" x="${(x + bwi / 2).toFixed(1)}" y="${H - 9}" text-anchor="middle">${esc(b.label)}</text>`;
+    }).join('')}
+    ${goal ? `<line class="goal-line" x1="${pl}" x2="${W - pr}" y1="${sy(goal).toFixed(1)}" y2="${sy(goal).toFixed(1)}"/><text class="axis-t" x="${W - pr + 6}" y="${(sy(goal) + 4).toFixed(1)}">Ziel</text>` : ''}
+  </svg>`;
+}
+function viewProgress() {
+  if (!S.workouts.length) {
+    return `<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Noch keine Daten</h1></section>
+    <div class="panel empty"><p>Nach deinem ersten Training siehst du hier Umfang pro Woche, deine Serie und wie sich jede Übung entwickelt.</p></div>`;
+  }
+  const now = weekStart(Date.now());
+  const weeks = Array.from({ length: 8 }, (_, i) => ({ k: now - (7 - i) * 7 * DAY, v: 0, d: 0, n: 0 }));
+  S.workouts.forEach((w) => { const wk = weeks.find((x) => x.k === weekStart(w.startedAt)); if (wk) { const st = workoutStats(w); wk.v += st.vol; wk.d += st.dist; wk.n++; } });
+  const weekSet = new Set(S.workouts.map((w) => weekStart(w.startedAt)));
+  let streak = 0, k = weekSet.has(now) ? now : now - 7 * DAY;
+  while (weekSet.has(k)) { streak++; k -= 7 * DAY; }
+  const byEx = new Map();
+  [...S.workouts].reverse().forEach((w) => (w.exercises || []).forEach((e) => {
+    const mode = e.mode || 'kraft', key = e.name + '|' + mode;
+    if (!byEx.has(key)) byEx.set(key, { name: e.name, mode, pts: [] });
+    byEx.get(key).pts.push({ x: w.startedAt, y: Math.round(metricOf(e.sets, mode) * 10) / 10, sets: e.sets });
+  }));
+  const list = [...byEx.values()].filter((x) => x.pts.some((p) => p.y > 0)).sort((a, b) => b.pts.length - a.pts.length || a.name.localeCompare(b.name, 'de'));
+  const keys = list.map((x) => x.name + '|' + x.mode);
+  if (!S.ui.progEx || !keys.includes(S.ui.progEx)) S.ui.progEx = keys[0] || null;
+  const cur = S.ui.progEx ? byEx.get(S.ui.progEx) : null;
+  const pts = cur ? cur.pts.filter((p) => p.y > 0) : [];
+  const lb = cur && lowerBetter(cur.mode);
+  const fy = !cur ? null : cur.mode === 'strecke' ? (v) => fmtTime(v) : cur.mode === 'zeit' ? (v) => fmtDur(v) : (v) => fmt(v, 0) + ' kg';
+  const bestP = pts.reduce((b, p) => (!b || (lb ? p.y < b.y : p.y > b.y) ? p : b), null);
+  const anyVol = weeks.some((w) => w.v), anyDist = weeks.some((w) => w.d);
+  return `<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Dranbleiben zahlt sich aus</h1></section>
+  <div class="tiles">
+    <div class="tile"><b>${weeks[7].n}</b><span>Einheiten diese Woche</span></div>
+    <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
+    <div class="tile"><b>${S.workouts.length}</b><span>Einheiten gesamt</span></div>
+  </div>
+  ${anyVol ? `<section class="panel"><div class="section-head"><h3>Volumen pro Woche</h3><span class="small muted">kg × Wdh.</span></div>${barChart(weeks.map((w, i) => ({ v: w.v, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => (v >= 1000 ? fmt(v / 1000) + ' t' : fmt(v, 0)), 'Trainingsvolumen pro Woche')}</section>` : ''}
+  ${anyDist ? `<section class="panel"><div class="section-head"><h3>Strecke pro Woche</h3><span class="small muted">km</span></div>${barChart(weeks.map((w, i) => ({ v: w.d / 1000, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => fmt(v, 1), 'Strecke pro Woche')}</section>` : ''}
+  <section class="panel">
+    <div class="section-head"><h3>Entwicklung pro Übung</h3><span class="small muted">${!cur ? '' : cur.mode === 'strecke' ? 'Pace pro km, niedriger ist besser' : cur.mode === 'zeit' ? 'längster Satz' : 'geschätztes 1RM'}</span></div>
+    ${list.length ? `<label class="field">Übung<select id="prog-ex" data-bind="prog">${list.map((x) => { const key = x.name + '|' + x.mode; return `<option value="${esc(key)}" ${key === S.ui.progEx ? 'selected' : ''}>${esc(x.name)}</option>`; }).join('')}</select></label>
+      ${pts.length >= 2 ? lineChart(pts, fy, 'Verlauf ' + cur.name) : '<p class="small muted">Ab zwei Einheiten mit dieser Übung siehst du hier eine Kurve.</p>'}
+      ${bestP ? `<p class="small muted num">Bestwert ${esc(fy(bestP.y))} am ${dateShort(bestP.x)}</p>` : ''}
+      <ul class="pr-list">${pts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${esc(fy(p.y))}</span></li>`).join('')}</ul>`
+      : '<p class="small muted">Trag Werte ein, damit hier deine Entwicklung erscheint.</p>'}
+  </section>`;
+}
