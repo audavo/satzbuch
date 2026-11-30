@@ -1,5 +1,8 @@
-/* Satzbuch service worker: app works offline, updates arrive on the next start. */
-const CACHE = 'satzbuch-v3';
+/* Satzbuch service worker.
+   Each version is cached as one complete set, so old and new files never mix.
+   A new version is loaded fresh from the network (bypassing the HTTP cache) and
+   the page reloads once when it takes over. */
+const CACHE = 'satzbuch-v4';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/training.js', 'js/nutrition.js', 'js/main.js',
   'vendor/zxing.min.js', 'manifest.webmanifest',
@@ -7,7 +10,11 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -26,13 +33,18 @@ self.addEventListener('fetch', (event) => {
   // Product lookups always go to the network.
   if (url.hostname.endsWith('openfoodfacts.org')) return;
 
-  // App files: answer from the cache at once, refresh it in the background.
+  // App files: always from this version's cache; anything else from the network.
   if (url.origin === self.location.origin) {
     event.respondWith(caches.open(CACHE).then(async (cache) => {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      const fresh = fetch(req).then((res) => { if (res && res.ok) cache.put(req, res.clone()); return res; })
-        .catch(() => hit || cache.match('index.html'));
-      return hit || fresh;
+      const key = req.mode === 'navigate' ? 'index.html' : req;
+      const hit = await cache.match(key, { ignoreSearch: true });
+      if (hit) return hit;
+      try {
+        // Not part of this version: ask the server, never a stale browser-cache copy.
+        return await fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-cache' }));
+      } catch (e) {
+        return (await cache.match('index.html')) || Response.error();
+      }
     }));
     return;
   }
