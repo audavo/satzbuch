@@ -265,6 +265,8 @@ async function readLabel(file) {
     a.labelRead = true; backFromBusy(a, null);
   } catch (e) { if (S.ui.nutAdd === a) backFromBusy(a, aiErr(e)); }
 }
+// Auf 5 runden, kleine Werte (unter 5) aber nicht auf 0 fallen lassen.
+const round5 = (v) => { v = Math.max(0, v || 0); return v < 5 ? Math.round(v) : Math.round(v / 5) * 5; };
 async function estimateMeal(file) {
   const a = S.ui.nutAdd; if (!a) return;
   const text = str(a.text);
@@ -273,14 +275,20 @@ async function estimateMeal(file) {
   const prompt = [
     'Schätze die Nährwerte dieser Mahlzeit' + (file ? ' auf dem Foto' : '') + '.',
     text ? 'Beschreibung: "' + text.slice(0, 2000) + '"' : '',
-    'Zerlege sie in einzelne Lebensmittel mit realistischen Mengen in Gramm (Getränke in ml, als "grams" angeben). Nutze übliche Nährwerte für Deutschland. Mengenangaben aus der Beschreibung haben Vorrang.',
-    'Antworte nur mit einem JSON-Array: [{"name":"Magerquark","grams":250,"kcal":168,"protein":30,"carbs":10,"fat":0.5}]'
+    'Regeln, damit dieselbe Mahlzeit immer gleich geschätzt wird:',
+    '- Zerlege sie in einzelne Lebensmittel (Getränke in ml, als "grams" angeben). Mengenangaben aus der Beschreibung haben immer Vorrang.',
+    '- Ohne Mengenangabe nimm diese Standardportionen: 1 Scheibe Brot 50 g, 1 Brötchen 60 g, 1 Toastscheibe 25 g, 1 Ei 60 g, 1 Scheibe Käse 25 g, 1 Scheibe Wurst/Schinken 15 g, 1 EL Öl 10 g, 1 TL Butter/Margarine 5 g, 1 EL Frischkäse/Aufstrich 20 g, Nudeln/Reis/Kartoffeln gekocht 250 g, 1 Hähnchen- oder Putenbrust 150 g, 1 Steak 200 g, 1 Fischfilet 150 g, Gemüse als Beilage 150 g, Salat als Beilage 100 g, 1 Apfel/Banane/Orange 150 g, 1 Glas 200 ml, 1 Tasse 250 ml, 1 Becher Joghurt/Skyr 150 g, 1 Portion Müsli/Haferflocken 60 g, 1 Pizza 350 g, 1 Döner 400 g, 1 Burger 250 g, 1 Portion Pommes 150 g, 1 Riegel 40 g.',
+    '- Bratfett nur, wenn es genannt ist oder das Gericht gebraten bzw. frittiert ist: dann 1 EL Öl pro Portion.',
+    '- Nimm durchschnittliche Nährwerte für Deutschland (z. B. Bundeslebensmittelschlüssel), keine Markenwerte, außer die Marke ist genannt. Rohgewicht nur, wenn ausdrücklich "roh" oder "ungekocht" dasteht.',
+    '- Runde "grams" auf 5 g, "kcal" auf 5 und die Makros auf ganze Gramm.',
+    '- Reihenfolge wie in der Beschreibung bzw. vom größten zum kleinsten Bestandteil.',
+    'Antworte nur mit einem JSON-Array: [{"name":"Magerquark","grams":250,"kcal":170,"protein":30,"carbs":10,"fat":1}]'
   ].filter(Boolean).join('\n');
   try {
     const arr = await AI.json(prompt, file ? { signal: ctl.signal, images: file } : { signal: ctl.signal });
     if (S.ui.nutAdd !== a) return;
     const items = (Array.isArray(arr) ? arr : []).filter((x) => x && x.name).slice(0, 20).map((x) => ({
-      name: str(x.name), grams: Math.max(0, Math.round(num(x.grams) || 0)), kcal: Math.max(0, Math.round(num(x.kcal) || 0)),
+      name: str(x.name), grams: round5(num(x.grams)), kcal: round5(num(x.kcal)),
       protein: r1(Math.max(0, num(x.protein) || 0)), carbs: r1(Math.max(0, num(x.carbs) || 0)), fat: r1(Math.max(0, num(x.fat) || 0))
     }));
     if (!items.length) { backFromBusy(a, 'Claude konnte daraus keine Lebensmittel ableiten. Beschreib es etwas genauer.'); return; }

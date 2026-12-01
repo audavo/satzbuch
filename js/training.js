@@ -48,7 +48,44 @@ const TYPE_RULES = {
   mobility: '- Mobilität: Dehn- und Mobilisationsübungen, meist "mode": "zeit" (z. B. "45 s" pro Seite), ruhige Intensität (RPE 5 bis 6), kurze Pausen.'
 };
 
+// Die App baut das Gerüst nach festen Regeln (js/planrules.js). Claude prüft es nur und passt es bei Beschwerden an.
+// So ergeben gleiche Angaben immer (nahezu) denselben Plan.
 function genPrompt(f) {
+  const t = typeOf(f.type), goal = labelOf(t.goals, f.goal);
+  const strength = ['bodybuilding', 'kraft', 'functional'].includes(f.type);
+  const special = !!(str(f.limits) || str(f.notes) || str(f.event));
+  return [
+    'Du bist erfahrener Sportwissenschaftler und Coach. Die App hat aus den Angaben der Person nach festen Regeln bereits einen Trainingsplan erstellt (Entwurf unten). Deine Aufgabe: den Entwurf prüfen und nur so wenig wie nötig anpassen, damit gleiche Angaben immer zum gleichen Plan führen.',
+    '',
+    'Angaben der Person:',
+    '- Trainingsart: ' + t.label,
+    '- Ziel: ' + goal,
+    '- Trainingserfahrung: ' + labelOf(LEVELS, f.level),
+    '- Trainingstage pro Woche: ' + f.days + ', etwa ' + f.minutes + ' Minuten pro Einheit',
+    f.type === 'ausdauer' ? '- Sportarten: ' + (f.sports.length ? f.sports.join(', ') : 'Laufen') : f.type !== 'mobility' ? '- Trainingsort / Equipment: ' + labelOf(EQUIP, f.equipment) : false,
+    strength ? '- Schwerpunkte: ' + (f.focus.length ? f.focus.join(', ') : 'keine besonderen') : false,
+    str(f.event) ? '- Wettkampf / Zieltermin: ' + str(f.event) : false,
+    '- Beschwerden / Einschränkungen: ' + (str(f.limits) || 'keine angegeben'),
+    '- Weitere Infos: ' + (str(f.notes) || 'keine'),
+    '',
+    'Regeln:',
+    '- Übernimm "name", Trainingstage, deren Reihenfolge und Namen, Sätze, Wiederholungen, RPE, Pausen, "weeks", "scale", "rir" und "repeat" genau so.',
+    special
+      ? '- Ändere eine Übung nur, wenn sie wegen der Beschwerden oder der weiteren Infos nicht passt. Nimm dann die erste passende Übung aus ihrer "alt"-Liste; nur wenn keine passt, eine ähnliche gängige Übung. Sätze und Wiederholungen darfst du nur ändern, wenn die Beschwerden es erfordern.'
+      : '- Es gibt keine Beschwerden und keine weiteren Infos: Ändere keine Übung.',
+    str(f.event) ? '- Ergänze in "progression" einen Satz, wie der Plan auf den Zieltermin hinführt.' : false,
+    '- "summary" und "progression" übernehmen. Hast du etwas geändert, hänge an "summary" einen kurzen Satz an, was und warum.',
+    '- "notes": vorhandene Hinweise übernehmen. Bei geänderten Übungen oder wegen Beschwerden darfst du einen kurzen Hinweis ergänzen, sonst leer lassen.',
+    '- Lass das Feld "alt" in deiner Antwort weg.',
+    '',
+    'Antworte nur mit dem fertigen JSON in der Form des Entwurfs (ohne "alt"), ohne weiteren Text.',
+    '',
+    'Entwurf:',
+    skeletonJSON(buildSkeleton(f))
+  ].filter((l) => l !== false).join('\n');
+}
+// Frühere freie Variante, bleibt als Rückfall für Fälle ohne Gerüst.
+function genPromptFree(f) {
   const t = typeOf(f.type), goal = labelOf(t.goals, f.goal);
   const strength = ['bodybuilding', 'kraft', 'functional'].includes(f.type);
   return [
