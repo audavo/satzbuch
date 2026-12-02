@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -82,6 +82,14 @@ document.addEventListener('click', (ev) => {
     }
     case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
     case 'start-day': startWorkout(ds.plan, ds.day); break;
+    case 'gap-week': {
+      const p = planById(ds.plan); if (!p) break;
+      const last = S.workouts.find((w) => w.planId === p.id);
+      setPlanWeek(p, +ds.cycle || 1, +ds.week || 1); p.gapAck = last ? last.id : null;
+      S.ui.flash = `Alles klar: Diese Woche ist jetzt Woche ${planWeek(p)}.`; save(); render(); window.scrollTo(0, 0); break;
+    }
+    case 'gap-ok': { const p = planById(ds.plan); if (!p) break; const last = S.workouts.find((w) => w.planId === p.id); p.gapAck = last ? last.id : null; save(); render(); break; }
+    case 'mus-week': S.ui.musWeek = ds.val === '1'; render(); break;
     case 'day-toggle': S.ui.openDays[ds.day] = !S.ui.openDays[ds.day]; render(); break;
     case 'set-done': {
       ensureAudio();

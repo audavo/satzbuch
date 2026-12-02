@@ -238,12 +238,12 @@ function metricOf(sets, mode) { return mode === 'zeit' ? Math.max(0, ...sets.map
 const lowerBetter = (mode) => mode === 'strecke';
 const sameKey = (n) => String(n || '').trim().toLowerCase();
 
-function lastPerformance(name, filter, mode) {
+function lastPerformance(name, filter, mode, exFilter) {
   const key = sameKey(name);
   for (const w of S.workouts) {
     if (w.deload || (filter && !filter(w))) continue;
-    const e = (w.exercises || []).find((x) => sameKey(x.name) === key && (!mode || (x.mode || 'kraft') === mode));
-    if (e && e.sets && e.sets.length) return { date: w.startedAt, sets: e.sets, mode: e.mode || 'kraft', cycle: w.cycle || 1, week: w.week || null };
+    const e = (w.exercises || []).find((x) => sameKey(x.name) === key && (!mode || (x.mode || 'kraft') === mode) && (!exFilter || exFilter(x)));
+    if (e && e.sets && e.sets.length) return { date: w.startedAt, sets: e.sets, mode: e.mode || 'kraft', cycle: w.cycle || 1, week: w.week || null, target: e.target || null };
   }
   return null;
 }
@@ -267,21 +267,39 @@ function suggestion(ex, p) {
     return { sec: Math.round(avg), dist: ref[0].dist, reason: same.length && dist ? `Ziel: gleich schnell oder schneller als letztes Mal (Ø ${fmtTime(avg)}).` : `Letztes Mal im Schnitt ${fmtPace(paceOf(ref))}.`, lastText, date };
   }
   const range = parseRange(ex.reps);
-  const topW = Math.max(0, ...last.sets.map((s) => s.weight || 0));
-  const work = last.sets.filter((s) => (s.weight || 0) === topW);
-  const rpes = work.map((s) => s.rpe).filter((r) => r != null);
-  const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
   const roundW = (x) => (x >= 20 ? Math.round(x / 2.5) * 2.5 : Math.round(x * 2) / 2);
   const step = (x) => (x >= 20 ? 2.5 : 1);
-  if (info && info.deload) return { weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.', lastText, date };
-  if (p && p.repeat && pos.cycle > 1 && last.cycle < pos.cycle) {
-    const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft');
+  // Nur mit Training im gleichen Wiederholungsbereich vergleichen (z. B. 5er-Tag nicht mit 12er-Tag)
+  const near = (x) => { const r = x && x.target && parseRange(x.target.reps); return !range || !r || (r.lo <= range.hi + 2 && r.hi >= range.lo - 2); };
+  let src = last;
+  if (!near(last)) {
+    const m = lastPerformance(ex.name, (w) => Date.now() - w.startedAt < 56 * DAY, 'kraft', near);
+    if (m) src = m;
+    else {
+      const rir = (s) => (s.rpe != null ? Math.max(0, 10 - s.rpe) : 2);
+      const e1 = Math.max(0, ...last.sets.map((s) => e1rm(s.weight || 0, (s.reps || 0) + rir(s))));
+      if (e1 > 0) {
+        // Hochrechnen auf mehr Wiederholungen überschätzt leicht, daher dort 5 % vorsichtiger
+        const up = range.lo > Math.max(0, ...last.sets.map((s) => s.reps || 0)) ? 0.95 : 1;
+        const wt = roundW((up * e1) / (1 + Math.min(range.lo + Math.max(0, 10 - (ex.rpe || 8)), 15) / 30));
+        return { weight: info && info.deload ? roundW(wt * 0.9) : wt, reps: range.lo, reason: `Geschätzt aus deinem letzten Training mit anderem Wiederholungsbereich (≈ ${fmt(e1, 0)} kg Maximalkraft). Bei Bedarf anpassen.`, lastText, date };
+      }
+    }
+  }
+  const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date;
+  const topW = Math.max(0, ...src.sets.map((s) => s.weight || 0));
+  const work = src.sets.filter((s) => (s.weight || 0) === topW);
+  const rpes = work.map((s) => s.rpe).filter((r) => r != null);
+  const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+  if (info && info.deload) return { weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.', lastText: srcText, date: srcDate };
+  if (p && p.repeat && pos.cycle > 1 && src.cycle < pos.cycle) {
+    const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft', near);
     const rtop = ref ? Math.max(0, ...ref.sets.map((s) => s.weight || 0)) : 0;
-    if (rtop > 0) return { weight: rtop + step(rtop), reps: range ? range.lo : null, reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).`, lastText, date };
+    if (rtop > 0) return { weight: rtop + step(rtop), reps: range ? range.lo : null, reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).`, lastText: srcText, date: srcDate };
   }
   let weight = topW || null, reps = range ? range.lo : null, reason = '';
   if (range) {
-    const hitTop = work.length >= Math.min(ex.sets, last.sets.length) && work.every((s) => s.reps >= range.hi);
+    const hitTop = work.length >= Math.min(ex.sets, src.sets.length) && work.every((s) => s.reps >= range.hi);
     const easy = avgRpe == null || avgRpe <= ex.rpe + 0.25;
     if (hitTop && easy && topW > 0) { weight = topW + step(topW); reps = range.lo; reason = 'Alle Sätze am oberen Ende geschafft, also mehr Gewicht.'; }
     else if (hitTop && easy) { reps = range.hi + 1; reason = 'Ziel erreicht: eine Wiederholung mehr oder schwerere Variante.'; }
@@ -297,7 +315,7 @@ function suggestion(ex, p) {
       }
     }
   }
-  return { weight, reps, reason, lastText, date };
+  return { weight, reps, reason, lastText: srcText, date: srcDate };
 }
 const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight) + ' kg' : ''].filter(Boolean).join(' · ')
   : mode === 'strecke' ? (s.sec ? `${s.dist ? fmtDist(s.dist) + ' in ' : ''}≤ ${fmtTime(s.sec)}` : '')
@@ -582,6 +600,8 @@ function viewTraining() {
     ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
   </section>
   ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
+  ${gapPanel(p)}
+  ${nd ? recoveryHint(p, nd) : ''}
   ${nd ? `<article class="day next">
     <div class="day-head"><div><p class="day-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2>${nd.focus ? `<p class="small muted">${esc(nd.focus)}</p>` : ''}</div><span class="small muted num">${nd.exercises.length} Übungen</span></div>
     <ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>
@@ -1018,6 +1038,8 @@ function viewProgress() {
     <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
     <div class="tile"><b>${S.workouts.length}</b><span>Einheiten gesamt</span></div>
   </div>
+  ${musclePanel()}
+  ${recoveryPanel()}
   ${anyVol ? `<section class="panel"><div class="section-head"><h3>Volumen pro Woche</h3><span class="small muted">kg × Wdh.</span></div>${barChart(weeks.map((w, i) => ({ v: w.v, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => (v >= 1000 ? fmt(v / 1000) + ' t' : fmt(v, 0)), 'Trainingsvolumen pro Woche')}</section>` : ''}
   ${anyDist ? `<section class="panel"><div class="section-head"><h3>Strecke pro Woche</h3><span class="small muted">km</span></div>${barChart(weeks.map((w, i) => ({ v: w.d / 1000, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => fmt(v, 1), 'Strecke pro Woche')}</section>` : ''}
   <section class="panel">
