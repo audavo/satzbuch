@@ -3,9 +3,9 @@
    Ein Satz zählt voll für den Hauptmuskel und halb (oder weniger) für mitarbeitende Muskeln. */
 
 const MUSCLES = [
-  { id: 'brust', label: 'Brust' }, { id: 'ruecken', label: 'Rücken' }, { id: 'schultern', label: 'Schultern' },
-  { id: 'bizeps', label: 'Bizeps' }, { id: 'trizeps', label: 'Trizeps' }, { id: 'quads', label: 'Beine vorn' },
-  { id: 'hams', label: 'Beine hinten' }, { id: 'po', label: 'Po' }, { id: 'waden', label: 'Waden' }, { id: 'core', label: 'Bauch & Core' }
+  { id: 'brust', label: 'Brust' }, { id: 'ruecken', label: 'Rücken' }, { id: 'schultern', label: 'Schultern', pl: 1 }, { id: 'hinten', label: 'Hintere Schulter' },
+  { id: 'bizeps', label: 'Bizeps' }, { id: 'trizeps', label: 'Trizeps' }, { id: 'quads', label: 'Beine vorn', pl: 1 },
+  { id: 'hams', label: 'Beine hinten', pl: 1 }, { id: 'po', label: 'Po' }, { id: 'waden', label: 'Waden', pl: 1 }, { id: 'core', label: 'Bauch & Core' }
 ];
 const muscleLabel = (id) => (MUSCLES.find((m) => m.id === id) || {}).label || id;
 
@@ -14,9 +14,9 @@ const GROUP_LOAD = {
   brust: { brust: 1, schultern: 0.5, trizeps: 0.5 },
   schulter: { schultern: 1, trizeps: 0.5 },
   seitheben: { schultern: 1 },
-  hintere: { schultern: 1, ruecken: 0.5 },
+  hintere: { hinten: 1, ruecken: 0.25 },
   lat: { ruecken: 1, bizeps: 0.5 },
-  rudern: { ruecken: 1, bizeps: 0.5, schultern: 0.25 },
+  rudern: { ruecken: 1, bizeps: 0.5, hinten: 0.5 },
   bizeps: { bizeps: 1 },
   trizeps: { trizeps: 1 },
   beine: { quads: 1, po: 0.5 },
@@ -33,7 +33,7 @@ const GROUP_LOAD = {
   sledpush: { quads: 1, po: 0.5, waden: 0.5 },
   sledpull: { ruecken: 0.5, hams: 0.5, bizeps: 0.25 },
   burpee: { quads: 0.5, brust: 0.25, core: 0.25 },
-  carry: { core: 0.5, ruecken: 0.25, schultern: 0.25 },
+  carry: { core: 0.5, ruecken: 0.25, hinten: 0.25 },
   lunges: { quads: 1, po: 1 },
   wallballs: { quads: 1, schultern: 0.5 },
   mobil: {}
@@ -41,8 +41,8 @@ const GROUP_LOAD = {
 // Einzelne Übungen, die anders arbeiten als ihre Gruppe
 const EX_LOAD = {
   'rudergeraet': { ruecken: 0.5, quads: 0.5, bizeps: 0.25 }, 'rudergeraet-hyrox': { ruecken: 0.5, quads: 0.5, bizeps: 0.25 },
-  'schwimmen': { schultern: 0.5, ruecken: 0.5 }, 'assault-bike': { quads: 0.5, schultern: 0.25 },
-  'enges-bankdruecken': { trizeps: 1, brust: 0.5 }, 'dips': { brust: 1, trizeps: 1 }, 'klimmzuege': { ruecken: 1, bizeps: 0.5 },
+  'schwimmen': { schultern: 0.5, hinten: 0.25, ruecken: 0.5 }, 'assault-bike': { quads: 0.5, schultern: 0.25 },
+  'enges-bankdruecken': { trizeps: 1, brust: 0.5 }, 'dips': { brust: 1, trizeps: 1 }, 'klimmzuege': { ruecken: 1, bizeps: 0.5, hinten: 0.25 },
   'kreuzheben-langhantel': { hams: 1, po: 1, ruecken: 1 }, 'front-squats': { quads: 1, core: 0.5 }, 'thrusters-kh': { quads: 1, schultern: 1 }
 };
 const ENDURANCE_GROUPS = ['laufen', 'cardio'];
@@ -180,11 +180,13 @@ function setPlanWeek(p, cycle, week) {
 function recoveryHint(p, nd) {
   const r = recoveryCheck(p, nd);
   if (!r) return '';
-  const names = r.tired.map(muscleLabel);
+  const names = r.tired.map(muscleLabel), plural = r.tired.length > 1 || MUSCLES.some((m) => m.id === r.tired[0] && m.pl);
+  // Übungen des Tages, die die müden Muskeln deutlich treffen
+  const hit = nd.exercises.filter((ex) => r.tired.some((m) => (loadOf(ex.name)[m] || 0) >= 0.5)).map((ex) => ex.name);
   const txt = names.length > 1 ? names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1] : names[0];
   return `<section class="panel recov" role="status">
-    <div class="recov-head">${svgI('info', 18)}<h3>${esc(txt)} ${names.length > 1 ? 'sind' : 'ist'} noch müde</h3></div>
-    <p class="small">${r.from.length ? 'Noch von ' + esc(r.from.join(' und ')) + '. ' : ''}${r.alt ? 'Heute passt besser:' : 'Wenn du trotzdem trainierst: Gewicht halten, nicht steigern.'}</p>
+    <div class="recov-head">${svgI('info', 18)}<h3>${esc(txt)} ${plural ? 'sind' : 'ist'} noch müde</h3></div>
+    <p class="small">${r.from.length ? 'Noch von ' + esc(r.from.join(' und ')) + '. ' : ''}${r.alt ? 'Heute passt besser:' : hit.length ? `Bei ${esc(hit.slice(0, 3).join(', '))} heute das Gewicht halten, nicht steigern.` : 'Heute das Gewicht halten, nicht steigern.'}</p>
     ${r.alt ? `<button class="row-btn" type="button" data-act="start-day" data-plan="${r.alt.p.id}" data-day="${r.alt.d.id}"><span><strong>${esc(r.alt.d.name)}</strong><small class="muted">${r.alt.p.id !== p.id ? esc(r.alt.p.name) + ' · ' : ''}${esc(r.alt.d.focus || r.alt.d.exercises.slice(0, 3).map((e) => e.name).join(', '))}</small></span>${svgI('play', 16)}</button>
     <p class="small muted">Oder starte ${esc(nd.name)} trotzdem und halte die Gewichte.</p>` : ''}
   </section>`;
