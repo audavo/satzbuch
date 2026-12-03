@@ -67,7 +67,8 @@ function parseDist(v, plainKm) {
   const m = s.match(/(\d+(?:\.\d+)?)\s*(km|m)\b/);
   if (m) return Math.round(+m[1] * (m[2] === 'km' ? 1000 : 1));
   const n = parseFloat(s);
-  return isFinite(n) && n > 0 ? Math.round(plainKm ? n * 1000 : n) : null;
+  // Im km-Feld ist "5" gemeint als 5 km; große Zahlen sind trotzdem Meter
+  return isFinite(n) && n > 0 ? Math.round(plainKm && n < 200 ? n * 1000 : n) : null;
 }
 const targetKm = (reps) => /\d\s*km\b/i.test(str(reps));
 const fmtDur = (sec) => (sec == null ? '' : sec < 60 ? `${Math.round(sec)} s` : fmtTime(sec));
@@ -286,6 +287,44 @@ function catAlternatives(name) {
   const own = CAT.exercises.filter((e) => e.g === g).filter(fresh);
   const more = ((CAT.groups[g] || {}).alt || []).flatMap((ag) => CAT.exercises.filter((e) => e.g === ag)).filter(fresh);
   return own.concat(more).slice(0, 9).map((e) => ({ name: e.n, why: e.t || '' }));
+}
+/* Übungssuche beim Tippen: findet "Bank" in Bankdrücken, Flachbank KH, Schrägbankdrücken … */
+const EQ_LABEL = { lh: 'Langhantel', kh: 'Kurzhantel', kg: 'Eigengewicht', gym: 'Gerät oder Kabel', frei: 'Ohne Gerät', hyrox: 'Hyrox' };
+const EQ_SYN = { lh: ['lh', 'langhantel'], kh: ['kh', 'kurzhantel'], kabel: ['kabel', 'seil'] };
+const normQ = (v) => exSlug(v).replace(/-/g, ' ');
+function exSearch(q, limit) {
+  const toks = normQ(q).split(' ').filter(Boolean);
+  if (!toks.length || (toks.length === 1 && toks[0].length < 2)) return [];
+  const hasTok = (txt, eq, t) => txt.includes(t) || (EQ_SYN[t] || []).some((y) => txt.includes(y)) || (EQ_SYN[eq] && EQ_SYN[eq].includes(t));
+  const score = (names, eq) => {
+    let best = 0;
+    names.forEach((n, ai) => {
+      const txt = normQ(n);
+      if (!toks.every((t) => hasTok(txt, eq, t))) return;
+      const sc = (txt.startsWith(toks[0]) ? 4 : txt.split(' ').some((w) => w.startsWith(toks[0])) ? 3 : 2) - (ai ? 0.5 : 0);
+      best = Math.max(best, sc);
+    });
+    return best;
+  };
+  const out = [];
+  CAT.exercises.forEach((e) => { const sc = score([e.n].concat(e.a || []), e.e); if (sc) out.push({ name: e.n, hint: [EQ_LABEL[e.e], (CAT.groups[e.g] || {}).label].filter(Boolean).join(' · '), sc }); });
+  // eigene Übungen aus Plänen und Verlauf, die nicht im Katalog stehen
+  const own = new Set();
+  S.plans.forEach((p) => p.days.forEach((d) => d.exercises.forEach((x) => own.add(x.name))));
+  S.workouts.slice(0, 200).forEach((w) => (w.exercises || []).forEach((x) => own.add(x.name)));
+  own.forEach((n) => { if (!n || catEntry(n)) return; const sc = score([n], null); if (sc) out.push({ name: n, hint: 'Eigene Übung', sc: sc + 0.25 }); });
+  return out.sort((a, b) => b.sc - a.sc || a.name.length - b.name.length || a.name.localeCompare(b.name, 'de')).slice(0, limit || 6);
+}
+/* Supersätze: aufeinanderfolgende Übungen, bei denen die vorige "ss" hat, bilden eine Gruppe (A1, A2, …) */
+function ssInfo(list) {
+  const info = list.map(() => null); let g = 0;
+  for (let i = 0; i < list.length - 1; i++) {
+    if (!list[i].ss || (i > 0 && list[i - 1].ss)) continue;
+    let j = i; while (j + 1 < list.length && list[j].ss) j++;
+    const L = String.fromCharCode(65 + (g++ % 26));
+    for (let k = i; k <= j; k++) info[k] = { tag: L + (k - i + 1), start: i, end: j, first: k === i, last: k === j };
+  }
+  return info;
 }
 function detectMode(name, reps) {
   const e = catEntry(name), grp = CAT.groups[e ? e.g : exGroup(name)] || {};

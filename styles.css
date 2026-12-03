@@ -562,3 +562,25 @@ body.sheet-open { overflow: hidden; }
 .rc.mid small { color: var(--warn); }
 .rc.tired { background: var(--bad-soft); }
 .rc.tired small { color: var(--bad); font-weight: 600; }
+
+/* Übungsvorschläge beim Tippen */
+.ac-list { display: grid; margin-top: 4px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-sm); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); max-height: 300px; overflow-y: auto; }
+.ac-opt { display: grid; gap: 1px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 12px; color: var(--fg); font: inherit; font-size: 0.95rem; font-weight: 600; }
+.ac-opt:first-child { border-top: 0; }
+.ac-opt:active { background: var(--accent-soft); }
+.ac-opt small { color: var(--muted); font-size: 0.75rem; font-weight: 500; }
+
+/* Supersätze */
+.ss-badge { display: inline-block; min-width: 1.9em; text-align: center; font-family: var(--font-body); font-size: 0.72rem; font-weight: 700; color: #fff; background: var(--accent); border-radius: 5px; padding: 2px 5px; margin-right: 7px; vertical-align: 2px; }
+.ex-card.ss-in { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.ss-link { display: flex; justify-content: center; margin: -6px 0; position: relative; z-index: 1; }
+.ss-btn { border: 1px dashed var(--line); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 5px 14px; font-size: 0.78rem; font-weight: 600; }
+.ss-link.on .ss-btn { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ex-list li.ss-in { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+
+/* Training nachträglich bearbeiten */
+.hed { display: grid; gap: 12px; }
+.hed-ex { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
+.hed-top { display: flex; gap: 8px; align-items: flex-end; }
+.hed-top .field { flex: 1; }
+.set-row.hed-row { grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 4.8rem); }

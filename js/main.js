@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.3.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -33,13 +33,15 @@ function tick() {
   if (restT) { if (Date.now() >= restT.end) { restT = null; beep(); } renderRest(); }
 }
 function setRestAfter(e, idx) {
-  const a = S.active, exIdx = a.exercises.indexOf(e);
-  const remaining = e.sets.some((x) => !x.done);
-  let nextEx = remaining ? e : a.exercises.slice(exIdx + 1).find((x) => x.sets.some((y) => !y.done));
-  const partner = e.ss ? a.exercises[exIdx + 1] : null;
-  const prevSs = exIdx > 0 && a.exercises[exIdx - 1].ss ? a.exercises[exIdx - 1] : null;
-  if (prevSs && prevSs.sets.some((x) => !x.done)) nextEx = prevSs;
-  if (partner && partner.sets.some((x) => !x.done)) restT = null;
+  const a = S.active, exIdx = a.exercises.indexOf(e), g = ssInfo(a.exercises)[exIdx];
+  const open = (x) => x && x.sets.some((y) => !y.done);
+  let nextEx, rest = true;
+  if (g) {
+    // Supersatz: ohne Pause zur nächsten Übung der Gruppe, nach der letzten Pause und wieder von vorn
+    const grp = a.exercises.slice(g.start, g.end + 1), after = grp.slice(exIdx - g.start + 1).find(open);
+    if (after) { rest = false; nextEx = after; } else nextEx = grp.find(open) || a.exercises.slice(g.end + 1).find(open);
+  } else nextEx = open(e) ? e : a.exercises.slice(exIdx + 1).find(open);
+  if (!rest) restT = null;
   else if (nextEx && e.target.rest) restT = { end: Date.now() + e.target.rest * 1000, total: e.target.rest, label: nextEx === e ? `${e.name}, Satz ${e.sets.findIndex((x) => !x.done) + 1}` : nextEx.name };
   else restT = null;
   const nx = e.sets[idx + 1];
@@ -104,6 +106,16 @@ document.addEventListener('click', (ev) => {
     }
     case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
     case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } e.sets.splice(i, 1); save(); render(); break; }
+    case 'ss-toggle': {
+      const e = findEx(ds.ex); if (!e) break;
+      const ac = S.active, nx = ac.exercises[ac.exercises.indexOf(e) + 1];
+      e.ss = !e.ss;
+      // auch im Plan merken, wenn beide Übungen dort direkt hintereinander stehen
+      const pl = planById(ac.planId), d = pl && pl.days.find((x) => x.id === ac.dayId);
+      const pi = d && e.planExId ? d.exercises.findIndex((x) => x.id === e.planExId) : -1;
+      if (pi >= 0 && nx && d.exercises[pi + 1] && d.exercises[pi + 1].id === nx.planExId) d.exercises[pi].ss = e.ss;
+      save(); render(); break;
+    }
     case 'add-ex-session': {
       const name = str(S.ui.newEx); if (!name) { const inp = document.getElementById('new-ex'); if (inp) inp.focus(); break; }
       const mode = detectMode(name, ''), reps = mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-12';
@@ -243,7 +255,20 @@ document.addEventListener('click', (ev) => {
     /* history & feedback */
     case 'feedback-open': S.ui.feedbackId = ds.id; go('auswertung'); break;
     case 'coach-run': runCoach(ds.id); break;
-    case 'hist-toggle': S.ui.openHist = S.ui.openHist === ds.id ? null : ds.id; S.ui.confirm = null; render(); break;
+    case 'hist-toggle': S.ui.openHist = S.ui.openHist === ds.id ? null : ds.id; S.ui.confirm = null; S.ui.hed = null; render(); break;
+    case 'hed-open': { const w = S.workouts.find((x) => x.id === ds.id); if (!w) break; S.ui.hed = histDraft(w); S.ui.confirm = null; render(); break; }
+    case 'hed-cancel': S.ui.hed = null; render(); break;
+    case 'hed-save': histSave(); S.ui.hed = null; S.ui.flash = 'Training gespeichert.'; save(); render(); window.scrollTo(0, 0); break;
+    case 'hed-add-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e) break; e.sets.push(blankSet(e.sets[e.sets.length - 1])); render(); break; }
+    case 'hed-del-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e || e.sets.length < 2) break; e.sets.pop(); render(); break; }
+    case 'hed-del-ex': { const h = S.ui.hed; if (!h) break; h.exercises = h.exercises.filter((x) => x.id !== ds.ex); render(); break; }
+    case 'hed-add-ex': {
+      const h = S.ui.hed; if (!h) break;
+      const name = str(h.newEx); if (!name) { const inp = document.getElementById('hed-new'); if (inp) inp.focus(); break; }
+      const mode = detectMode(name, ''), n = mode === 'strecke' ? 1 : 3;
+      h.exercises.push({ id: uid(), name, mode, target: { sets: n, reps: DEFAULT_TARGET[mode], rpe: null }, sets: Array.from({ length: n }, () => blankSet()) });
+      h.newEx = ''; render(); break;
+    }
     case 'hist-del-ask': S.ui.confirm = { kind: 'hist-del', id: ds.id }; render(); break;
     case 'hist-del-confirm': S.workouts = S.workouts.filter((w) => w.id !== ds.id); S.ui.confirm = null; save(); render(); break;
     /* Claude chat bridge */
@@ -288,6 +313,11 @@ function onBind(ev) {
   const ds = el.dataset, v = el.type === 'checkbox' ? el.checked : el.value;
   const p = curPlan();
   if (kind === 'set') { const e = findEx(ds.ex); if (!e) return; e.sets[+ds.i][ds.f] = v; saveSoon(); }
+  else if (kind === 'hed') {
+    const h = S.ui.hed; if (!h) return;
+    if (!ds.ex) h[ds.f] = v;
+    else { const e = h.exercises.find((x) => x.id === ds.ex); if (!e) return; if (ds.i != null) e.sets[+ds.i][ds.f] = v; else e[ds.f] = v; }
+  }
   else if (kind === 'form') S.form[ds.f] = v;
   else if (kind === 'nutf') { if (S.ui.nutAdd) S.ui.nutAdd[ds.f] = v; }
   else if (kind === 'bridge') { if (bridgeJob) bridgeJob.answer = v; }
@@ -355,12 +385,39 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Enter') return;
   const id = ev.target.id;
   const clickAct = (act) => { ev.preventDefault(); const b = document.querySelector(`[data-act="${act}"]`); if (b) b.click(); };
+  if (acEl && acInput === ev.target) acClose();
   if (id === 'new-ex') clickAct('add-ex-session');
+  else if (id === 'hed-new') clickAct('hed-add-ex');
   else if (id === 'swap-custom') clickAct('swap-custom');
   else if (id === 'ean-in') { ev.preventDefault(); handleEan(ev.target.value); }
   else if (id === 'food-q') { ev.preventDefault(); ev.target.blur(); offSearch(); }
   else if (id === 'nut-amount') clickAct('amount-add');
 });
+/* ---------- Übungsvorschläge beim Tippen ---------- */
+let acEl = null, acInput = null;
+function acClose() { if (acEl) acEl.remove(); acEl = null; acInput = null; }
+function acShow(inp) {
+  const list = exSearch(inp.value, 8);
+  if (!list.length || (list.length === 1 && sameKey(list[0].name) === sameKey(inp.value))) { acClose(); return; }
+  if (acInput !== inp) {
+    acClose();
+    acEl = document.createElement('div'); acEl.className = 'ac-list'; acEl.setAttribute('role', 'listbox');
+    (inp.closest('.add-ex') || inp).insertAdjacentElement('afterend', acEl); acInput = inp;
+  }
+  acEl.innerHTML = list.map((x) => `<button class="ac-opt" type="button" role="option" data-name="${esc(x.name)}"><span>${esc(x.name)}</span><small>${esc(x.hint)}</small></button>`).join('');
+}
+document.addEventListener('input', (ev) => { const t = ev.target; if (t.dataset && t.dataset.ac === 'ex') acShow(t); });
+document.addEventListener('focusout', (ev) => { if (ev.target === acInput) setTimeout(() => { if (acInput && document.activeElement !== acInput) acClose(); }, 150); });
+// Tippen auf einen Vorschlag soll das Eingabefeld nicht schließen
+document.addEventListener('pointerdown', (ev) => { if (ev.target.closest && ev.target.closest('.ac-opt')) ev.preventDefault(); });
+document.addEventListener('click', (ev) => {
+  const o = ev.target.closest && ev.target.closest('.ac-opt'); if (!o || !acInput) return;
+  const inp = acInput; acClose();
+  inp.value = o.dataset.name;
+  inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  acClose();
+});
+
 const pickFile = (id, fn) => $(id).addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f && S.ui.nutAdd) fn(f); });
 pickFile('#file-barcode', onBarcodeFile);
 pickFile('#file-label', readLabel);
@@ -435,9 +492,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (!TYPES.some((t) => t.id === S.form.type)) S.form.type = 'bodybuilding';
   if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
   if (!Array.isArray(S.form.focus)) S.form.focus = [];
-  const dl = document.createElement('datalist'); dl.id = 'ex-catalog';
-  dl.innerHTML = [...new Set(CAT.exercises.map((e) => e.n))].sort((a, b) => a.localeCompare(b, 'de')).map((n) => `<option value="${esc(n)}"></option>`).join('');
-  document.body.appendChild(dl);
+  // Bis 2.2.1 wurde "5" im km-Feld als 5 m gespeichert: einmalig korrigieren
+  S.workouts.forEach((w) => (w.exercises || []).forEach((e) => { if (e.mode === 'strecke' && e.target && targetKm(e.target.reps)) e.sets.forEach((x) => { if (x.dist > 0 && x.dist < 200) x.dist = Math.round(x.dist * 1000); }); }));
   const h0 = (location.hash || '').slice(1);
   S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : 'training';
   render();

@@ -355,10 +355,10 @@ function workoutStats(w) {
   (w.exercises || []).forEach((e) => e.sets.forEach((s) => { sets++; vol += (s.weight || 0) * (s.reps || 0); dist += s.dist || 0; sec += s.sec || 0; }));
   return { sets, vol, dist, sec };
 }
-function savedSet(s, mode) {
+function savedSet(s, mode, km) {
   const rpe = num(s.rpe);
   if (mode === 'zeit') return { sec: parseDur(s.t) || 0, weight: num(s.w) || 0, rpe };
-  if (mode === 'strecke') return { dist: parseDist(s.d) || 0, sec: parseDur(s.t, 'min') || 0, rpe };
+  if (mode === 'strecke') return { dist: parseDist(s.d, km) || 0, sec: parseDur(s.t, 'min') || 0, rpe };
   return { weight: num(s.w) || 0, reps: num(s.r) || 0, rpe };
 }
 function finishWorkout() {
@@ -367,7 +367,7 @@ function finishWorkout() {
     id: a.id, planId: a.planId, dayId: a.dayId, dayName: a.dayName, startedAt: a.startedAt, finishedAt: Date.now(),
     cycle: a.cycle || 1, week: a.week || null, deload: !!a.deload,
     duration: Math.round((Date.now() - a.startedAt) / 1000),
-    exercises: a.exercises.map((e) => ({ name: e.name, mode: e.mode || 'kraft', target: e.target, sets: e.sets.filter((s) => s.done).map((s) => savedSet(s, e.mode || 'kraft')) })).filter((e) => e.sets.length)
+    exercises: a.exercises.map((e) => ({ name: e.name, mode: e.mode || 'kraft', target: e.target, sets: e.sets.filter((s) => s.done).map((s) => savedSet(s, e.mode || 'kraft', targetKm(e.target.reps))) })).filter((e) => e.sets.length)
   };
   S.workouts.unshift(w); sortWorkouts();
   S.active = null; restT = null; S.ui.confirm = null;
@@ -516,7 +516,7 @@ function renderSheet() {
         ${sw && sw.running ? '' : `<button class="btn" type="button" data-act="swap-ai">${sw && sw.items.length ? 'Andere Vorschläge holen' : 'Claude nach passenden Übungen fragen'}</button>`}
         <p class="small muted">Claude berücksichtigt deine Trainingsart, dein Level und dein Equipment.</p>
       </section>
-      <section><h4>Eigene Übung</h4><div class="add-ex"><input class="inp" id="swap-custom" list="ex-catalog" placeholder="Name der Übung" value="${esc(x.custom)}" data-bind="exs" data-f="custom"><button class="btn" type="button" data-act="swap-custom">Tauschen</button></div></section>`;
+      <section><h4>Eigene Übung</h4><div class="add-ex"><input class="inp" id="swap-custom" autocomplete="off" data-ac="ex" placeholder="Name der Übung" value="${esc(x.custom)}" data-bind="exs" data-f="custom"><button class="btn" type="button" data-act="swap-custom">Tauschen</button></div></section>`;
   }
   el.innerHTML = `<div class="sheet-backdrop" data-act="ex-close"></div>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="ex-title">
@@ -538,8 +538,8 @@ function exDose(ex, p, raw) {
 }
 function exLi(ex, p, day, opts) {
   opts = opts || {};
-  const n = noteOf(ex.name);
-  return `<li><div class="ex-main"><span class="ex-name">${esc(ex.name)}${ex.ss ? ' <span class="ss-tag">Supersatz ↓</span>' : ''}</span>
+  const n = noteOf(ex.name), g = ssInfo(day.exercises)[day.exercises.indexOf(ex)];
+  return `<li class="${g ? 'ss-in' + (g.last ? ' ss-last' : '') : ''}"><div class="ex-main"><span class="ex-name">${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(ex.name)}${g && g.first ? ' <span class="ss-tag">Supersatz</span>' : ''}</span>
     <span class="ex-dose">${exDose(ex, p, opts.raw)}${opts.rest && ex.rest ? ' · Pause ' + fmtTime(ex.rest) : ''}</span>
     ${ex.notes ? `<small class="ex-note">${esc(ex.notes)}</small>` : ''}${n ? `<small class="ex-mynote">${svgI('pen', 11)} ${esc(n)}</small>` : ''}</div>
     ${opts.raw ? '' : moreBtn(ex.name, ex.notes, { kind: 'plan', planId: p.id, dayId: day.id, exId: ex.id })}</li>`;
@@ -626,7 +626,7 @@ function viewSession() {
   const rir = isRir(p);
   const total = a.exercises.reduce((n, e) => n + e.sets.length, 0);
   const done = a.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
-  const c = S.ui.confirm, sph = phaseOf(p, a.week);
+  const c = S.ui.confirm, sph = phaseOf(p, a.week), ssGroups = ssInfo(a.exercises);
   return `${flash()}
   <section class="session-head">
     <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h1>${esc(a.dayName)}</h1></div>
@@ -636,18 +636,16 @@ function viewSession() {
   ${sph ? `<p class="phase-note"><strong>${esc(sph.name)}:</strong> ${esc(sph.text)}</p>` : a.deload ? '<p class="phase-note"><strong>Deload:</strong> halbe Sätze, etwas leichter.</p>' : ''}
   ${a.exercises.map((e, ei) => {
     const mode = e.mode || 'kraft', cols = setCols(e), dv = setDefaults(e);
-    const partner = e.ss ? a.exercises[ei + 1] : null;
-    const prevSs = ei > 0 && a.exercises[ei - 1].ss ? a.exercises[ei - 1] : null;
+    const g = ssGroups[ei], grp = g ? a.exercises.slice(g.start, g.end + 1) : null;
     const d = e.sets.filter((s) => s.done).length;
     const sg = e.sug && sugText(e.sug, mode);
     const useRir = rir && mode === 'kraft';
     return `
-    <article class="ex-card ${d === e.sets.length && d ? 'complete' : ''}">
-      <header class="ex-head"><div><h3>${esc(e.name)}</h3><p class="target">${e.target.sets} × ${esc(e.target.reps)} · ${esc(e.target.label || intensity(e.target.rpe, p, mode))}${e.target.rest ? ' · Pause ' + fmtTime(e.target.rest) : ''}</p></div>
+    <article class="ex-card ${d === e.sets.length && d ? 'complete' : ''}${g ? ' ss-in' : ''}">
+      <header class="ex-head"><div><h3>${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(e.name)}</h3><p class="target">${e.target.sets} × ${esc(e.target.reps)} · ${esc(e.target.label || intensity(e.target.rpe, p, mode))}${e.target.rest ? ' · Pause ' + fmtTime(e.target.rest) : ''}</p></div>
         <div class="ex-head-r"><span class="count">${d}/${e.sets.length}</span>${moreBtn(e.name, e.notes, { kind: 'session', exId: e.id })}</div></header>
       ${e.sug && e.sug.lastText ? `<p class="sug"><span>Zuletzt ${dateShort(e.sug.date)}: ${esc(e.sug.lastText)}</span>${sg ? `<strong>Heute: ${esc(sg)}</strong>` : ''}${e.sug.reason ? `<em>${esc(e.sug.reason)}</em>` : ''}</p>` : ''}
-      ${partner ? `<p class="ss-line">Supersatz: direkt weiter mit <strong>${esc(partner.name)}</strong>, Pause erst danach.</p>` : ''}
-      ${prevSs ? `<p class="ss-line">Supersatz mit <strong>${esc(prevSs.name)}</strong>: nach diesem Satz Pause.</p>` : ''}
+      ${g && g.first ? `<p class="ss-line"><strong>Supersatz ${g.tag[0]}:</strong> je einen Satz ${grp.map((x) => esc(x.name)).join(' → ')}, ohne Pause dazwischen. Pause erst nach ${esc(grp[grp.length - 1].name)}.</p>` : ''}
       ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ''}${myNote(e.name)}
       <div class="sets">
         <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span><span></span></div>
@@ -660,11 +658,12 @@ function viewSession() {
         </div>`).join('')}
       </div>
       <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}</div>
-    </article>`;
+    </article>
+    ${ei < a.exercises.length - 1 ? `<div class="ss-link${e.ss ? ' on' : ''}"><button class="ss-btn" type="button" aria-pressed="${!!e.ss}" data-act="ss-toggle" data-ex="${e.id}">${e.ss ? 'Supersatz lösen' : '+ Supersatz mit nächster'}</button></div>` : ''}`;
   }).join('')}
   <div class="panel tight">
     <label class="field" for="new-ex">Übung hinzufügen</label>
-    <div class="add-ex"><input class="inp" id="new-ex" list="ex-catalog" placeholder="z. B. Wadenheben" value="${esc(S.ui.newEx)}" data-bind="ui" data-f="newEx"><button class="btn" type="button" data-act="add-ex-session">Hinzufügen</button></div>
+    <div class="add-ex"><input class="inp" id="new-ex" autocomplete="off" data-ac="ex" placeholder="z. B. Bankdrücken" value="${esc(S.ui.newEx)}" data-bind="ui" data-f="newEx"><button class="btn" type="button" data-act="add-ex-session">Hinzufügen</button></div>
   </div>
   ${c && c.kind === 'finish' ? `<div class="confirm ok"><strong>Training abschließen?</strong><p class="small">${done ? `${done} Sätze werden gespeichert. Nicht abgehakte Sätze fallen weg.` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p><div class="btn-row">${done ? '<button class="btn primary" type="button" data-act="finish-confirm">Speichern</button>' : ''}<button class="btn" type="button" data-act="confirm-cancel">Weiter trainieren</button></div></div>`
     : c && c.kind === 'discard' ? `<div class="confirm"><strong>Training verwerfen?</strong><p class="small">Alle Einträge dieser Einheit gehen verloren.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="discard-confirm">Verwerfen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>`
@@ -685,7 +684,7 @@ function planDayEdit(p, d) {
       const at = (f) => `data-bind="ex" data-day="${d.id}" data-ex="${ex.id}" data-f="${f}"`;
       return `
     <div class="edit-ex">
-      <div class="day-fields wide"><label class="field">Übung<input id="en-${ex.id}" list="ex-catalog" value="${esc(ex.name)}" ${at('name')}></label>
+      <div class="day-fields wide"><label class="field">Übung<input id="en-${ex.id}" autocomplete="off" data-ac="ex" value="${esc(ex.name)}" ${at('name')}></label>
         <label class="field">Erfassung<select id="em-${ex.id}" ${at('mode')}>${MODES.map((m) => `<option value="${m.id}" ${m.id === mode ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label></div>
       <div class="edit-grid">
         <label class="field">Sätze<input id="es-${ex.id}" inputmode="numeric" value="${ex.sets}" ${at('sets')}></label>
@@ -695,7 +694,7 @@ function planDayEdit(p, d) {
       </div>
       <label class="field">Hinweis im Plan<input id="eh-${ex.id}" value="${esc(ex.notes)}" placeholder="optional, z. B. letzter Satz Dropset" ${at('notes')}></label>
       <div class="ex-tools">
-        ${i < d.exercises.length - 1 ? `<label class="check"><input type="checkbox" id="ess-${ex.id}" ${ex.ss ? 'checked' : ''} ${at('ss')}>Supersatz mit nächster</label>` : '<span class="check"></span>'}
+        ${i < d.exercises.length - 1 ? `<label class="check"><input type="checkbox" id="ess-${ex.id}" ${ex.ss ? 'checked' : ''} ${at('ss')}>Supersatz mit nächster Übung</label>` : '<span class="check"></span>'}
         <button class="btn sm" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-tab="swap" data-ctx="${esc(JSON.stringify({ kind: 'plan', planId: p.id, dayId: d.id, exId: ex.id }))}">${svgI('swap', 15)} Tauschen</button>
         <button class="icon-btn" type="button" aria-label="Nach oben" data-act="ex-move" data-dir="-1" data-day="${d.id}" data-ex="${ex.id}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
         <button class="icon-btn" type="button" aria-label="Nach unten" data-act="ex-move" data-dir="1" data-day="${d.id}" data-ex="${ex.id}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
@@ -823,7 +822,7 @@ function viewHistory() {
   const groups = [];
   S.workouts.forEach((w) => { const k = weekStart(w.startedAt); let g = groups.find((x) => x.k === k); if (!g) { g = { k, items: [] }; groups.push(g); } g.items.push(w); });
   const c = S.ui.confirm, multi = S.plans.length > 1;
-  return `<section class="hero"><p class="eyebrow">Verlauf</p><h1>${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}</h1></section>
+  return `${flash()}<section class="hero"><p class="eyebrow">Verlauf</p><h1>${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}</h1></section>
   ${groups.map((g) => `
     <p class="week-label num">KW ${isoWeek(g.k)} · ${dateShort(g.k)} – ${dateShort(g.k + 6 * DAY)} · ${g.items.length}×</p>
     ${g.items.map((w) => {
@@ -834,16 +833,64 @@ function viewHistory() {
           <span class="hist-name">${p && multi ? `<i class="tdot t-${esc(p.type)}"></i>` : ''}${esc(w.dayName)}</span>
           <span class="hist-meta">${w.duration ? Math.round(w.duration / 60) + ' min' : 'nachgetragen'} · ${st.sets} Sätze</span>
         </button>
-        ${open ? `<div class="hist-body">
+        ${open && S.ui.hed && S.ui.hed.id === w.id ? `<div class="hist-body">${histEditForm(rir)}</div>` : open ? `<div class="hist-body">
           ${p && multi ? `<p class="small muted">${esc(p.name)}</p>` : ''}
           ${st.sets ? `<p class="small muted num">${w.duration ? 'Dauer ' + fmtTime(w.duration) : ''}${st.vol ? ' · Volumen ' + fmt(st.vol, 0) + ' kg' : ''}${st.dist ? ' · ' + fmtDist(st.dist) : ''}</p>` : ''}
           ${w.exercises.map((e) => { const mode = e.mode || 'kraft'; return `<div class="hist-ex"><strong>${esc(e.name)}</strong><span class="hist-sets">${e.sets.map((s) => `${setText(s, mode)}${s.rpe != null ? (rir && mode === 'kraft' ? ' · RIR ' + fmt(10 - s.rpe) : ' @' + fmt(s.rpe)) : ''}`).join('  ·  ')}</span></div>`; }).join('')}
-          <div class="btn-row">${w.exercises.length ? `<button class="btn sm" type="button" data-act="feedback-open" data-id="${w.id}">Auswertung</button>` : ''}
+          <div class="btn-row"><button class="btn sm" type="button" data-act="hed-open" data-id="${w.id}">${svgI('pen', 14)} Bearbeiten</button>${w.exercises.length ? `<button class="btn sm" type="button" data-act="feedback-open" data-id="${w.id}">Auswertung</button>` : ''}
           ${c && c.kind === 'hist-del' && c.id === w.id ? '' : `<button class="btn sm danger" type="button" data-act="hist-del-ask" data-id="${w.id}">Löschen</button>`}</div>
           ${c && c.kind === 'hist-del' && c.id === w.id ? `<div class="confirm"><strong>Einheit löschen?</strong><p class="small">Das lässt sich nicht rückgängig machen.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="hist-del-confirm" data-id="${w.id}">Löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>` : ''}
         </div>` : ''}
       </article>`;
     }).join('')}`).join('')}`;
+}
+
+/* ---------- gespeichertes Training bearbeiten ---------- */
+function draftSet(s, mode, km) {
+  const rpe = s.rpe != null ? String(s.rpe) : '';
+  if (mode === 'zeit') return { t: s.sec ? (s.sec < 60 ? String(s.sec) : fmtTime(s.sec)) : '', w: s.weight ? fmt(s.weight) : '', rpe };
+  if (mode === 'strecke') return { d: s.dist ? (km ? fmt(s.dist / 1000, 3) : String(s.dist)) : '', t: s.sec ? fmtTime(s.sec) : '', rpe };
+  return { w: s.weight ? fmt(s.weight) : '', r: s.reps ? String(s.reps) : '', rpe };
+}
+function histDraft(w) {
+  return { id: w.id, date: dayKey(w.startedAt), newEx: '', exercises: (w.exercises || []).map((e) => {
+    const mode = e.mode || 'kraft', target = e.target || { reps: '' }, km = targetKm(target.reps);
+    return { id: uid(), name: e.name, mode, target, sets: e.sets.map((s) => draftSet(s, mode, km)) };
+  }) };
+}
+const blankSet = (prev) => ({ w: prev ? prev.w || '' : '', r: '', t: '', d: prev ? prev.d || '' : '', rpe: '' });
+function histSave() {
+  const h = S.ui.hed, w = h && S.workouts.find((x) => x.id === h.id); if (!w) return;
+  w.exercises = h.exercises.map((e) => ({ name: str(e.name) || 'Übung', mode: e.mode, target: e.target,
+    sets: e.sets.filter((s) => ['w', 'r', 't', 'd'].some((f) => str(s[f]))).map((s) => savedSet(s, e.mode, targetKm(e.target.reps))) })).filter((e) => e.sets.length);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(h.date) && h.date !== dayKey(w.startedAt)) {
+    const o = new Date(w.startedAt), d = keyToDate(h.date); d.setHours(o.getHours(), o.getMinutes(), o.getSeconds());
+    const shift = d.getTime() - w.startedAt; w.startedAt += shift; if (w.finishedAt) w.finishedAt += shift; sortWorkouts();
+  }
+  w.editedAt = Date.now();
+}
+function histEditForm(rir) {
+  const h = S.ui.hed;
+  return `<div class="hed">
+    <label class="field">Datum<input type="date" id="hed-date" value="${h.date}" max="${dayKey(Date.now())}" data-bind="hed" data-f="date"></label>
+    ${h.exercises.map((e) => {
+      const cols = setCols(e), useRir = rir && e.mode === 'kraft';
+      return `<div class="hed-ex">
+        <div class="hed-top"><label class="field">Übung<input id="hen-${e.id}" value="${esc(e.name)}" autocomplete="off" data-ac="ex" data-bind="hed" data-ex="${e.id}" data-f="name"></label>
+          <button class="icon-btn" type="button" aria-label="${esc(e.name)} entfernen" data-act="hed-del-ex" data-ex="${e.id}">${ICON.trash}</button></div>
+        <div class="sets">
+          <div class="set-row hed-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span></div>
+          ${e.sets.map((s, i) => `<div class="set-row hed-row"><span class="set-no">${i + 1}</span>
+            ${cols.map(([f, , aria]) => `<input id="h${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${f === 't' ? 'm:ss' : ''}" value="${esc(s[f] || '')}" data-bind="hed" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
+            ${rpeSelect(`hp-${e.id}-${i}`, s.rpe, `data-bind="hed" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir)}</div>`).join('')}
+        </div>
+        <div class="ex-actions"><button class="btn sm" type="button" data-act="hed-add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="hed-del-set" data-ex="${e.id}">− Satz</button>` : ''}</div>
+      </div>`;
+    }).join('')}
+    <div class="add-ex"><input class="inp" id="hed-new" autocomplete="off" data-ac="ex" placeholder="Übung hinzufügen" value="${esc(h.newEx)}" data-bind="hed" data-f="newEx"><button class="btn" type="button" data-act="hed-add-ex">Hinzufügen</button></div>
+    <p class="small muted">Leere Sätze fallen beim Speichern weg.</p>
+    <div class="btn-row"><button class="btn primary" type="button" data-act="hed-save">Speichern</button><button class="btn" type="button" data-act="hed-cancel">Abbrechen</button></div>
+  </div>`;
 }
 
 /* ---------- workout feedback ---------- */
