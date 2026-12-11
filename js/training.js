@@ -376,8 +376,24 @@ function savedSet(s, mode, km) {
   if (mode === 'strecke') return { dist: parseDist(s.d, km) || 0, sec: parseDur(s.t, 'min') || 0, rpe };
   return Object.assign({ weight: num(s.w) || 0, reps: num(s.r) || 0, rpe }, s.drop ? { drop: true } : {});
 }
-function finishWorkout() {
+/* Übungen, die im Training dazukamen und Sätze haben */
+const addedExercises = (a) => (a ? a.exercises.filter((e) => e.added && e.sets.some((s) => s.done)) : []);
+function addToPlan(a) {
+  const p = planById(a.planId), d = p && p.days.find((x) => x.id === a.dayId); if (!d) return [];
+  const names = [];
+  a.exercises.forEach((e, i) => {
+    if (!e.added || !e.sets.some((s) => s.done) || d.exercises.some((x) => sameKey(x.name) === sameKey(e.name))) return;
+    const nx = normEx({ name: e.name, mode: e.mode, sets: e.sets.filter((s) => s.done && !s.drop).length || e.target.sets, reps: e.target.reps, rpe: 8, rest: e.target.rest || 90, notes: '' });
+    // an der gleichen Stelle wie im Training einfügen: hinter die vorherige Plan-Übung
+    const prev = a.exercises.slice(0, i).reverse().find((x) => x.planExId && d.exercises.some((y) => y.id === x.planExId));
+    const at = prev ? d.exercises.findIndex((y) => y.id === prev.planExId) + 1 : d.exercises.length;
+    d.exercises.splice(at, 0, nx); e.planExId = nx.id; names.push(e.name);
+  });
+  return names;
+}
+function finishWorkout(toPlan) {
   const a = S.active; if (!a) return;
+  const taken = toPlan ? addToPlan(a) : [];
   const w = {
     id: a.id, planId: a.planId, dayId: a.dayId, dayName: a.dayName, startedAt: a.startedAt, finishedAt: Date.now(),
     cycle: a.cycle || 1, week: a.week || null, deload: !!a.deload,
@@ -388,6 +404,7 @@ function finishWorkout() {
   S.active = null; restT = null; S.ui.confirm = null;
   save(); releaseWake();
   S.ui.openHist = w.id; S.ui.feedbackId = w.id;
+  if (taken.length) S.ui.flash = `${taken.join(', ')} ${taken.length === 1 ? 'ist' : 'sind'} jetzt fest in „${w.dayName}“.`;
   go('auswertung');
 }
 const findEx = (id) => S.active && S.active.exercises.find((e) => e.id === id);
@@ -691,47 +708,70 @@ function viewSession() {
     <label class="field" for="new-ex">Übung hinzufügen</label>
     <div class="add-ex"><input class="inp" id="new-ex" autocomplete="off" data-ac="ex" placeholder="z. B. Bankdrücken" value="${esc(S.ui.newEx)}" data-bind="ui" data-f="newEx"><button class="btn" type="button" data-act="add-ex-session">Hinzufügen</button></div>
   </div>
-  ${c && c.kind === 'finish' ? `<div class="confirm ok"><strong>Training abschließen?</strong><p class="small">${done ? `${done} Sätze werden gespeichert. Nicht abgehakte Sätze fallen weg.` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p><div class="btn-row">${done ? '<button class="btn primary" type="button" data-act="finish-confirm">Speichern</button>' : ''}<button class="btn" type="button" data-act="confirm-cancel">Weiter trainieren</button></div></div>`
+  ${c && c.kind === 'finish' ? (() => {
+    const add = done && p && p.days.some((d) => d.id === a.dayId) ? addedExercises(a) : [];
+    return `${add.length ? '<div class="pop-backdrop" data-act="confirm-cancel"></div>' : ''}<div class="confirm ok${add.length ? ' pop' : ''}" role="dialog" aria-modal="${!!add.length}" aria-label="Training abschließen"><strong>Training abschließen?</strong><p class="small">${done ? `${done} Sätze werden gespeichert. Nicht abgehakte Sätze fallen weg.` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p>
+    ${add.length ? `<div class="add-plan"><p><strong>Neue ${add.length === 1 ? 'Übung' : 'Übungen'} fest in deinen Plan übernehmen?</strong></p><ul>${add.map((e) => `<li>${esc(e.name)} <span class="muted">· ${(n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`)(e.sets.filter((s) => s.done && !s.drop).length)}</span></li>`).join('')}</ul><p class="small muted">Dann ${add.length === 1 ? 'ist sie' : 'sind sie'} beim nächsten „${esc(a.dayName)}“ automatisch dabei.</p></div>
+      <div class="btn-row"><button class="btn primary" type="button" data-act="finish-confirm" data-plan="1">Ja, in den Plan</button><button class="btn" type="button" data-act="finish-confirm">Nur heute</button></div>
+      <button class="btn ghost" type="button" data-act="confirm-cancel" style="align-self:center">Weiter trainieren</button>`
+    : `<div class="btn-row">${done ? '<button class="btn primary" type="button" data-act="finish-confirm">Speichern</button>' : ''}<button class="btn" type="button" data-act="confirm-cancel">Weiter trainieren</button></div>`}</div>`;
+  })()
     : c && c.kind === 'discard' ? `<div class="confirm"><strong>Training verwerfen?</strong><p class="small">Alle Einträge dieser Einheit gehen verloren.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="discard-confirm">Verwerfen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>`
     : `<button class="btn primary big" type="button" data-act="finish-ask">Training abschließen</button>
        <button class="btn ghost" type="button" data-act="discard-ask" style="align-self:center">Training verwerfen</button>`}`;
 }
 
+/* Plan bearbeiten: immer nur ein Tag und darin eine Übung aufgeklappt */
 function planDayEdit(p, d) {
-  const rir = isRir(p);
-  return `<article class="day">
-    <div class="edit-ex">
+  const open = S.ui.editDay === d.id;
+  const head = `<button class="day-toggle" type="button" aria-expanded="${open}" data-act="ed-day" data-day="${d.id}">
+      <span><strong>${esc(d.name)}</strong><small class="muted">${esc(d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', ') || 'Noch keine Übungen')}</small></span>
+      <span class="small muted num">${d.exercises.length} Üb.</span>${svgI('chev', 16)}</button>`;
+  if (!open) return `<article class="day ed-day">${head}</article>`;
+  const info = ssInfo(d.exercises);
+  return `<article class="day ed-day open">
+    ${head}
+    <div class="edit-ex ed-meta">
       <div class="day-fields"><label class="field">Name des Tages<input id="dn-${d.id}" value="${esc(d.name)}" data-bind="day" data-day="${d.id}" data-f="name"></label>
       <label class="field">Woche<input id="dw-${d.id}" value="${esc(d.week || '')}" placeholder="A, B" maxlength="3" data-bind="day" data-day="${d.id}" data-f="week"></label></div>
       <label class="field">Fokus<input id="df-${d.id}" value="${esc(d.focus)}" placeholder="z. B. Brust, Schultern" data-bind="day" data-day="${d.id}" data-f="focus"></label>
     </div>
-    ${d.exercises.map((ex, i) => {
-      const mode = modeOf(ex), useRir = rir && mode === 'kraft', ml = MODES.find((m) => m.id === mode);
-      const at = (f) => `data-bind="ex" data-day="${d.id}" data-ex="${ex.id}" data-f="${f}"`;
-      return `
-    <div class="edit-ex">
-      <div class="day-fields wide"><label class="field">Übung<input id="en-${ex.id}" autocomplete="off" data-ac="ex" value="${esc(ex.name)}" ${at('name')}></label>
-        <label class="field">Erfassung<select id="em-${ex.id}" ${at('mode')}>${MODES.map((m) => `<option value="${m.id}" ${m.id === mode ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label></div>
-      <div class="edit-grid">
-        <label class="field">Sätze<input id="es-${ex.id}" inputmode="numeric" value="${ex.sets}" ${at('sets')}></label>
-        <label class="field">${ml.target}<input id="er-${ex.id}" value="${esc(ex.reps)}" placeholder="${mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-10'}" ${at('reps')}></label>
-        <label class="field">${useRir ? 'RIR' : 'RPE'}<input id="ep-${ex.id}" inputmode="decimal" value="${fmt(useRir ? 10 - ex.rpe : ex.rpe)}" ${at('rpe')}></label>
-        <label class="field">Pause (s)<input id="et-${ex.id}" inputmode="numeric" value="${ex.rest}" ${at('rest')}></label>
-      </div>
-      <label class="field">Hinweis im Plan<input id="eh-${ex.id}" value="${esc(ex.notes)}" placeholder="optional, z. B. letzter Satz Dropset" ${at('notes')}></label>
-      <div class="ex-tools">
-        ${i < d.exercises.length - 1 ? `<label class="check"><input type="checkbox" id="ess-${ex.id}" ${ex.ss ? 'checked' : ''} ${at('ss')}>Supersatz mit nächster Übung</label>` : '<span class="check"></span>'}
-        <button class="btn sm" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-tab="swap" data-ctx="${esc(JSON.stringify({ kind: 'plan', planId: p.id, dayId: d.id, exId: ex.id }))}">${svgI('swap', 15)} Tauschen</button>
-        <button class="icon-btn" type="button" aria-label="Nach oben" data-act="ex-move" data-dir="-1" data-day="${d.id}" data-ex="${ex.id}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
-        <button class="icon-btn" type="button" aria-label="Nach unten" data-act="ex-move" data-dir="1" data-day="${d.id}" data-ex="${ex.id}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
-        <button class="icon-btn" type="button" aria-label="Übung entfernen" data-act="ex-del" data-day="${d.id}" data-ex="${ex.id}">${ICON.trash}</button>
-      </div>
-    </div>`; }).join('')}
+    <p class="ed-label">Übungen · zum Bearbeiten antippen</p>
+    <ol class="ed-list">${d.exercises.map((ex, i) => (S.ui.editEx === ex.id ? exEditor(p, d, ex, i, info[i]) : exEditRow(p, d, ex, i, info[i]))).join('')}</ol>
     <div class="day-foot">
       <button class="btn sm" type="button" data-act="ex-add" data-day="${d.id}">+ Übung</button>
       ${p.days.length > 1 ? `<button class="btn sm danger" type="button" data-act="day-del" data-day="${d.id}">Tag entfernen</button>` : ''}
     </div>
   </article>`;
+}
+function exEditRow(p, d, ex, i, g) {
+  return `<li><button class="ed-row" type="button" data-act="ed-ex" data-ex="${ex.id}">
+    <span class="ed-no num">${i + 1}</span>
+    <span class="ed-main"><strong>${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(ex.name)}</strong><small class="muted">${ex.sets} × ${esc(ex.reps)}${ex.rpe != null ? ' · ' + intensity(ex.rpe, p, modeOf(ex)) : ''}${ex.rest ? ' · Pause ' + fmtTime(ex.rest) : ''}</small></span>
+    ${svgI('pen', 15)}</button></li>`;
+}
+function exEditor(p, d, ex, i, g) {
+  const rir = isRir(p), mode = modeOf(ex), useRir = rir && mode === 'kraft', ml = MODES.find((m) => m.id === mode);
+  const at = (f) => `data-bind="ex" data-day="${d.id}" data-ex="${ex.id}" data-f="${f}"`;
+  return `<li class="ed-open">
+    <div class="ed-open-head"><span class="small muted">Übung ${i + 1} von ${d.exercises.length}${g ? ' · Supersatz ' + g.tag : ''}</span><button class="btn sm primary" type="button" data-act="ed-ex" data-ex="${ex.id}">Fertig</button></div>
+    <div class="day-fields wide"><label class="field">Übung<input id="en-${ex.id}" autocomplete="off" data-ac="ex" value="${esc(ex.name)}" ${at('name')}></label>
+      <label class="field">Erfassung<select id="em-${ex.id}" ${at('mode')}>${MODES.map((m) => `<option value="${m.id}" ${m.id === mode ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label></div>
+    <div class="edit-grid">
+      <label class="field">Sätze<input id="es-${ex.id}" inputmode="numeric" value="${ex.sets}" ${at('sets')}></label>
+      <label class="field">${ml.target}<input id="er-${ex.id}" value="${esc(ex.reps)}" placeholder="${mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-10'}" ${at('reps')}></label>
+      <label class="field">${useRir ? 'RIR' : 'RPE'}<input id="ep-${ex.id}" inputmode="decimal" value="${fmt(useRir ? 10 - ex.rpe : ex.rpe)}" ${at('rpe')}></label>
+      <label class="field">Pause (s)<input id="et-${ex.id}" inputmode="numeric" value="${ex.rest}" ${at('rest')}></label>
+    </div>
+    <label class="field">Hinweis im Plan<input id="eh-${ex.id}" value="${esc(ex.notes)}" placeholder="optional, z. B. langsam absenken" ${at('notes')}></label>
+    ${i < d.exercises.length - 1 ? `<label class="check"><input type="checkbox" id="ess-${ex.id}" ${ex.ss ? 'checked' : ''} ${at('ss')}>Supersatz mit nächster Übung (${esc(d.exercises[i + 1].name)})</label>` : ''}
+    <div class="ex-tools">
+      <button class="btn sm" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-tab="swap" data-ctx="${esc(JSON.stringify({ kind: 'plan', planId: p.id, dayId: d.id, exId: ex.id }))}">${svgI('swap', 15)} Tauschen</button>
+      <button class="icon-btn" type="button" aria-label="Nach oben" data-act="ex-move" data-dir="-1" data-day="${d.id}" data-ex="${ex.id}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+      <button class="icon-btn" type="button" aria-label="Nach unten" data-act="ex-move" data-dir="1" data-day="${d.id}" data-ex="${ex.id}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+      <button class="icon-btn" type="button" aria-label="Übung entfernen" data-act="ex-del" data-day="${d.id}" data-ex="${ex.id}">${ICON.trash}</button>
+    </div>
+  </li>`;
 }
 function planDayCard(p, d) {
   const open = !!S.ui.openDays[d.id];
@@ -760,13 +800,16 @@ function viewPlan() {
   <section class="plan-head">
     <div class="section-head"><div class="ph-top">${typeTag(p)}<span class="small muted">${SOURCE[p.source] || 'Plan'} · ${p.days.length} Tage</span></div>
       <button class="btn sm ${ed ? 'primary' : ''}" type="button" data-act="edit-toggle">${ed ? 'Fertig' : 'Bearbeiten'}</button></div>
-    ${ed ? `<div class="row2"><label class="field">Name des Plans<input id="plan-name" value="${esc(p.name)}" data-bind="plan" data-f="name"></label>
+    ${ed ? `<h1>${esc(p.name)}</h1>
+            <article class="day ed-day${S.ui.editMeta ? ' open' : ''}"><button class="day-toggle" type="button" aria-expanded="${!!S.ui.editMeta}" data-act="ed-meta"><span><strong>Plan-Einstellungen</strong><small class="muted">Name, Zyklus, Intensität</small></span><span></span>${svgI('chev', 16)}</button>
+            ${S.ui.editMeta ? `<div class="edit-ex ed-meta"><div class="row2"><label class="field">Name des Plans<input id="plan-name" value="${esc(p.name)}" data-bind="plan" data-f="name"></label>
             <label class="field">Trainingsart<select id="plan-type" data-bind="plan" data-f="type">${TYPES.map((t) => `<option value="${t.id}" ${t.id === p.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label></div>
             <div class="row2"><label class="field">Länge des Zyklus (Wochen)<input id="plan-weeks" inputmode="numeric" value="${p.weeks}" data-bind="plan" data-f="weeks"></label>
             <label class="field">Start des Zyklus<input id="plan-start" type="date" value="${dayKey(planStart(p))}" data-bind="plan" data-f="startDate"></label></div>
             <label class="field">Intensität bei Kraftübungen<select id="plan-scale" data-bind="plan" data-f="scale"><option value="rpe" ${p.scale !== 'rir' ? 'selected' : ''}>RPE (1–10, 10 = Versagen)</option><option value="rir" ${p.scale === 'rir' ? 'selected' : ''}>RIR (Wiederholungen im Tank)</option></select></label>
             <div class="field">Wiederholungen im Tank pro Woche: Zahl, Bereich wie 0-1 oder D für Deload (leer = Wert der Übung)<div class="rir-edit">${Array.from({ length: p.weeks || 6 }, (_, i) => { const raw = Array.isArray(p.rir) && p.rir[i] != null ? String(p.rir[i]) : ''; return `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" value="${esc(raw)}" data-bind="rir" data-i="${i}"></label>`; }).join('')}</div></div>
-            <label class="check"><input type="checkbox" id="plan-repeat" ${p.repeat ? 'checked' : ''} data-bind="plan" data-f="repeat">Danach automatisch mit Zyklus 2 weitermachen</label>`
+            <label class="check"><input type="checkbox" id="plan-repeat" ${p.repeat ? 'checked' : ''} data-bind="plan" data-f="repeat">Danach automatisch mit Zyklus 2 weitermachen</label></div>` : ''}</article>
+            <p class="small muted">Tipp auf einen Tag, um ihn zu bearbeiten.</p>`
       : `<h1>${esc(p.name)}</h1>${cycleBar(p)}
          ${p.summary ? `<p class="small muted">${esc(p.summary)}</p>` : ''}
          ${p.progression || rirRow(p) ? `<details class="plan-more"><summary>Steigerung & Zyklus</summary><div class="stack" style="padding-top:8px">${p.progression ? `<p class="small">${esc(p.progression)}</p>` : ''}${rirRow(p)}</div></details>` : ''}`}
@@ -984,7 +1027,7 @@ function viewFeedback() {
   const endurance = A.p && ['hyrox', 'ausdauer'].includes(A.p.type);
   const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
     : `<div class="tile"><b>${st.dist ? fmt(st.dist / 1000, 1) : fmt(st.sec / 60, 0)}</b><span>${st.dist ? 'Kilometer' : 'Minuten aktiv'}</span></div>`;
-  return `
+  return `${flash()}
   <button class="btn ghost back" type="button" data-act="go" data-to="verlauf">← Verlauf</button>
   <section class="hero"><p class="eyebrow">Auswertung · ${esc(w.dayName)} · ${esc(weekday(w.startedAt))}, ${dateShort(w.startedAt)}</p><h1>${esc(A.headline)}</h1></section>
   <div class="tiles">
@@ -1111,8 +1154,6 @@ function viewProgress() {
     <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
     <div class="tile"><b>${S.workouts.length}</b><span>Einheiten gesamt</span></div>
   </div>
-  ${musclePanel()}
-  ${recoveryPanel()}
   ${anyVol ? `<section class="panel"><div class="section-head"><h3>Volumen pro Woche</h3><span class="small muted">kg × Wdh.</span></div>${barChart(weeks.map((w, i) => ({ v: w.v, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => (v >= 1000 ? fmt(v / 1000) + ' t' : fmt(v, 0)), 'Trainingsvolumen pro Woche')}</section>` : ''}
   ${anyDist ? `<section class="panel"><div class="section-head"><h3>Strecke pro Woche</h3><span class="small muted">km</span></div>${barChart(weeks.map((w, i) => ({ v: w.d / 1000, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => fmt(v, 1), 'Strecke pro Woche')}</section>` : ''}
   <section class="panel">
@@ -1122,5 +1163,7 @@ function viewProgress() {
       ${bestP ? `<p class="small muted num">Bestwert ${esc(fy(bestP.y))} am ${dateShort(bestP.x)}</p>` : ''}
       <ul class="pr-list">${pts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${esc(fy(p.y))}</span></li>`).join('')}</ul>`
       : '<p class="small muted">Trag Werte ein, damit hier deine Entwicklung erscheint.</p>'}
-  </section>`;
+  </section>
+  ${musclePanel()}
+  ${recoveryPanel()}`;
 }

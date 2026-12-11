@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -48,6 +48,8 @@ function setRestAfter(e, idx) {
   if (nx && !nx.done) ['w', 'd'].forEach((f) => { if (nx[f] === '' && e.sets[idx][f] !== '') nx[f] = e.sets[idx][f]; });
 }
 
+/* aufgeklapptes Element in Sicht holen (unter der Kopfzeile) */
+function scrollToOpen(sel) { requestAnimationFrame(() => { const el = document.querySelector(sel); if (!el) return; const top = el.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight * 0.6) window.scrollBy({ top: top - 72, behavior: 'smooth' }); }); }
 /* ---------- clicks ---------- */
 document.addEventListener('click', (ev) => {
   const nav = ev.target.closest('[data-nav]');
@@ -137,22 +139,25 @@ document.addEventListener('click', (ev) => {
     case 'add-ex-session': {
       const name = str(S.ui.newEx); if (!name) { const inp = document.getElementById('new-ex'); if (inp) inp.focus(); break; }
       const mode = detectMode(name, ''), reps = mode === 'zeit' ? '45 s' : mode === 'strecke' ? '1000 m' : '8-12';
-      S.active.exercises.push(buildActiveEx({ name, mode, sets: mode === 'strecke' ? 1 : 3, reps, rpe: 8, rest: 90, notes: '' }, planById(S.active.planId)));
+      S.active.exercises.push(Object.assign(buildActiveEx({ name, mode, sets: mode === 'strecke' ? 1 : 3, reps, rpe: 8, rest: 90, notes: '' }, planById(S.active.planId)), { added: true }));
       S.ui.newEx = ''; save(); render(); break;
     }
     case 'finish-ask': S.ui.confirm = { kind: 'finish' }; render(); break;
     case 'discard-ask': S.ui.confirm = { kind: 'discard' }; render(); break;
-    case 'finish-confirm': finishWorkout(); break;
+    case 'finish-confirm': finishWorkout(ds.plan === '1'); break;
     case 'discard-confirm': S.active = null; restT = null; S.ui.confirm = null; save(); releaseWake(); window.scrollTo(0, 0); render(); break;
     case 'confirm-cancel': S.ui.confirm = null; render(); break;
     case 'rest-plus': if (restT) { restT.end += 15000; restT.total += 15; renderRest(); } break;
     case 'rest-skip': restT = null; renderRest(); break;
     /* plan editing (selected plan) */
-    case 'edit-toggle': S.ui.edit = !S.ui.edit; S.ui.confirm = null; if (!S.ui.edit && p) { sortDays(p); save(); } render(); break;
-    case 'ex-add': { const d = p && p.days.find((x) => x.id === ds.day); if (!d) break; d.exercises.push(normEx({ name: 'Neue Übung' })); save(); render(); const inp = document.getElementById('en-' + d.exercises[d.exercises.length - 1].id); if (inp) { inp.focus(); inp.select(); } break; }
+    case 'ed-day': S.ui.editDay = S.ui.editDay === ds.day ? null : ds.day; S.ui.editEx = null; render(); scrollToOpen('.ed-day.open'); break;
+    case 'ed-ex': S.ui.editEx = S.ui.editEx === ds.ex ? null : ds.ex; render(); scrollToOpen(S.ui.editEx ? '.ed-open' : '.ed-day.open'); break;
+    case 'ed-meta': S.ui.editMeta = !S.ui.editMeta; render(); break;
+    case 'edit-toggle': S.ui.edit = !S.ui.edit; S.ui.confirm = null; S.ui.editDay = null; S.ui.editEx = null; S.ui.editMeta = false; if (!S.ui.edit && p) { sortDays(p); save(); } render(); break;
+    case 'ex-add': { const d = p && p.days.find((x) => x.id === ds.day); if (!d) break; d.exercises.push(normEx({ name: 'Neue Übung' })); S.ui.editDay = d.id; S.ui.editEx = d.exercises[d.exercises.length - 1].id; save(); render(); const inp = document.getElementById('en-' + d.exercises[d.exercises.length - 1].id); if (inp) { inp.focus(); inp.select(); } break; }
     case 'ex-del': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; d.exercises = d.exercises.filter((e) => e.id !== ds.ex); save(); render(); break; }
-    case 'ex-move': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; const i = d.exercises.findIndex((e) => e.id === ds.ex), j = i + Number(ds.dir); if (j < 0 || j >= d.exercises.length) break; const [m] = d.exercises.splice(i, 1); d.exercises.splice(j, 0, m); save(); render(); break; }
-    case 'day-add': { if (!p) break; const lastDay = p.days[p.days.length - 1]; p.days.push({ id: uid(), name: 'Neuer Tag', week: lastDay ? lastDay.week || '' : '', focus: '', exercises: [normEx({ name: 'Neue Übung' })] }); save(); render(); break; }
+    case 'ex-move': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; const i = d.exercises.findIndex((e) => e.id === ds.ex), j = i + Number(ds.dir); if (j < 0 || j >= d.exercises.length) break; const [m] = d.exercises.splice(i, 1); d.exercises.splice(j, 0, m); save(); render(); scrollToOpen('.ed-open'); break; }
+    case 'day-add': { if (!p) break; const lastDay = p.days[p.days.length - 1]; const nd = { id: uid(), name: 'Neuer Tag', week: lastDay ? lastDay.week || '' : '', focus: '', exercises: [normEx({ name: 'Neue Übung' })] }; p.days.push(nd); S.ui.editDay = nd.id; S.ui.editEx = null; save(); render(); scrollToOpen('.ed-day.open'); break; }
     case 'day-del': if (p) { p.days = p.days.filter((d) => d.id !== ds.day); save(); render(); } break;
     case 'plan-del-ask': S.ui.confirm = { kind: 'plan-del' }; render(); break;
     case 'plan-del-confirm': if (p) { S.plans = S.plans.filter((x) => x.id !== p.id); S.sel = S.plans[0] ? S.plans[0].id : null; } S.ui.edit = false; S.ui.confirm = null; save(); render(); break;

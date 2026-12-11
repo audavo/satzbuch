@@ -591,3 +591,27 @@ body.sheet-open { overflow: hidden; }
 .step-seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .set-row.drop .set-no { color: var(--warn); font-weight: 700; }
 .drop-btn { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); color: var(--warn); }
+
+/* Plan bearbeiten: einklappbar */
+.ed-day.open { border-color: var(--accent); }
+.ed-day.open > .day-toggle { background: var(--accent-soft); }
+.ed-day.open > .day-toggle strong { color: var(--accent); }
+.ed-meta { border-top: 1px solid var(--line); }
+.ed-label { margin: 0; padding: 10px 14px 4px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); }
+.ed-list { list-style: none; margin: 0; padding: 0 8px; display: grid; gap: 2px; }
+.ed-row { width: 100%; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; background: none; border: 0; border-radius: var(--r-sm); padding: 9px 6px; color: inherit; }
+.ed-row:active { background: var(--surface-2); }
+.ed-row svg { color: var(--muted); }
+.ed-no { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-align: center; }
+.ed-main { display: grid; min-width: 0; gap: 1px; }
+.ed-main strong { font-weight: 600; overflow-wrap: anywhere; }
+.ed-main small { font-size: 0.8rem; }
+.ed-open { display: grid; gap: 8px; margin: 4px 0; padding: 12px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface-2); }
+.ed-open-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* Abschluss: neue Übungen in den Plan */
+.add-plan { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; }
+.add-plan p { margin: 0; }
+.add-plan ul { margin: 2px 0; padding-left: 18px; font-size: 0.92rem; }
+.pop-backdrop { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 0.5); }
+.confirm.pop { position: fixed; z-index: 31; left: 50%; transform: translateX(-50%); width: min(100% - 24px, 560px); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 12px); max-height: 75vh; max-height: 75dvh; overflow-y: auto; background: var(--surface); border: 1px solid var(--good); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); }
