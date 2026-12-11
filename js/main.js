@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -106,6 +106,24 @@ document.addEventListener('click', (ev) => {
     }
     case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
     case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } e.sets.splice(i, 1); save(); render(); break; }
+    case 'add-drop': {
+      const e = findEx(ds.ex); if (!e) break;
+      const lastW = num(e.sets[e.sets.length - 1].w) || 0, stp = stepFor(e.name);
+      let w = roundStep(lastW * 0.75, stp); if (w >= lastW) w = Math.max(0, lastW - stp);
+      e.sets.push({ w: w ? fmt(w) : '', r: '', t: '', d: '', rpe: '', done: false, drop: true });
+      restT = null; renderRest(); save(); render();
+      const inp = document.getElementById(`r-${e.id}-${e.sets.length - 1}`); if (inp) inp.focus();
+      break;
+    }
+    case 'ex-step': {
+      const x = S.ui.exs; if (!x) break;
+      const k = exSlug(x.name), o = Object.assign({}, S.exset[k]);
+      if (ds.val === 'auto') delete o.step; else o.step = +ds.val;
+      if (Object.keys(o).length) S.exset[k] = o; else delete S.exset[k];
+      // laufendes Training: Vorschläge dieser Übung neu rechnen
+      if (S.active) { const ap = planById(S.active.planId); S.active.exercises.forEach((e) => { if (sameKey(e.name) === sameKey(x.name)) e.sug = suggestion({ name: e.name, mode: e.mode, sets: e.target.sets, reps: e.target.reps, rpe: e.target.rpe }, ap); }); }
+      save(); render(); break;
+    }
     case 'ss-toggle': {
       const e = findEx(ds.ex); if (!e) break;
       const ac = S.active, nx = ac.exercises[ac.exercises.indexOf(e) + 1];

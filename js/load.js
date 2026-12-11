@@ -62,7 +62,7 @@ function setUnits(s, mode, group) {
     return { fatigue: Math.min(8, km * 0.5 * (s.rpe != null && s.rpe >= 8 ? 1.5 : 1)), sets: 0 };
   }
   if (mode === 'kraft' && !(s.reps || s.weight)) return { fatigue: 0, sets: 0 };
-  return { fatigue: 1, sets: 1 };
+  return s.drop ? { fatigue: 0.5, sets: 0.5 } : { fatigue: 1, sets: 1 }; // Dropsatz zählt halb
 }
 // Belastung einer gespeicherten Einheit pro Muskel
 function workoutLoad(w) {

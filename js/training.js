@@ -228,8 +228,8 @@ function phaseOf(p, wk) { return p && Array.isArray(p.phases) ? p.phases.find((x
 /* ---------- sets per mode ---------- */
 const setText = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) + (s.weight ? ' · ' + fmt(s.weight) + ' kg' : '')
   : mode === 'strecke' ? `${fmtDist(s.dist)} in ${fmtTime(s.sec || 0)}${s.dist >= 200 && s.sec ? ' (' + fmtPace(s.sec / (s.dist / 1000)) + ')' : ''}`
-  : (s.weight ? fmt(s.weight) + ' kg × ' : '') + s.reps;
-const setShort = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) : mode === 'strecke' ? `${fmtDist(s.dist)} ${fmtTime(s.sec || 0)}` : (s.weight ? fmt(s.weight) + '×' : '') + s.reps;
+  : (s.weight ? fmt(s.weight) + ' kg × ' : '') + s.reps + (s.drop ? ' (Drop)' : '');
+const setShort = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) : mode === 'strecke' ? `${fmtDist(s.dist)} ${fmtTime(s.sec || 0)}` : (s.drop ? 'Drop ' : '') + (s.weight ? fmt(s.weight) + '×' : '') + s.reps;
 const setsText = (sets, mode) => sets.map((s) => setShort(s, mode)).join(' · ');
 const setVol = (sets) => sets.reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
 const bestE1 = (sets) => Math.max(0, ...sets.map((s) => e1rm(s.weight || 0, s.reps || 0)));
@@ -267,55 +267,70 @@ function suggestion(ex, p) {
     return { sec: Math.round(avg), dist: ref[0].dist, reason: same.length && dist ? `Ziel: gleich schnell oder schneller als letztes Mal (Ø ${fmtTime(avg)}).` : `Letztes Mal im Schnitt ${fmtPace(paceOf(ref))}.`, lastText, date };
   }
   const range = parseRange(ex.reps);
-  const roundW = (x) => (x >= 20 ? Math.round(x / 2.5) * 2.5 : Math.round(x * 2) / 2);
-  const step = (x) => (x >= 20 ? 2.5 : 1);
+  const st = stepFor(ex.name), roundW = (x) => roundStep(x, st);
+  const tRir = Math.max(0, 10 - (ex.rpe != null ? ex.rpe : 8)); // Wiederholungen im Tank, die diese Woche das Ziel sind
   // Nur mit Training im gleichen Wiederholungsbereich vergleichen (z. B. 5er-Tag nicht mit 12er-Tag)
   const near = (x) => { const r = x && x.target && parseRange(x.target.reps); return !range || !r || (r.lo <= range.hi + 2 && r.hi >= range.lo - 2); };
+  // Tank eines Satzes: eingetragen, sonst das Ziel von damals, sonst 2
+  const rirOf = (s, t) => (s.rpe != null ? Math.max(0, 10 - s.rpe) : t && t.rpe != null ? Math.max(0, 10 - t.rpe) : 2);
+  // geschätzte Maximalkraft: Gewicht × (1 + (Wiederholungen + Tank) / 30)
+  const e1Of = (x) => Math.max(0, ...x.sets.filter((s) => !s.drop).map((s) => e1rm(s.weight || 0, (s.reps || 0) + rirOf(s, x.target))));
   let src = last;
   if (!near(last)) {
     const m = lastPerformance(ex.name, (w) => Date.now() - w.startedAt < 56 * DAY, 'kraft', near);
     if (m) src = m;
     else {
-      const rir = (s) => (s.rpe != null ? Math.max(0, 10 - s.rpe) : 2);
-      const e1 = Math.max(0, ...last.sets.map((s) => e1rm(s.weight || 0, (s.reps || 0) + rir(s))));
+      const e1 = e1Of(last);
       if (e1 > 0) {
         // Hochrechnen auf mehr Wiederholungen überschätzt leicht, daher dort 5 % vorsichtiger
         const up = range.lo > Math.max(0, ...last.sets.map((s) => s.reps || 0)) ? 0.95 : 1;
-        const wt = roundW((up * e1) / (1 + Math.min(range.lo + Math.max(0, 10 - (ex.rpe || 8)), 15) / 30));
+        const wt = roundW((up * e1) / (1 + Math.min(range.lo + tRir, 15) / 30));
         return { weight: info && info.deload ? roundW(wt * 0.9) : wt, reps: range.lo, reason: `Geschätzt aus deinem letzten Training mit anderem Wiederholungsbereich (≈ ${fmt(e1, 0)} kg Maximalkraft). Bei Bedarf anpassen.`, lastText, date };
       }
     }
   }
-  const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date;
-  const topW = Math.max(0, ...src.sets.map((s) => s.weight || 0));
-  const work = src.sets.filter((s) => (s.weight || 0) === topW);
-  const rpes = work.map((s) => s.rpe).filter((r) => r != null);
-  const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
-  if (info && info.deload) return { weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.', lastText: srcText, date: srcDate };
+  const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date, out = (o) => Object.assign(o, { lastText: srcText, date: srcDate });
+  const sets = src.sets.filter((s) => !s.drop);
+  const topW = Math.max(0, ...sets.map((s) => s.weight || 0));
+  const work = sets.filter((s) => (s.weight || 0) === topW);
+  const best = Math.max(0, ...work.map((s) => s.reps || 0));
+  const lastRir = Math.min(...work.map((s) => rirOf(s, src.target)));
+  const lessTank = lastRir - tRir >= 1; // diese Woche weniger im Tank als letztes Mal
+  if (info && info.deload) return out({ weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.' });
   if (p && p.repeat && pos.cycle > 1 && src.cycle < pos.cycle) {
     const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft', near);
-    const rtop = ref ? Math.max(0, ...ref.sets.map((s) => s.weight || 0)) : 0;
-    if (rtop > 0) return { weight: rtop + step(rtop), reps: range ? range.lo : null, reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).`, lastText: srcText, date: srcDate };
+    const rtop = ref ? Math.max(0, ...ref.sets.filter((s) => !s.drop).map((s) => s.weight || 0)) : 0;
+    if (rtop > 0 && rtop + st >= topW) return out({ weight: roundW(rtop + st), reps: range ? range.lo : null, reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).` });
   }
-  let weight = topW || null, reps = range ? range.lo : null, reason = '';
-  if (range) {
-    const hitTop = work.length >= Math.min(ex.sets, src.sets.length) && work.every((s) => s.reps >= range.hi);
-    const easy = avgRpe == null || avgRpe <= ex.rpe + 0.25;
-    if (hitTop && easy && topW > 0) { weight = topW + step(topW); reps = range.lo; reason = 'Alle Sätze am oberen Ende geschafft, also mehr Gewicht.'; }
-    else if (hitTop && easy) { reps = range.hi + 1; reason = 'Ziel erreicht: eine Wiederholung mehr oder schwerere Variante.'; }
-    else {
-      const best = Math.max(...work.map((s) => s.reps));
-      if (best < range.lo && topW > 0) {
-        weight = roundW(topW * 0.92); if (weight >= topW) weight = topW - step(topW);
-        reps = range.lo; reason = `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.`;
-      } else {
-        const hard = avgRpe != null && avgRpe > ex.rpe + 1;
-        reps = Math.min(range.hi, Math.max(range.lo, best + (hard ? 0 : 1)));
-        reason = hard ? 'Letztes Mal war es sehr schwer: Gewicht halten.' : 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.';
-      }
+  // Ohne Zusatzgewicht: nur Wiederholungen
+  if (!topW) {
+    const can = best + Math.max(0, lastRir - tRir) + 1;
+    if (range && can > range.hi) return out({ weight: null, reps: range.hi, reason: `Du schaffst mehr als ${range.hi}: Zusatzgewicht oder eine schwerere Variante nehmen.` });
+    return out({ weight: null, reps: range ? Math.max(range.lo, can) : can, reason: lessTank ? 'Diese Woche weniger im Tank: mehr Wiederholungen anpeilen.' : 'Eine Wiederholung mehr anpeilen.' });
+  }
+  const e1 = e1Of({ sets: work, target: src.target });
+  const reach = (w) => 30 * (e1 / w - 1) - tRir + 0.05; // geschätzte Wiederholungen mit Gewicht w bei diesem Wochenziel
+  const tank = lessTank ? ' Diese Woche lässt du weniger im Tank.' : '';
+  if (!range) return out({ weight: topW, reps: Math.max(best, Math.floor(reach(topW)) + 1), reason: 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.' + tank });
+  const want = Math.floor(reach(topW)) + 1; // was mit gleichem Gewicht drin ist, plus eine Wiederholung Fortschritt
+  if (want > range.hi) {
+    // schwerer: das schwerste Gewicht, mit dem du den Bereich noch erreichst, höchstens 10 % oder zwei Schritte mehr
+    const cap = Math.max(topW * 1.1, topW + 2 * st) + 1e-9;
+    let w = roundW(topW + st);
+    while (w + st <= cap && reach(w + st) >= range.lo) w = roundW(w + st);
+    if (reach(w) >= range.lo - 1) {
+      const r = Math.min(range.hi, Math.max(range.lo, Math.floor(reach(w))));
+      return out({ weight: w, reps: r, reason: `Mit ${fmt(topW)} kg schaffst du schon mehr als ${range.hi} Wiederholungen, also mehr Gewicht.${tank}` });
     }
+    return out({ weight: topW, reps: Math.min(want, range.hi + 3), reason: `Der nächste Schritt (${fmt(roundW(topW + st))} kg) ist noch zu schwer: bei ${fmt(topW)} kg über ${range.hi} Wiederholungen gehen.` });
   }
-  return { weight, reps, reason, lastText: srcText, date: srcDate };
+  if (best < range.lo && reach(topW) < range.lo) {
+    let w = roundW(topW - st);
+    while (w - st >= st && reach(w) < range.lo) w = roundW(w - st);
+    return out({ weight: w, reps: range.lo, reason: `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.` });
+  }
+  const r = Math.max(range.lo, want);
+  return out({ weight: topW, reps: r, reason: lessTank ? `Gleiches Gewicht, ${r} Wiederholungen: diese Woche lässt du weniger im Tank.` : r > best ? 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.' : 'Gleiches Gewicht halten.' });
 }
 const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight) + ' kg' : ''].filter(Boolean).join(' · ')
   : mode === 'strecke' ? (s.sec ? `${s.dist ? fmtDist(s.dist) + ' in ' : ''}≤ ${fmtTime(s.sec)}` : '')
@@ -359,7 +374,7 @@ function savedSet(s, mode, km) {
   const rpe = num(s.rpe);
   if (mode === 'zeit') return { sec: parseDur(s.t) || 0, weight: num(s.w) || 0, rpe };
   if (mode === 'strecke') return { dist: parseDist(s.d, km) || 0, sec: parseDur(s.t, 'min') || 0, rpe };
-  return { weight: num(s.w) || 0, reps: num(s.r) || 0, rpe };
+  return Object.assign({ weight: num(s.w) || 0, reps: num(s.r) || 0, rpe }, s.drop ? { drop: true } : {});
 }
 function finishWorkout() {
   const a = S.active; if (!a) return;
@@ -389,7 +404,7 @@ function setDefaults(e) {
 function completeSet(e, i) {
   const s = e.sets[i], dv = setDefaults(e), mode = e.mode || 'kraft';
   const need = mode === 'zeit' ? ['t'] : mode === 'strecke' ? ['d', 't'] : ['r'];
-  ['w', 'r', 't', 'd'].forEach((f) => { if (s[f] === '' && dv[f]) s[f] = dv[f]; });
+  ['w', 'r', 't', 'd'].forEach((f) => { if (s[f] === '' && dv[f] && !(s.drop && f === 'r')) s[f] = dv[f]; }); // beim Dropsatz Wiederholungen selbst eintragen
   const miss = need.find((f) => str(s[f]) === '' || (f === 't' ? parseDur(s[f], mode === 'strecke' ? 'min' : null) == null : num(s[f]) == null));
   return miss ? `${miss}-${e.id}-${i}` : null;
 }
@@ -502,7 +517,10 @@ function renderSheet() {
   } else if (x.tab === 'note') {
     body = `<label class="field" for="ex-note">Deine Notiz zu dieser Übung<textarea id="ex-note" rows="4" placeholder="z. B. Sitz auf Stufe 4, Griff eng, linke Schulter zwickt bei tiefen Wiederholungen" data-bind="exnote">${esc(noteOf(x.name))}</textarea></label>
       <p class="small muted">Wird automatisch gespeichert und erscheint bei dieser Übung in allen Plänen und im Training.</p>
-      ${x.hint ? `<p class="note">Hinweis aus dem Plan: ${esc(x.hint)}</p>` : ''}`;
+      ${x.hint ? `<p class="note">Hinweis aus dem Plan: ${esc(x.hint)}</p>` : ''}
+      ${detectMode(x.name, '') === 'kraft' ? (() => { const own = (S.exset[exSlug(x.name)] || {}).step; return `<section><h4>Gewichtsschritte</h4>
+        <div class="step-seg" role="group" aria-label="Gewichtsschritte">${[['auto', `Auto · ${fmt(stepAuto(x.name), 2)}`], ...STEPS.slice().reverse().map((v) => [String(v), fmt(v, 2)])].map(([v, l]) => `<button type="button" aria-pressed="${v === 'auto' ? !own : own === +v}" data-act="ex-step" data-val="${v}">${l}</button>`).join('')}</div>
+        <p class="small muted">In welchen kg-Schritten das Gewicht an diesem Gerät hochgeht. Die Vorschläge runden darauf. „Auto“ richtet sich nach dem Gerät und deinen bisherigen Einträgen.</p></section>`; })() : ''}`;
   } else {
     const alts = catAlternatives(x.name);
     const sw = x.swap;
@@ -521,7 +539,7 @@ function renderSheet() {
   el.innerHTML = `<div class="sheet-backdrop" data-act="ex-close"></div>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="ex-title">
       ${sheetHead(esc(grp ? grp.label : 'Übung'), esc(x.name), 'ex-close', 'ex-title')}
-      <div class="sheet-tabs seg three" role="tablist">${[['info', 'Anleitung'], ['note', noteOf(x.name) ? 'Notiz •' : 'Notiz'], ['swap', 'Tauschen']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${x.tab === k}" aria-pressed="${x.tab === k}" data-act="ex-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="sheet-tabs seg three" role="tablist">${[['info', 'Anleitung'], ['note', noteOf(x.name) ? 'Notiz & kg •' : 'Notiz & kg'], ['swap', 'Tauschen']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${x.tab === k}" aria-pressed="${x.tab === k}" data-act="ex-tab" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="sheet-body">${g && x.tab === 'info' && g.muscles ? `<p class="small muted">${esc(g.muscles)}</p>` : ''}${body}</div>
     </div>`;
   const b = el.querySelector('.sheet-body'); if (b && scrollTop) b.scrollTop = scrollTop;
@@ -613,13 +631,20 @@ function viewTraining() {
 }
 function rpeSelect(id, val, attrs, rir) {
   const opts = rir ? [['', '–'], ['10', '0'], ['9', '1'], ['8', '2'], ['7', '3'], ['6', '4'], ['5', '5']] : RPE_OPTS.map((o) => [o, o ? fmt(+o) : '–']);
-  return `<select id="${id}" ${attrs} aria-label="${rir ? 'Wiederholungen im Tank' : 'RPE'}">${opts.map(([v, l]) => `<option value="${v}" ${String(val) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const cur = val === '' || val == null || !isFinite(+val) ? '' : String(Math.round(+val)); // alte ,5-Werte auf ganze runden
+  return `<select id="${id}" ${attrs} aria-label="${rir ? 'Wiederholungen im Tank' : 'RPE'}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 function setCols(e) {
   const mode = e.mode || 'kraft', km = targetKm(e.target.reps);
   if (mode === 'zeit') return [['t', 'Zeit', 'Dauer'], ['w', 'kg', 'Gewicht']];
   if (mode === 'strecke') return [['d', km ? 'km' : 'm', 'Strecke'], ['t', 'Zeit', 'Zeit']];
   return [['w', 'kg', 'Gewicht'], ['r', 'Wdh.', 'Wiederholungen']];
+}
+/* Dropsatz: nur in harten Wochen (höchstens 1 im Tank), nur bei Isolationsübungen, nach dem letzten Satz */
+function dropOk(e, p) {
+  if ((e.mode || 'kraft') !== 'kraft' || !e.sets.length || e.sets.some((s) => s.drop) || !e.sets.every((s) => s.done)) return false;
+  const c = catEntry(e.name), r = curRir(p);
+  return !!(c && c.i && r && !r.deload && r.lo <= 1 && num(e.sets[e.sets.length - 1].w) > 0);
 }
 function viewSession() {
   const a = S.active, p = planById(a.planId);
@@ -650,14 +675,15 @@ function viewSession() {
       <div class="sets">
         <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span><span></span></div>
         ${e.sets.map((s, i) => `
-        <div class="set-row ${s.done ? 'done' : ''}">
-          <span class="set-no">${i + 1}</span>
-          ${cols.map(([f, , aria]) => `<input id="${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${esc(dv[f] || (f === 't' ? 'm:ss' : ''))}" value="${esc(s[f])}" data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
+        <div class="set-row ${s.done ? 'done' : ''}${s.drop ? ' drop' : ''}">
+          <span class="set-no" ${s.drop ? 'aria-label="Dropsatz"' : ''}>${s.drop ? 'D' : i + 1}</span>
+          ${cols.map(([f, , aria]) => `<input id="${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${esc(s.drop && f === 'r' ? '' : dv[f] || (f === 't' ? 'm:ss' : ''))}" value="${esc(s[f])}" data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
           ${rpeSelect(`p-${e.id}-${i}`, s.rpe, `data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir)}
           <button class="tick" type="button" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
         </div>`).join('')}
       </div>
-      <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}</div>
+      <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}${dropOk(e, p) ? `<button class="btn sm drop-btn" type="button" data-act="add-drop" data-ex="${e.id}">+ Dropsatz</button>` : ''}</div>
+      ${dropOk(e, p) ? '<p class="small muted">Harte Woche: Direkt nach dem letzten Satz etwa 25 % leichter und bis kurz vors Versagen weiter.</p>' : ''}
     </article>
     ${ei < a.exercises.length - 1 ? `<div class="ss-link${e.ss ? ' on' : ''}"><button class="ss-btn" type="button" aria-pressed="${!!e.ss}" data-act="ss-toggle" data-ex="${e.id}">${e.ss ? 'Supersatz lösen' : '+ Supersatz mit nächster'}</button></div>` : ''}`;
   }).join('')}
@@ -850,7 +876,7 @@ function draftSet(s, mode, km) {
   const rpe = s.rpe != null ? String(s.rpe) : '';
   if (mode === 'zeit') return { t: s.sec ? (s.sec < 60 ? String(s.sec) : fmtTime(s.sec)) : '', w: s.weight ? fmt(s.weight) : '', rpe };
   if (mode === 'strecke') return { d: s.dist ? (km ? fmt(s.dist / 1000, 3) : String(s.dist)) : '', t: s.sec ? fmtTime(s.sec) : '', rpe };
-  return { w: s.weight ? fmt(s.weight) : '', r: s.reps ? String(s.reps) : '', rpe };
+  return Object.assign({ w: s.weight ? fmt(s.weight) : '', r: s.reps ? String(s.reps) : '', rpe }, s.drop ? { drop: true } : {});
 }
 function histDraft(w) {
   return { id: w.id, date: dayKey(w.startedAt), newEx: '', exercises: (w.exercises || []).map((e) => {
@@ -880,7 +906,7 @@ function histEditForm(rir) {
           <button class="icon-btn" type="button" aria-label="${esc(e.name)} entfernen" data-act="hed-del-ex" data-ex="${e.id}">${ICON.trash}</button></div>
         <div class="sets">
           <div class="set-row hed-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span></div>
-          ${e.sets.map((s, i) => `<div class="set-row hed-row"><span class="set-no">${i + 1}</span>
+          ${e.sets.map((s, i) => `<div class="set-row hed-row"><span class="set-no">${s.drop ? 'D' : i + 1}</span>
             ${cols.map(([f, , aria]) => `<input id="h${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${f === 't' ? 'm:ss' : ''}" value="${esc(s[f] || '')}" data-bind="hed" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
             ${rpeSelect(`hp-${e.id}-${i}`, s.rpe, `data-bind="hed" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir)}</div>`).join('')}
         </div>
@@ -915,7 +941,7 @@ function analyzeWorkout(w) {
     const pr = !w.deload && v > 0 && best > 0 && (lb ? v < best * 0.995 : v > best + 0.05);
     const range = mode === 'kraft' ? parseRange(e.target && e.target.reps) : null;
     const planned = e.target && e.target.sets ? e.target.sets : e.sets.length;
-    const below = range ? e.sets.filter((s) => s.reps < range.lo).length : 0;
+    const below = range ? e.sets.filter((s) => !s.drop && s.reps < range.lo).length : 0;
     const rpes = e.sets.map((s) => s.rpe).filter((r) => r != null);
     const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
     const tr = e.target && e.target.rpe != null ? e.target.rpe : null;

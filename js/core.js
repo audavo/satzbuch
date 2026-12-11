@@ -131,13 +131,13 @@ const MODES = [
   { id: 'zeit', label: 'Auf Zeit', target: 'Dauer' },
   { id: 'strecke', label: 'Strecke + Zeit', target: 'Strecke' }
 ];
-const RPE_OPTS = ['', '5', '6', '6.5', '7', '7.5', '8', '8.5', '9', '9.5', '10'];
+const RPE_OPTS = ['', '5', '6', '7', '8', '9', '10'];
 
 /* ---------- state ---------- */
 const S = {
   profile: null, plans: [], sel: null, workouts: [], active: null,
   nut: { days: {}, foods: {}, goals: null },
-  exinfo: {}, exnotes: {},
+  exinfo: {}, exnotes: {}, exset: {},
   view: 'training',
   form: { type: 'bodybuilding', goal: 'muskel', level: 'leicht', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '', importText: '' },
   ui: { tab: 'new', edit: false, confirm: null, openHist: null, openDays: {}, progEx: null, newEx: '', nutDate: dayKey(Date.now()), nutView: 'tag', nutWeek: weekStart(Date.now()), nutMonth: null, nutAdd: null, goalEdit: false, goalDraft: null, foodQuery: '' },
@@ -149,7 +149,7 @@ let restT = null; // {end, total, label}
 
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
-function dataPayload() { return { profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes }; }
+function dataPayload() { return { profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
 function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } }
 let saveTimer = null;
@@ -172,6 +172,7 @@ function applyData(d) {
   S.nut = { days: (d.nut && d.nut.days) || {}, foods: (d.nut && d.nut.foods) || {}, goals: (d.nut && d.nut.goals) || null };
   S.exinfo = d.exinfo && typeof d.exinfo === 'object' ? d.exinfo : {};
   S.exnotes = d.exnotes && typeof d.exnotes === 'object' ? d.exnotes : {};
+  S.exset = d.exset && typeof d.exset === 'object' ? d.exset : {};
   S.workouts = Array.isArray(d.workouts) ? d.workouts.slice() : [];
   sortWorkouts();
 }
@@ -338,4 +339,16 @@ function detectMode(name, reps) {
 }
 const DEFAULT_TARGET = { kraft: '10-12', zeit: '45 s', strecke: '1000 m' };
 const modeOf = (ex) => (ex && MODES.some((m) => m.id === ex.mode) ? ex.mode : detectMode(ex && ex.name, ex && ex.reps));
+/* Gewichtsschritte: was an Gerät oder Hantel wirklich geht. Eigene Einstellung > aus Einträgen gelernt > nach Gerät */
+const STEP_EQ = { lh: 2.5, kh: 2, gym: 2.5, kg: 2.5, frei: 2.5, hyrox: 2.5 };
+const STEPS = [5, 2.5, 2, 1.25, 1];
+function stepAuto(name) {
+  const e = catEntry(name), base = STEP_EQ[e && e.e] || 2.5, key = String(name || '').trim().toLowerCase(), ws = new Set();
+  for (const w of S.workouts.slice(0, 80)) (w.exercises || []).forEach((x) => { if (String(x.name || '').trim().toLowerCase() === key) x.sets.forEach((st) => { if (st.weight > 0 && !st.drop) ws.add(st.weight); }); });
+  if (ws.size < 3) return base;
+  const fits = (stp) => [...ws].every((v) => Math.abs(v / stp - Math.round(v / stp)) < 1e-6);
+  return STEPS.find(fits) || 1;
+}
+const stepFor = (name) => { const o = S.exset[exSlug(name)]; return o && o.step > 0 ? o.step : stepAuto(name); };
+const roundStep = (x, stp) => Math.max(stp, Math.round(x / stp + 1e-9) * stp);
 const noteOf = (name) => { const n = S.exnotes[exSlug(name)]; return n && n.text ? n.text : ''; };
