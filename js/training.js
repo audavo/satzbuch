@@ -212,8 +212,18 @@ function parseRir(v) {
 }
 function weekRir(p, wk) { const arr = p && Array.isArray(p.rir) ? p.rir : null; return arr ? parseRir(arr[wk - 1]) : null; }
 const curRir = (p) => weekRir(p, planWeek(p));
+/* erste Woche nach dem laufenden Deload (ohne Deload: die aktuelle Woche) */
+function posAfterDeload(p) {
+  let pos = cyclePos(p);
+  const n = (p && p.weeks) || 6;
+  for (let i = 0; i < n && (weekRir(p, pos.week) || {}).deload; i++) {
+    const roll = p.repeat && pos.week >= n;
+    pos = { cycle: roll ? pos.cycle + 1 : pos.cycle, week: roll ? 1 : pos.week + 1, abs: pos.abs + 1 };
+  }
+  return pos;
+}
 const isRir = (p) => !!(p && p.scale === 'rir');
-function targetRpe(ex, p) { const r = curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - r.lo : ex.rpe; }
+function targetRpe(ex, p, wk) { const r = wk ? weekRir(p, wk) : curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - r.lo : ex.rpe; }
 function intensity(rpe, p, mode) { if (rpe == null) return ''; return isRir(p) && (mode || 'kraft') === 'kraft' ? 'RIR ' + fmt(10 - rpe) : 'RPE ' + fmt(rpe); }
 function targetLabel(ex, p) {
   const r = curRir(p), mode = modeOf(ex);
@@ -247,11 +257,11 @@ function lastPerformance(name, filter, mode, exFilter) {
   }
   return null;
 }
-function suggestion(ex, p) {
+function suggestion(ex, p, at) {
   const mode = modeOf(ex), last = lastPerformance(ex.name, null, mode);
   if (!last) { const other = lastPerformance(ex.name); return other ? { lastText: setsText(other.sets, other.mode), date: other.date, reason: '' } : null; }
   const lastText = setsText(last.sets, last.mode), date = last.date;
-  const info = curRir(p), pos = cyclePos(p);
+  const pos = at || cyclePos(p), info = weekRir(p, pos.week);
   if (mode === 'zeit') {
     const best = Math.max(0, ...last.sets.map((s) => s.sec || 0)), rg = parseRangeSec(ex.reps);
     const wt = Math.max(0, ...last.sets.map((s) => s.weight || 0)) || null;
@@ -968,6 +978,7 @@ function analyzeWorkout(w) {
   const p = planById(w.planId), rir = isRir(p);
   const planDay = p && p.days.find((d) => d.id === w.dayId);
   const isLatest = S.workouts[0] && S.workouts[0].id === w.id;
+  const nextPos = w.deload && p ? posAfterDeload(p) : undefined; // nach einem Deload zählen die Werte danach
   const rows = (w.exercises || []).map((e) => {
     const mode = e.mode || 'kraft', lb = lowerBetter(mode);
     const prev = lastPerformance(e.name, earlier, mode);
@@ -981,17 +992,18 @@ function analyzeWorkout(w) {
       else if (lb) status = v < pv * 0.99 ? 'up' : v > pv * 1.02 ? 'down' : 'same';
       else status = v > pv * 1.005 ? 'up' : v < pv * 0.97 ? 'down' : 'same';
     }
+    if (w.deload) status = 'deload'; // leichter ist hier gewollt, also kein Vergleich
     const pr = !w.deload && v > 0 && best > 0 && (lb ? v < best * 0.995 : v > best + 0.05);
     const range = mode === 'kraft' ? parseRange(e.target && e.target.reps) : null;
     const planned = e.target && e.target.sets ? e.target.sets : e.sets.length;
-    const below = range ? e.sets.filter((s) => !s.drop && s.reps < range.lo).length : 0;
+    const below = range && !w.deload ? e.sets.filter((s) => !s.drop && s.reps < range.lo).length : 0;
     const rpes = e.sets.map((s) => s.rpe).filter((r) => r != null);
     const avgRpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
     const tr = e.target && e.target.rpe != null ? e.target.rpe : null;
     let effort = null;
     if (avgRpe != null && tr != null && !w.deload) { const dd = avgRpe - tr; effort = dd >= 1 ? 'hard' : dd <= -1.5 ? 'easy' : 'ok'; }
     const pex = planDay && planDay.exercises.find((x) => sameKey(x.name) === sameKey(e.name));
-    const next = isLatest && pex ? suggestion(Object.assign({}, pex, { rpe: targetRpe(pex, p) }), p) : null;
+    const next = isLatest && pex ? suggestion(Object.assign({}, pex, { rpe: targetRpe(pex, p, nextPos && nextPos.week) }), p, nextPos) : null;
     return { name: e.name, mode, sets: e.sets, prev, v, status, pr, planned, below, avgRpe, tr, effort, next, range };
   });
   const prevSame = S.workouts.find((x) => earlier(x) && x.dayId && x.dayId === w.dayId && !x.deload && (x.exercises || []).length);
@@ -1016,7 +1028,7 @@ function analyzeWorkout(w) {
   if (!rows.some((r) => r.avgRpe != null) && rows.length && !w.deload) tips.push(`Trag pro Satz ${rir ? 'die Wiederholungen im Tank (RIR) bzw. die RPE' : 'die Intensität (RPE)'} ein, dann werden Auswertung und Vorschläge genauer.`);
   return { rows, vol, pvol, headline, tips, p };
 }
-const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], new: ['new', 'Neu'] };
+const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], new: ['new', 'Neu'], deload: ['same', 'Deload'] };
 const metricText = (r) => !r.v ? '' : r.mode === 'strecke' ? `Ø ${fmtPace(r.v)}` : r.mode === 'zeit' ? '' : Math.min(...r.sets.map((s) => s.reps || 99)) <= 12 ? `≈ ${fmt(r.v)} kg 1RM` : '';
 function viewFeedback() {
   const w = S.workouts.find((x) => x.id === S.ui.feedbackId);
@@ -1025,7 +1037,7 @@ function viewFeedback() {
   const dv = A.pvol ? Math.round(((A.vol - A.pvol) / A.pvol) * 100) : null;
   const cw = S.ui.coach && S.ui.coach.id === w.id ? S.ui.coach : null;
   const endurance = A.p && ['hyrox', 'ausdauer'].includes(A.p.type);
-  const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
+  const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${w.deload ? '<span class="muted" style="display:block">Deload: weniger ist gewollt</span>' : dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
     : `<div class="tile"><b>${st.dist ? fmt(st.dist / 1000, 1) : fmt(st.sec / 60, 0)}</b><span>${st.dist ? 'Kilometer' : 'Minuten aktiv'}</span></div>`;
   return `${flash()}
   <button class="btn ghost back" type="button" data-act="go" data-to="verlauf">← Verlauf</button>
@@ -1039,9 +1051,9 @@ function viewFeedback() {
     ${A.rows.map((r) => `
     <article class="fb-ex">
       <div class="fb-head"><h3>${esc(r.name)}</h3><span class="trend ${TREND[r.status][0]}">${TREND[r.status][1]}</span>${r.pr ? '<span class="trend pr">Bestwert</span>' : ''}</div>
-      <p class="small num"><strong>Heute:</strong> ${esc(setsText(r.sets, r.mode))}${metricText(r) ? ` <span class="muted">(${esc(metricText(r))})</span>` : ''}</p>
-      ${r.prev ? `<p class="small muted num">Letztes Mal (${dateShort(r.prev.date)}): ${esc(setsText(r.prev.sets, r.prev.mode))}</p>` : ''}
-      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>Nächstes Mal: ${esc(sugText(r.next, r.mode))}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
+      <p class="small num"><strong>Heute:</strong> ${esc(setsText(r.sets, r.mode))}${!w.deload && metricText(r) ? ` <span class="muted">(${esc(metricText(r))})</span>` : ''}</p>
+      ${r.prev ? `<p class="small muted num">${w.deload ? 'Vor dem Deload' : 'Letztes Mal'} (${dateShort(r.prev.date)}): ${esc(setsText(r.prev.sets, r.prev.mode))}</p>` : ''}
+      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>${w.deload ? 'Nach dem Deload' : 'Nächstes Mal'}: ${esc(sugText(r.next, r.mode))}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
     </article>`).join('')}
   </section>
   ${A.tips.length ? `<section class="panel"><h3>Hinweise</h3><ul class="fb-tips">${A.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
@@ -1064,6 +1076,7 @@ async function runCoach(id) {
   const prompt = [
     `Du bist mein Coach (${p ? typeOf(p.type).label : 'Training'}). Gib mir ein kurzes, ehrliches Feedback zu meiner heutigen Einheit. Ich bin ${labelOf(LEVELS, (S.profile && S.profile.level) || 'leicht')}.`,
     `Einheit: ${w.dayName}, ${w.duration ? Math.round(w.duration / 60) + ' Minuten' : 'Dauer unbekannt'}.` + (w.week ? ` Zyklus ${w.cycle || 1}, Woche ${w.week}` + (ph ? ` (${ph.name})` : '') + (r ? (r.deload ? ', Deload-Woche' : `, Ziel ${r.label} Wiederholungen im Tank`) : '') + '.' : ''),
+    ...(w.deload ? ['Das war eine geplante Deload-Einheit: weniger Gewicht, Sätze und Wiederholungen sind gewollt und kein Leistungsverlust. Bewerte sie nicht als Rückschritt. Die Tipps sollen für Erholung und die Woche danach sein.'] : []),
     'Format: Gewicht in kg × Wiederholungen, Zeiten in m:ss, Strecken in m oder km.',
     ...lines,
     '',
@@ -1137,13 +1150,13 @@ function viewProgress() {
   [...S.workouts].reverse().forEach((w) => (w.exercises || []).forEach((e) => {
     const mode = e.mode || 'kraft', key = e.name + '|' + mode;
     if (!byEx.has(key)) byEx.set(key, { name: e.name, mode, pts: [] });
-    byEx.get(key).pts.push({ x: w.startedAt, y: Math.round(metricOf(e.sets, mode) * 10) / 10, sets: e.sets });
+    byEx.get(key).pts.push({ x: w.startedAt, y: Math.round(metricOf(e.sets, mode) * 10) / 10, sets: e.sets, deload: !!w.deload });
   }));
   const list = [...byEx.values()].filter((x) => x.pts.some((p) => p.y > 0)).sort((a, b) => b.pts.length - a.pts.length || a.name.localeCompare(b.name, 'de'));
   const keys = list.map((x) => x.name + '|' + x.mode);
   if (!S.ui.progEx || !keys.includes(S.ui.progEx)) S.ui.progEx = keys[0] || null;
   const cur = S.ui.progEx ? byEx.get(S.ui.progEx) : null;
-  const pts = cur ? cur.pts.filter((p) => p.y > 0) : [];
+  const allPts = cur ? cur.pts.filter((p) => p.y > 0) : [], pts = allPts.filter((p) => !p.deload); // Deload ist bewusst leichter und gehört nicht in die Kurve
   const lb = cur && lowerBetter(cur.mode);
   const fy = !cur ? null : cur.mode === 'strecke' ? (v) => fmtTime(v) : cur.mode === 'zeit' ? (v) => fmtDur(v) : (v) => fmt(v, 0) + ' kg';
   const bestP = pts.reduce((b, p) => (!b || (lb ? p.y < b.y : p.y > b.y) ? p : b), null);
@@ -1161,7 +1174,8 @@ function viewProgress() {
     ${list.length ? `<label class="field">Übung<select id="prog-ex" data-bind="prog">${list.map((x) => { const key = x.name + '|' + x.mode; return `<option value="${esc(key)}" ${key === S.ui.progEx ? 'selected' : ''}>${esc(x.name)}</option>`; }).join('')}</select></label>
       ${pts.length >= 2 ? lineChart(pts, fy, 'Verlauf ' + cur.name) : '<p class="small muted">Ab zwei Einheiten mit dieser Übung siehst du hier eine Kurve.</p>'}
       ${bestP ? `<p class="small muted num">Bestwert ${esc(fy(bestP.y))} am ${dateShort(bestP.x)}</p>` : ''}
-      <ul class="pr-list">${pts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${esc(fy(p.y))}</span></li>`).join('')}</ul>`
+      ${allPts.length > pts.length ? '<p class="small muted">Deload-Einheiten zählen nicht in die Kurve.</p>' : ''}
+      <ul class="pr-list">${allPts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${p.deload ? 'Deload' : esc(fy(p.y))}</span></li>`).join('')}</ul>`
       : '<p class="small muted">Trag Werte ein, damit hier deine Entwicklung erscheint.</p>'}
   </section>
   ${musclePanel()}
