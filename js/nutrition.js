@@ -17,8 +17,8 @@ function macroKcal(o) {
 // Eingabe in ein Formular übernehmen. Eiweiß, Kohlenhydrate oder Fett rechnen die Kalorien neu aus,
 // außer sie wurden von Hand eingetragen oder stammen von der Packung (o.own). Leeres Kalorienfeld = wieder automatisch.
 function setMacro(o, key, val, pre) {
-  if (key === 'kcal') o.own = num(val) != null;
-  else if (key in MACRO_KCAL && o.own == null) { const k = num(o.kcal); o.own = k != null && k !== macroKcal(o); }
+  if (key === 'kcal') o.own = num(val) != null; // auch eine bewusst eingetragene 0 bleibt
+  else if (key in MACRO_KCAL && o.own == null) { const k = num(o.kcal); o.own = !!k && k !== macroKcal(o); }
   o[key] = val;
   if (key in MACRO_KCAL && !o.own) {
     const k = macroKcal(o), inp = document.getElementById(pre + '-kcal');
@@ -382,7 +382,7 @@ function addPanel() {
       <div class="row2"><label class="field">Marke<input id="pd-brand" value="${esc(d.brand)}" placeholder="optional" data-bind="draft" data-f="brand"></label>
       <label class="field">Portion (${esc(d.unit)})<input id="pd-portion" inputmode="decimal" value="${esc(d.portion)}" placeholder="optional" data-bind="draft" data-f="portion"></label></div>
       <p class="small muted">Nährwerte pro 100 ${esc(d.unit)}</p>
-      <div class="edit-grid">${NUTRIENTS.map(([k, l]) => `<label class="field">${l}<input id="pd-${k}" inputmode="decimal" value="${esc(d.per100[k])}" data-bind="draft100" data-f="${k}"></label>`).join('')}</div>
+      <div class="edit-grid">${[...NUTRIENTS.slice(1), NUTRIENTS[0]].map(([k, l]) => `<label class="field">${l}<input id="pd-${k}" inputmode="decimal" value="${esc(d.per100[k])}" data-bind="draft100" data-f="${k}"></label>`).join('')}</div>
       ${kcalHintP(d.per100, 'pd')}
       <button class="btn primary" type="button" data-act="product-save">Speichern und weiter</button>
     </div>`;

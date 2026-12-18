@@ -130,6 +130,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
 - **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
 - **Fortschritt:** Diagramme stehen oben (Wunsch der Nutzer), darunter Körper und die Links zu Verlauf, Entwicklung pro Übung, Sätze pro Muskel und Erholung.
+- **Kalorien aus Nährwerten:** In allen drei Formularen (Tagesziele, Manuell, eigenes Produkt) rechnet `setMacro` die Kalorien aus: Eiweiß und Kohlenhydrate 4, Fett 9, Ballaststoffe 2 kcal je Gramm. Von Hand eingetragene Kalorien und Werte von der Packung (`own`) werden nicht überschrieben, dann zeigt `kcalHint` den berechneten Wert mit „Übernehmen“.
 - **Ernährung:** Die Ringe in der Wochenleiste zeigen den Anteil am Kalorienziel, ab 10 % darüber in Amber. „Barcode scannen“ trägt in die Mahlzeit ein, die zur Uhrzeit passt (`mealNow`), der Name steht auf dem Knopf.
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl hängt an der Trainingszeit (`COUNT_BY_MIN`). Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
@@ -187,6 +188,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.7.0 | v14 | Wochenleiste im Training |
 | 2.8.0 | v15 | Neue Startseite, vier statt fünf Bereiche unten, aufgeräumte Seiten für Training, Ernährung und Fortschritt |
 | 2.9.0 | v16 | Neue Trainingsseite: Tage zum Antippen, Muskelbild, Gewichte für heute vor dem Start |
+| 2.9.1 | v17 | Kalorien werden aus Eiweiß, Kohlenhydraten und Fett berechnet |
 
 ## Offene Punkte
 
