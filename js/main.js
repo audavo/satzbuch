@@ -19,18 +19,25 @@ function go(view) {
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
 }
+const REST_SOON = 10, REST_SHOW_OVER = 8000;
 function renderRest() {
   const bar = $('#restbar');
-  if (!restT || !S.active) { bar.hidden = true; return; }
+  if (!restT || !S.active) { bar.hidden = true; bar.className = 'restbar'; return; }
   const left = (restT.end - Date.now()) / 1000;
   bar.hidden = false;
-  $('#rest-time').textContent = fmtTime(Math.ceil(left));
-  $('#rest-label').textContent = 'Pause · danach ' + restT.label;
-  $('#rest-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, left / restT.total))})`;
+  bar.className = 'restbar' + (restT.over ? ' over' : left <= REST_SOON ? ' soon' : '');
+  $('#rest-time').textContent = restT.over ? 'Los' : fmtTime(Math.ceil(left));
+  $('#rest-label').textContent = restT.over ? 'Pause vorbei · ' + restT.label : 'Pause · danach ' + restT.label;
+  $('#rest-fill').style.transform = `scaleX(${restT.over ? 1 : Math.max(0, Math.min(1, left / restT.total))})`;
 }
 function tick() {
   if (S.active) { const el = document.getElementById('elapsed'); if (el) el.textContent = fmtTime((Date.now() - S.active.startedAt) / 1000); }
-  if (restT) { if (Date.now() >= restT.end) { restT = null; beep(); } renderRest(); }
+  if (restT) {
+    const now = Date.now();
+    if (!restT.over && now >= restT.end) { restT.over = true; beep(); }
+    else if (restT.over && now >= restT.end + REST_SHOW_OVER) restT = null;
+    renderRest();
+  }
 }
 function setRestAfter(e, idx) {
   const a = S.active, exIdx = a.exercises.indexOf(e), g = ssInfo(a.exercises)[exIdx];
@@ -112,9 +119,13 @@ document.addEventListener('click', (ev) => {
         const missing = completeSet(e, i);
         if (missing) { render(); const inp = document.getElementById(missing); if (inp) inp.focus(); break; }
         s.done = true; setRestAfter(e, i);
-      } else s.done = false;
+        // Übung fertig: zur nächsten scrollen
+        if (e.sets.every((x) => x.done)) { save(); render(); requestAnimationFrame(() => { const el = document.querySelector('.ex-card.current'); if (el) window.scrollBy({ top: el.getBoundingClientRect().top - 72, behavior: 'smooth' }); }); break; }
+      } else { s.done = false; if (S.ui.openDone) delete S.ui.openDone[e.id]; }
       save(); render(); break;
     }
+    case 'ex-unfold': S.ui.openDone = Object.assign({}, S.ui.openDone, { [ds.ex]: true }); render(); break;
+    case 'ex-fold': if (S.ui.openDone) delete S.ui.openDone[ds.ex]; render(); break;
     case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
     case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } e.sets.splice(i, 1); save(); render(); break; }
     case 'add-drop': {
@@ -156,7 +167,7 @@ document.addEventListener('click', (ev) => {
     case 'finish-confirm': finishWorkout(ds.plan === '1'); break;
     case 'discard-confirm': S.active = null; restT = null; S.ui.confirm = null; save(); releaseWake(); window.scrollTo(0, 0); render(); break;
     case 'confirm-cancel': S.ui.confirm = null; render(); break;
-    case 'rest-plus': if (restT) { restT.end += 15000; restT.total += 15; renderRest(); } break;
+    case 'rest-plus': if (restT) { if (restT.over) { restT.over = false; restT.end = Date.now() + 15000; restT.total = 15; } else { restT.end += 15000; restT.total += 15; } renderRest(); } break;
     case 'rest-skip': restT = null; renderRest(); break;
     /* plan editing (selected plan) */
     case 'ed-day': S.ui.editDay = S.ui.editDay === ds.day ? null : ds.day; S.ui.editEx = null; render(); scrollToOpen('.ed-day.open'); break;

@@ -710,6 +710,11 @@ function viewSession() {
   const total = a.exercises.reduce((n, e) => n + e.sets.length, 0);
   const done = a.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const c = S.ui.confirm, sph = phaseOf(p, a.week), ssGroups = ssInfo(a.exercises);
+  // Aktuelle Übung: die erste mit offenen Sätzen, bei Supersätzen die ganze Gruppe
+  const open = (x) => x.sets.some((s) => !s.done);
+  const ci = a.exercises.findIndex(open), cg = ci >= 0 ? ssGroups[ci] : null;
+  const isCur = (ei) => ci >= 0 && (ei === ci || (cg && ei >= cg.start && ei <= cg.end && open(a.exercises[ei])));
+  const openDone = S.ui.openDone || {};
   return `${flash()}
   <section class="session-head">
     <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h1>${esc(a.dayName)}</h1></div>
@@ -723,8 +728,17 @@ function viewSession() {
     const d = e.sets.filter((s) => s.done).length;
     const sg = e.sug && sugText(e.sug, mode);
     const useRir = rir && mode === 'kraft';
+    const complete = d === e.sets.length && d, cur = isCur(ei), nextI = cur ? e.sets.findIndex((s) => !s.done) : -1;
+    const link = ei < a.exercises.length - 1 ? `<div class="ss-link${e.ss ? ' on' : ''}"><button class="ss-btn" type="button" aria-pressed="${!!e.ss}" data-act="ss-toggle" data-ex="${e.id}">${e.ss ? 'Supersatz lösen' : '+ Supersatz mit nächster'}</button></div>` : '';
+    if (complete && !openDone[e.id]) {
+      return `
+    <article class="ex-card complete folded${g ? ' ss-in' : ''}"><button class="ex-fold" type="button" data-act="ex-unfold" data-ex="${e.id}" aria-expanded="false">
+      <span class="fold-check">${ICON.check}</span><span class="fold-name">${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(e.name)}</span><span class="small muted num">${esc(setsText(e.sets.map((s) => savedSet(s, mode, targetKm(e.target.reps))).slice(0, 3), mode))}</span></button></article>
+    ${link}`;
+    }
     return `
-    <article class="ex-card ${d === e.sets.length && d ? 'complete' : ''}${g ? ' ss-in' : ''}">
+    <article class="ex-card ${complete ? 'complete' : ''}${cur ? ' current' : ''}${g ? ' ss-in' : ''}">
+      ${complete ? `<button class="btn ghost sm fold-btn" type="button" data-act="ex-fold" data-ex="${e.id}">Einklappen</button>` : ''}
       <header class="ex-head"><div><h3>${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(e.name)}</h3><p class="target">${e.target.sets} × ${esc(e.target.reps)} · ${esc(e.target.label || intensity(e.target.rpe, p, mode))}${e.target.rest ? ' · Pause ' + fmtTime(e.target.rest) : ''}</p></div>
         <div class="ex-head-r"><span class="count">${d}/${e.sets.length}</span>${moreBtn(e.name, e.notes, { kind: 'session', exId: e.id })}</div></header>
       ${e.sug && e.sug.lastText ? `<p class="sug"><span>Zuletzt ${dateShort(e.sug.date)}: ${esc(e.sug.lastText)}</span>${sg ? `<strong>Heute: ${esc(sg)}</strong>` : ''}${e.sug.reason ? `<em>${esc(e.sug.reason)}</em>` : ''}</p>` : ''}
@@ -733,7 +747,7 @@ function viewSession() {
       <div class="sets">
         <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span><span></span></div>
         ${e.sets.map((s, i) => `
-        <div class="set-row ${s.done ? 'done' : ''}${s.drop ? ' drop' : ''}">
+        <div class="set-row ${s.done ? 'done' : ''}${s.drop ? ' drop' : ''}${i === nextI ? ' next' : ''}">
           <span class="set-no" ${s.drop ? 'aria-label="Dropsatz"' : ''}>${s.drop ? 'D' : i + 1}</span>
           ${cols.map(([f, , aria]) => `<input id="${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} Satz ${i + 1}" placeholder="${esc(s.drop && f === 'r' ? '' : dv[f] || (f === 't' ? 'm:ss' : ''))}" value="${esc(s[f])}" data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
           ${rpeSelect(`p-${e.id}-${i}`, s.rpe, `data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir)}
@@ -743,7 +757,7 @@ function viewSession() {
       <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}${dropOk(e, p) ? `<button class="btn sm drop-btn" type="button" data-act="add-drop" data-ex="${e.id}">+ Dropsatz</button>` : ''}</div>
       ${dropOk(e, p) ? '<p class="small muted">Harte Woche: Direkt nach dem letzten Satz etwa 25 % leichter und bis kurz vors Versagen weiter.</p>' : ''}
     </article>
-    ${ei < a.exercises.length - 1 ? `<div class="ss-link${e.ss ? ' on' : ''}"><button class="ss-btn" type="button" aria-pressed="${!!e.ss}" data-act="ss-toggle" data-ex="${e.id}">${e.ss ? 'Supersatz lösen' : '+ Supersatz mit nächster'}</button></div>` : ''}`;
+    ${link}`;
   }).join('')}
   <div class="panel tight">
     <label class="field" for="new-ex">Übung hinzufügen</label>

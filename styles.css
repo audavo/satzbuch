@@ -24,6 +24,8 @@ img { max-width: 100%; }
   --rpe-mid: #B9871A;
   --rpe-hi: #CF5626;
   --rpe-max: #B8352A;
+  --signal: #B45309;
+  --signal-fg: #FFFFFF;
   --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --r: 12px;
@@ -36,6 +38,7 @@ img { max-width: 100%; }
     --fg: #ECEEF0; --muted: #9AA2A9; --accent: #8098FF; --accent-fg: #0D1330; --accent-soft: #1E2645;
     --good: #52C47F; --good-soft: #173523; --warn: #E2AA45; --bad: #F07263; --bad-soft: #3A1D1A;
     --rpe-lo: #5CC27A; --rpe-mid: #E2B444; --rpe-hi: #F08A55; --rpe-max: #F07263;
+    --signal: #F59E0B; --signal-fg: #11141A;
     color-scheme: dark;
   }
 }
@@ -44,6 +47,7 @@ img { max-width: 100%; }
   --fg: #ECEEF0; --muted: #9AA2A9; --accent: #8098FF; --accent-fg: #0D1330; --accent-soft: #1E2645;
   --good: #52C47F; --good-soft: #173523; --warn: #E2AA45; --bad: #F07263; --bad-soft: #3A1D1A;
   --rpe-lo: #5CC27A; --rpe-mid: #E2B444; --rpe-hi: #F08A55; --rpe-max: #F07263;
+  --signal: #F59E0B; --signal-fg: #11141A;
   color-scheme: dark;
 }
 
@@ -625,3 +629,22 @@ body.sheet-open { overflow: hidden; }
 .link-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .body-remind { margin: 0; color: var(--warn); font-weight: 600; }
 .body-form .row2 .field input { width: 100%; }
+
+/* Training: aktuelle Übung, erledigte eingeklappt, Pausenende */
+.ex-card.current { border: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); padding: 11px 11px 9px; }
+.ex-card.current .ex-head h3 { font-size: 1.22rem; }
+.set-row.next .set-no { color: var(--accent); font-weight: 700; }
+.set-row.next .tick { border-color: var(--accent); border-width: 2px; }
+.ex-card.folded { padding: 0; }
+.ex-fold { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; cursor: pointer; }
+.ex-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
+.fold-check { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: var(--good); color: #fff; align-items: center; justify-content: center; flex: none; }
+.fold-check svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; }
+.fold-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-btn { align-self: flex-end; margin: -4px -4px -6px; }
+.restbar.soon .restbar-fill { background: var(--signal); }
+.restbar.over .restbar-inner { background: var(--signal); color: var(--signal-fg); animation: rest-pulse 1s ease-in-out 3; }
+.restbar.over .restbar-fill { background: var(--signal-fg); opacity: 0.35; }
+.restbar.over button { border-color: color-mix(in srgb, var(--signal-fg) 45%, transparent); }
+@keyframes rest-pulse { 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .restbar.over .restbar-inner { animation: none; } }
