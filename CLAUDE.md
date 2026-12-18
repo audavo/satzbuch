@@ -48,6 +48,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause erkennen |
 | `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
 | `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
+| `js/body.js` | Körpermaße und Gewicht im Fortschritt (`bodyPanel`) |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
 Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
@@ -64,7 +65,8 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 - **Meldungen nach einer Aktion:** `S.ui.flash = '…'` setzen. `flash()` zeigt sie einmal, aber nur in Ansichten, die `flash()` einbauen.
 - **Übungsvorschläge beim Tippen:** `data-ac="ex"` am Eingabefeld genügt, den Rest macht `acShow()`.
 - **Bearbeiten** läuft je nach Ansicht anders: Der Plan wird direkt geändert, immer nur ein Tag und eine Übung offen (`S.ui.editDay`, `S.ui.editEx`). Ein gespeichertes Training wird als Entwurf in `S.ui.hed` geändert und erst mit „Speichern“ übernommen.
-- Farben nur über die CSS-Variablen in `:root`. Sie sind für hell und dunkel getrennt definiert.
+- Farben nur über die CSS-Variablen in `:root`. Standard ist die dunkle Palette aus dem Farbkonzept: Hintergrund `#11141A`, Flächen `#1A202C`, Kobaltblau `#3B82F6` für Aktives (laufende Übung, Pause, Tabs), Smaragdgrün `#10B981` für Erledigtes, Amber `#F59E0B` (`--signal`) für Pausenende, Grau `#94A3B8` für Nebentext. Auf farbigen Flächen steht Text in `--accent-fg`, `--good-fg`, `--bad-fg` oder `--signal-fg`, nie fest `#fff`, sonst ist er im dunklen Modus kaum lesbar. Alle Paare haben mindestens 4,5:1 Kontrast.
+- **Darstellung:** `data-theme` an `<html>` ist `dark` (Standard), `light` oder `auto`. Gesetzt vor dem ersten Zeichnen im Kopf von `index.html`, gewählt unter „Daten & Backup“, gespeichert pro Gerät unter `satzbuch.theme` (nicht im Backup).
 
 ### Daten
 
@@ -77,6 +79,7 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 | `workouts` | Gespeicherte Einheiten, neueste zuerst |
 | `active` | Laufendes Training oder `null` |
 | `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
+| `body` | Messungen `{id, at, weight, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck}`, neueste zuerst, alle Werte optional |
 | `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt. Schlüssel ist `exSlug(name)` |
 
 Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen**:
@@ -95,7 +98,7 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 
 ### iPhone und fremde Dienste
 
-- **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an.
+- **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
 - **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
 - **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken.
@@ -115,6 +118,8 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
 - **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
 - **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
+- **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
+- **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
 - **Fortschritt:** Diagramme stehen oben, „Sätze pro Muskel“ und „Erholung jetzt“ unten (Wunsch der Nutzer).
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl hängt an der Trainingszeit (`COUNT_BY_MIN`). Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
@@ -167,7 +172,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.4.0 | v9 | Steigerung nach RIR, Gewichtsschritte, Dropsätze |
 | 2.5.0 | v10 | Plan-Bearbeiten einklappbar, neue Übungen in den Plan |
 | 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
-| 2.6.0 | v12 | Trainingstag überspringen, mit Rückgängig |
+| 2.6.0 | v12 | Trainingstag überspringen, Körpermaße, Plan ohne Claude, klarere Training-Ansicht, neues Farbkonzept mit Dunkel/Hell |
 
 ## Offene Punkte
 
@@ -183,6 +188,10 @@ git config user.email audavo@users.noreply.github.com
 - `genPromptFree()` in `training.js` wird nirgends aufgerufen.
 - Verlauf und Vorschläge finden Übungen über den Namen. Wird eine Übung umbenannt, beginnt ihr Verlauf neu.
 
+### Übungsbilder (Entscheidung offen)
+
+Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die Herkunft ist ungeklärt. wger.de hat Bilder unter CC-BY-SA, passt aber direkt nur zu etwa 23 der 132 Katalog-Übungen, meist ein Bild ohne Start- und Endposition. Für eine kommerzielle App braucht es eine bezahlte Bilddatenbank mit Lizenz oder eigene Zeichnungen. Keine Bilder aus dem Netz einbauen.
+
 ### Geplant, zurückgestellt
 
 1. Konten und Abgleich zwischen Geräten (angedacht: Supabase).
@@ -191,4 +200,4 @@ git config user.email audavo@users.noreply.github.com
 
 ### Ideen, nicht entschieden
 
-Aufwärmsätze, Scheibenrechner, Körpergewicht mit angepasstem Kalorienziel, Wochenrückblick mit Hinweis auf Stillstand, Sätze pro Muskel im Vergleich zum eigenen Plan statt zu festen Bereichen.
+Aufwärmsätze, Scheibenrechner, Kalorienziel aus dem eingetragenen Körpergewicht, Wochenrückblick mit Hinweis auf Stillstand, Sätze pro Muskel im Vergleich zum eigenen Plan statt zu festen Bereichen.
