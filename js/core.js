@@ -76,6 +76,8 @@ const fmtDist = (m) => (m == null ? '' : m >= 1000 ? `${fmt(m / 1000, 2)} km` : 
 const fmtPace = (secPerKm) => (secPerKm ? fmtTime(secPerKm) + ' /km' : '');
 
 const ICON = {
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20c.9-3.9 3.7-5.8 7.2-5.8s6.3 1.900 7.2 5.800"/></svg>',
+  set: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
   swap: '<svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
@@ -145,7 +147,7 @@ const RPE_OPTS = ['', '5', '6', '7', '8', '9', '10'];
 const S = {
   profile: null, plans: [], sel: null, workouts: [], active: null,
   nut: { days: {}, foods: {}, goals: null },
-  exinfo: {}, exnotes: {}, exset: {}, body: [],
+  exinfo: {}, exnotes: {}, exset: {}, body: [], me: {},
   view: 'training',
   form: { type: 'bodybuilding', goal: 'muskel', level: 'leicht', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '', importText: '' },
   ui: { tab: 'new', edit: false, confirm: null, openHist: null, openDays: {}, progEx: null, newEx: '', nutDate: dayKey(Date.now()), nutView: 'tag', nutWeek: weekStart(Date.now()), nutMonth: null, nutAdd: null, goalEdit: false, goalDraft: null, foodQuery: '' },
@@ -158,7 +160,7 @@ let restT = null; // {end, total, label}
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
 const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
-function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body }; }
+function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
 function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } }
 let saveTimer = null;
@@ -200,6 +202,7 @@ function applyData(d) {
   sortWorkouts();
   S.body = Array.isArray(d.body) ? d.body.filter((e) => e && e.at).slice() : [];
   S.body.sort((a, b) => b.at - a.at);
+  S.me = d.me && typeof d.me === 'object' ? d.me : {};
 }
 function sortWorkouts() { S.workouts.sort((a, b) => b.startedAt - a.startedAt); }
 

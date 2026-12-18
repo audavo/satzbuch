@@ -14,7 +14,8 @@ const PAGES = {
   koerper: { title: 'Körper', nav: 'fortschritt', up: 'fortschritt' },
   uebung: { title: 'Entwicklung', nav: 'fortschritt', up: 'fortschritt' },
   muskeln: { title: 'Sätze pro Muskel', nav: 'fortschritt', up: 'fortschritt' },
-  erholung: { title: 'Erholung', nav: 'fortschritt', up: 'fortschritt' }
+  erholung: { title: 'Erholung', nav: 'fortschritt', up: 'fortschritt' },
+  profil: { title: 'Profil', nav: '', up: 'start' }
 };
 function backTarget() {
   const pg = PAGES[S.view], from = (S.ui.back || {})[S.view];
@@ -27,6 +28,11 @@ function renderHead() {
   $('#page-sub').textContent = pg.up ? (S.view === 'verlauf' && S.workouts.length ? `${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}` : '')
     : `${weekday(now)}, ${now.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
   $('#nav-back').hidden = !pg.up;
+  // Oben rechts: überall das Profil, auf der Profilseite die Einstellungen
+  const me = $('#head-me'), onProfile = S.view === 'profil';
+  me.dataset.act = onProfile ? 'data-open' : 'go';
+  me.setAttribute('aria-label', onProfile ? 'Einstellungen und Backup' : 'Profil');
+  me.innerHTML = onProfile ? svgI('set', 20) : avatar();
   document.querySelectorAll('[data-nav]').forEach((b) => { if (b.dataset.nav === pg.nav) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 

@@ -46,7 +46,7 @@ Im Code stehen keine persönlichen Daten. Trainings und Ernährungsdaten bleiben
 ## Daten aus dem Claude-Artifact übernehmen
 
 1. Das Satzbuch-Artifact auf dem iPhone öffnen und oben auf **Export** tippen. Die Datei z. B. in **Dateien → iCloud Drive** sichern.
-2. In der App oben auf **Daten & Backup** → **Backup-Datei auswählen** → die Datei wählen → **Ersetzen**.
+2. In der App oben rechts auf das **Profil** → **Einstellungen und Backup** → **Backup-Datei auswählen** → die Datei wählen → **Ersetzen**.
 
 ## Claude ohne Zusatzkosten nutzen (Chat-Brücke)
 
@@ -58,8 +58,8 @@ Plan erstellen, Plan einfügen, Etikett lesen und Essen schätzen laufen über d
 
 ## Updates
 
-Die App holt sich eine neue Version im Hintergrund. Am schnellsten geht es so: App öffnen, ganz schließen, wieder öffnen. Die Version steht unter **Daten & Backup**.
+Die App holt sich eine neue Version im Hintergrund. Am schnellsten geht es so: App öffnen, ganz schließen, wieder öffnen. Die Version steht unter **Profil → Einstellungen und Backup**.
 
 ## Backup
 
-Die Daten liegen nur auf dem iPhone. Unter **Daten & Backup** → **Backup speichern** regelmäßig eine Kopie in iCloud Drive ablegen. Wenn du die App vom Home-Bildschirm löschst, sind die Daten sonst weg.
+Die Daten liegen nur auf dem iPhone. Im **Profil** unter **Einstellungen und Backup** → **Backup speichern** regelmäßig eine Kopie in iCloud Drive ablegen. Wenn du die App vom Home-Bildschirm löschst, sind die Daten sonst weg.

@@ -440,11 +440,11 @@ function mealSection(m, day) {
   </section>`;
 }
 function initGoalDraft() {
-  const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {};
+  const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {}, me = about(); // Grunddaten aus dem Profil, Gewicht aus der letzten Messung
   return {
     own: false, kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat), water: String(g.water),
-    weight: b.weight ? String(b.weight) : '', height: b.height ? String(b.height) : '', age: b.age ? String(b.age) : '',
-    sex: b.sex || 'm', activity: b.activity || '1.55', target: b.target || 'halten', open: !S.nut.goals, error: null
+    weight: me.weight ? fmt(me.weight) : '', height: me.height ? fmt(me.height) : '', age: me.age ? String(me.age) : '',
+    sex: me.sex || 'm', activity: b.activity || '1.55', target: b.target || 'halten', open: !S.nut.goals, error: null
   };
 }
 function viewGoals() {

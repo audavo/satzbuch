@@ -1,8 +1,8 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.10.0';
-const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery };
+const APP_VERSION = '2.11.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile };
 function render() {
   const fn = VIEWS[S.view] || viewStart;
   app.innerHTML = fn();
@@ -16,7 +16,7 @@ function go(view, isBack) {
     if (!isBack && PAGES[view] && PAGES[view].up) S.ui.back = Object.assign({}, S.ui.back, { [view]: S.view });
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
-    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.trainDay = null; S.ui.bodyEdit = null; window.scrollTo(0, 0);
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.trainDay = null; S.ui.bodyEdit = null; S.ui.meEdit = null; S.ui.trainEdit = null; window.scrollTo(0, 0);
   }
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
@@ -284,7 +284,13 @@ document.addEventListener('click', (ev) => {
       if (!o) break;
       o.own = false; o.kcal = String(macroKcal(o)); render(); break;
     }
-    case 'goal-edit': S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); break;
+    case 'me-edit': meOpen(); render(); window.scrollTo(0, 0); break;
+    case 'me-cancel': S.ui.meEdit = null; render(); break;
+    case 'me-save': if (meSave()) save(); render(); break;
+    case 'train-edit': trainOpen(); render(); break;
+    case 'train-cancel': S.ui.trainEdit = null; render(); break;
+    case 'train-save': trainSave(); save(); render(); break;
+    case 'goal-edit': S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; S.ui.meEdit = null; S.ui.trainEdit = null; render(); break;
     case 'goal-cancel': S.ui.goalEdit = false; render(); break;
     case 'goal-calc': {
       const d = S.ui.goalDraft; if (!d) break;
@@ -306,7 +312,7 @@ document.addEventListener('click', (ev) => {
       ['protein', 'carbs', 'fat'].forEach((nk) => { vals[nk] = Math.max(0, Math.round(vals[nk] || 0)); });
       vals.water = Math.max(500, Math.round(vals.water || 3000)); vals.kcal = Math.round(vals.kcal);
       vals.body = { weight: num(d.weight), height: num(d.height), age: num(d.age), sex: d.sex, activity: d.activity, target: d.target };
-      S.nut.goals = vals; save(); S.ui.goalEdit = false; render(); break;
+      S.nut.goals = vals; setMe({ sex: num(d.weight) && num(d.height) && num(d.age) ? d.sex : S.me.sex || '', age: vals.body.age, height: vals.body.height }); save(); S.ui.goalEdit = false; render(); break;
     }
     /* history & feedback */
     case 'feedback-open': S.ui.feedbackId = ds.id; go('auswertung'); break;
@@ -384,6 +390,8 @@ function onBind(ev) {
   else if (kind === 'foodq') { S.ui.foodQuery = v; refreshFoodResults(); }
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
   else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }
+  else if (kind === 'me') { if (S.ui.meEdit) S.ui.meEdit[ds.f] = v; }
+  else if (kind === 'trainp') { trainSet(ds.f, v); if (ds.f === 'type' && ev.type === 'change') render(); }
   else if (kind === 'bodyf') { if (ev.type === 'change') { S.ui.bodyField = v; render(); } }
   else if (kind === 'exnote') {
     const x = S.ui.exs; if (!x) return;
@@ -527,7 +535,7 @@ function renderData() {
   const nDays = Object.values(S.nut.days).filter((x) => x && x.entries && x.entries.length).length;
   el.innerHTML = `<div class="sheet-backdrop" data-act="data-close"></div>
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="data-title">
-      ${sheetHead('Auf diesem Gerät', 'Daten & Backup', 'data-close', 'data-title')}
+      ${sheetHead('Auf diesem Gerät', 'Einstellungen und Backup', 'data-close', 'data-title')}
       <div class="sheet-body">
         <p class="small muted">Alle Daten liegen nur auf diesem iPhone. Speicher ab und zu ein Backup in iCloud Drive, damit nichts verloren geht, falls du die App löschst.</p>
         <div class="tiles">
