@@ -44,7 +44,7 @@ function bodyDelete(id) { S.body = S.body.filter((x) => x.id !== id); S.ui.bodyE
 
 function bodyForm() {
   const d = S.ui.bodyEdit;
-  const inp = (f) => `<label class="field">${esc(f.label)} <span class="muted">(${f.unit})</span><input id="body-${f.id}" inputmode="decimal" autocomplete="off" value="${esc(d[f.id])}" data-bind="body" data-f="${f.id}"></label>`;
+  const inp = (f) => `<label class="field"><span>${esc(f.label)} (${f.unit})</span><input id="body-${f.id}" inputmode="decimal" autocomplete="off" value="${esc(d[f.id])}" data-bind="body" data-f="${f.id}"></label>`;
   const [w, ...rest] = BODY_FIELDS;
   const pairs = [];
   for (let i = 0; i < rest.length; i += 2) pairs.push(`<div class="row2">${rest.slice(i, i + 2).map(inp).join('')}</div>`);

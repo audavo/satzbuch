@@ -927,7 +927,7 @@ function viewCreate() {
           <button class="chip-card" type="button" aria-pressed="${!f.ab}" data-act="set-ab" data-val="0">Jede Woche gleich<small>Feste Trainingstage</small></button>
           <button class="chip-card" type="button" aria-pressed="${!!f.ab}" data-act="set-ab" data-val="1">A/B-Wochen<small>Zwei Varianten im Wechsel</small></button></div></fieldset>
           <fieldset><legend>Schwerpunkte <span class="muted small">(optional)</span></legend><div class="chips">${chipGroup('focus', FOCUS, true)}</div></fieldset>` : ''}
-        ${f.type === 'hyrox' || f.type === 'ausdauer' ? `<label class="field">Wettkampf oder Zieltermin <span class="muted">(optional)</span><input id="f-event" value="${esc(f.event)}" placeholder="${f.type === 'hyrox' ? 'z. B. Hyrox Hamburg am 14.03., Open-Klasse' : 'z. B. 10-km-Lauf am 12.04.'}" data-bind="form" data-f="event"></label>` : ''}
+        ${f.type === 'hyrox' || f.type === 'ausdauer' ? `<label class="field"><span>Wettkampf oder Zieltermin (optional)</span><input id="f-event" value="${esc(f.event)}" placeholder="${f.type === 'hyrox' ? 'z. B. Hyrox Hamburg am 14.03., Open-Klasse' : 'z. B. 10-km-Lauf am 12.04.'}" data-bind="form" data-f="event"></label>` : ''}
         <label class="field">Beschwerden oder Einschränkungen<input id="f-limits" value="${esc(f.limits)}" placeholder="z. B. Knie links, kein Überkopfdrücken" data-bind="form" data-f="limits"></label>
         <label class="field">Sonst noch etwas?<textarea id="f-notes" placeholder="z. B. 1,82 m, 84 kg, will Klimmzüge schaffen" data-bind="form" data-f="notes">${esc(f.notes)}</textarea></label>
         <button class="btn primary big" type="button" data-act="gen-rules" ${running ? 'disabled' : ''}>Plan erstellen</button>

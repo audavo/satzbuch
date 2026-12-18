@@ -99,6 +99,7 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 ### iPhone und fremde Dienste
 
 - **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
+- **Formulare:** Datumsfelder brauchen in Safari `appearance: none`, sonst ragen sie aus der Spalte. `.field` ist eine Spalte, Beschriftung und Einheit deshalb zusammen in ein `<span>`. Desktop-Browser zeigen den Datumsfehler nicht.
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
 - **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
 - **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken.
@@ -173,6 +174,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.5.0 | v10 | Plan-Bearbeiten einklappbar, neue Übungen in den Plan |
 | 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
 | 2.6.0 | v12 | Trainingstag überspringen, Körpermaße, Plan ohne Claude, klarere Training-Ansicht, neues Farbkonzept mit Dunkel/Hell |
+| 2.6.1 | v13 | Datumsfelder und Beschriftungen auf dem iPhone repariert |
 
 ## Offene Punkte
 
