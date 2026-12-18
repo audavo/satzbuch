@@ -74,6 +74,7 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 
 | Feld | Inhalt |
 |---|---|
+| `rev` | Stand der Daten (`DATA_REV`). Einmalige Korrekturen gehören in `migrateData()` und laufen nur, wenn `rev` älter ist, nie bei jedem Start |
 | `profile` | Angaben aus der Plan-Erstellung |
 | `plans`, `sel` | Pläne und Id des gewählten Plans |
 | `workouts` | Gespeicherte Einheiten, neueste zuerst |
@@ -110,6 +111,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 
 - **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
 - **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30). Daraus folgt, wie viele Wiederholungen beim Wochenziel drin sind. Sinkt das RIR-Ziel, steigen die Wiederholungen also direkt mit. Mehr Gewicht gibt es erst über dem Bereich, höchstens 10 % oder zwei Schritte, je nachdem, was mehr ist. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich, sonst wird vorsichtig umgerechnet. Dropsätze und Deload-Einheiten zählen nicht als Grundlage.
+- **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
 - **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
 - **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
 - **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`).
@@ -174,14 +176,13 @@ git config user.email audavo@users.noreply.github.com
 | 2.5.0 | v10 | Plan-Bearbeiten einklappbar, neue Übungen in den Plan |
 | 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
 | 2.6.0 | v12 | Trainingstag überspringen, Körpermaße, Plan ohne Claude, klarere Training-Ansicht, neues Farbkonzept mit Dunkel/Hell |
-| 2.6.1 | v13 | Datumsfelder und Beschriftungen auf dem iPhone repariert |
+| 2.6.1 | v13 | Datumsfelder auf dem iPhone, kurze Strecken in km, „Nächstes Mal“ rechnet mit der richtigen Woche |
 
 ## Offene Punkte
 
 ### Bekannte Fehler
 
-- **Kurze Strecken im km-Feld werden verfälscht.** Die Korrektur alter Daten in `boot()` (`main.js`) läuft bei jedem Start statt einmal. Steht das Ziel einer Übung in km und ist ein Satz kürzer als 200 m, werden z. B. aus 0,1 km nach dem Neustart 100 km. Die Korrektur braucht einen gespeicherten Merker.
-- **„Nächstes Mal“ direkt vor einem Deload** nennt noch das schwere Gewicht, weil mit der laufenden Woche gerechnet wird. Im Training selbst stimmen die Werte.
+Zurzeit keine bekannt.
 
 ### Technische Schulden
 

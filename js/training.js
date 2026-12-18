@@ -199,9 +199,9 @@ function addPlan(p) { S.plans.push(p); S.sel = p.id; save(); }
 
 /* ---------- cycle logic (per plan) ---------- */
 const planStart = (p) => { const d = new Date(p.startDate || p.createdAt || Date.now()); d.setHours(0, 0, 0, 0); return d.getTime(); };
-function cyclePos(p) {
+function cyclePos(p, ts) {
   if (!p) return { cycle: 1, week: 1, abs: 1 };
-  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const t = ts ? new Date(ts) : new Date(); t.setHours(0, 0, 0, 0);
   const abs = Math.floor(Math.round((t.getTime() - planStart(p)) / DAY) / 7) + 1;
   const n = p.weeks || 6;
   if (abs < 1 || !p.repeat) return { cycle: 1, week: abs, abs };
@@ -229,6 +229,14 @@ function posAfterDeload(p) {
     pos = { cycle: roll ? pos.cycle + 1 : pos.cycle, week: roll ? 1 : pos.week + 1, abs: pos.abs + 1 };
   }
   return pos;
+}
+/* Woche, in der dieser Trainingstag voraussichtlich wieder drankommt: nach dem bisherigen Abstand, höchstens 7 Tage */
+function nextPosFor(p, w) {
+  if (!p) return undefined;
+  if (w.deload) return posAfterDeload(p); // nach einem Deload zählen die Werte danach
+  const prev = S.workouts.find((x) => x.id !== w.id && x.planId === w.planId && x.dayId === w.dayId && x.startedAt < w.startedAt);
+  const gap = prev ? Math.min(7, Math.max(1, Math.round((w.startedAt - prev.startedAt) / DAY))) : 7;
+  return cyclePos(p, Math.max(Date.now(), w.startedAt + gap * DAY));
 }
 const isRir = (p) => !!(p && p.scale === 'rir');
 function targetRpe(ex, p, wk) { const r = wk ? weekRir(p, wk) : curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - r.lo : ex.rpe; }
@@ -270,6 +278,7 @@ function suggestion(ex, p, at) {
   if (!last) { const other = lastPerformance(ex.name); return other ? { lastText: setsText(other.sets, other.mode), date: other.date, reason: '' } : null; }
   const lastText = setsText(last.sets, last.mode), date = last.date;
   const pos = at || cyclePos(p), info = weekRir(p, pos.week);
+  const wann = at && at.abs !== cyclePos(p).abs ? 'nächste Woche' : 'diese Woche', Wann = wann[0].toUpperCase() + wann.slice(1);
   if (mode === 'zeit') {
     const best = Math.max(0, ...last.sets.map((s) => s.sec || 0)), rg = parseRangeSec(ex.reps);
     const wt = Math.max(0, ...last.sets.map((s) => s.weight || 0)) || null;
@@ -324,11 +333,11 @@ function suggestion(ex, p, at) {
   if (!topW) {
     const can = best + Math.max(0, lastRir - tRir) + 1;
     if (range && can > range.hi) return out({ weight: null, reps: range.hi, reason: `Du schaffst mehr als ${range.hi}: Zusatzgewicht oder eine schwerere Variante nehmen.` });
-    return out({ weight: null, reps: range ? Math.max(range.lo, can) : can, reason: lessTank ? 'Diese Woche weniger im Tank: mehr Wiederholungen anpeilen.' : 'Eine Wiederholung mehr anpeilen.' });
+    return out({ weight: null, reps: range ? Math.max(range.lo, can) : can, reason: lessTank ? Wann + ' weniger im Tank: mehr Wiederholungen anpeilen.' : 'Eine Wiederholung mehr anpeilen.' });
   }
   const e1 = e1Of({ sets: work, target: src.target });
   const reach = (w) => 30 * (e1 / w - 1) - tRir + 0.05; // geschätzte Wiederholungen mit Gewicht w bei diesem Wochenziel
-  const tank = lessTank ? ' Diese Woche lässt du weniger im Tank.' : '';
+  const tank = lessTank ? ` ${Wann} lässt du weniger im Tank.` : '';
   if (!range) return out({ weight: topW, reps: Math.max(best, Math.floor(reach(topW)) + 1), reason: 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.' + tank });
   const want = Math.floor(reach(topW)) + 1; // was mit gleichem Gewicht drin ist, plus eine Wiederholung Fortschritt
   if (want > range.hi) {
@@ -348,7 +357,7 @@ function suggestion(ex, p, at) {
     return out({ weight: w, reps: range.lo, reason: `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.` });
   }
   const r = Math.max(range.lo, want);
-  return out({ weight: topW, reps: r, reason: lessTank ? `Gleiches Gewicht, ${r} Wiederholungen: diese Woche lässt du weniger im Tank.` : r > best ? 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.' : 'Gleiches Gewicht halten.' });
+  return out({ weight: topW, reps: r, reason: lessTank ? `Gleiches Gewicht, ${r} Wiederholungen: ${wann} lässt du weniger im Tank.` : r > best ? 'Gleiches Gewicht, eine Wiederholung mehr anpeilen.' : 'Gleiches Gewicht halten.' });
 }
 const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight) + ' kg' : ''].filter(Boolean).join(' · ')
   : mode === 'strecke' ? (s.sec ? `${s.dist ? fmtDist(s.dist) + ' in ' : ''}≤ ${fmtTime(s.sec)}` : '')
@@ -1026,7 +1035,7 @@ function analyzeWorkout(w) {
   const p = planById(w.planId), rir = isRir(p);
   const planDay = p && p.days.find((d) => d.id === w.dayId);
   const isLatest = S.workouts[0] && S.workouts[0].id === w.id;
-  const nextPos = w.deload && p ? posAfterDeload(p) : undefined; // nach einem Deload zählen die Werte danach
+  const nextPos = nextPosFor(p, w), nextDeload = !w.deload && !!(nextPos && (weekRir(p, nextPos.week) || {}).deload);
   const rows = (w.exercises || []).map((e) => {
     const mode = e.mode || 'kraft', lb = lowerBetter(mode);
     const prev = lastPerformance(e.name, earlier, mode);
@@ -1068,13 +1077,13 @@ function analyzeWorkout(w) {
   const tips = [];
   const lab = (r, mode) => (rir && mode === 'kraft' ? `RIR ${fmt(10 - r)}` : `RPE ${fmt(r)}`);
   rows.forEach((r) => {
-    if (r.effort === 'easy') tips.push(`${r.name}: Es war leichter als geplant (${lab(r.avgRpe, r.mode)} statt ${lab(r.tr, r.mode)}). Nächstes Mal ${r.mode === 'kraft' ? 'ruhig schwerer' : 'ruhig zügiger'}.`);
+    if (r.effort === 'easy') tips.push(`${r.name}: Es war leichter als geplant (${lab(r.avgRpe, r.mode)} statt ${lab(r.tr, r.mode)}). ${nextDeload ? 'Nach dem Deload' : 'Nächstes Mal'} ${r.mode === 'kraft' ? 'ruhig schwerer' : 'ruhig zügiger'}.`);
     if (r.effort === 'hard') tips.push(`${r.name}: Du warst näher am Limit als geplant (${lab(r.avgRpe, r.mode)} statt ${lab(r.tr, r.mode)}). ${r.mode === 'kraft' ? 'Gewicht halten und sauber bleiben.' : 'Tempo halten, nicht steigern.'}`);
     if (r.below) tips.push(`${r.name}: ${r.below} ${r.below === 1 ? 'Satz lag' : 'Sätze lagen'} unter ${r.range.lo} Wiederholungen. Gewicht etwas reduzieren.`);
     if (r.sets.length < r.planned) tips.push(`${r.name}: ${r.sets.length} von ${r.planned} Sätzen gemacht.`);
   });
   if (!rows.some((r) => r.avgRpe != null) && rows.length && !w.deload) tips.push(`Trag pro Satz ${rir ? 'die Wiederholungen im Tank (RIR) bzw. die RPE' : 'die Intensität (RPE)'} ein, dann werden Auswertung und Vorschläge genauer.`);
-  return { rows, vol, pvol, headline, tips, p };
+  return { rows, vol, pvol, headline, tips, p, nextDeload };
 }
 const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], new: ['new', 'Neu'], deload: ['same', 'Deload'] };
 const metricText = (r) => !r.v ? '' : r.mode === 'strecke' ? `Ø ${fmtPace(r.v)}` : r.mode === 'zeit' ? '' : Math.min(...r.sets.map((s) => s.reps || 99)) <= 12 ? `≈ ${fmt(r.v)} kg 1RM` : '';
@@ -1101,7 +1110,7 @@ function viewFeedback() {
       <div class="fb-head"><h3>${esc(r.name)}</h3><span class="trend ${TREND[r.status][0]}">${TREND[r.status][1]}</span>${r.pr ? '<span class="trend pr">Bestwert</span>' : ''}</div>
       <p class="small num"><strong>Heute:</strong> ${esc(setsText(r.sets, r.mode))}${!w.deload && metricText(r) ? ` <span class="muted">(${esc(metricText(r))})</span>` : ''}</p>
       ${r.prev ? `<p class="small muted num">${w.deload ? 'Vor dem Deload' : 'Letztes Mal'} (${dateShort(r.prev.date)}): ${esc(setsText(r.prev.sets, r.prev.mode))}</p>` : ''}
-      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>${w.deload ? 'Nach dem Deload' : 'Nächstes Mal'}: ${esc(sugText(r.next, r.mode))}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
+      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>${w.deload ? 'Nach dem Deload' : A.nextDeload ? 'Nächstes Mal (Deload)' : 'Nächstes Mal'}: ${esc(sugText(r.next, r.mode))}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
     </article>`).join('')}
   </section>
   ${A.tips.length ? `<section class="panel"><h3>Hinweise</h3><ul class="fb-tips">${A.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}

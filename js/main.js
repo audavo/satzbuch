@@ -552,8 +552,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (!TYPES.some((t) => t.id === S.form.type)) S.form.type = 'bodybuilding';
   if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
   if (!Array.isArray(S.form.focus)) S.form.focus = [];
-  // Bis 2.2.1 wurde "5" im km-Feld als 5 m gespeichert: einmalig korrigieren
-  S.workouts.forEach((w) => (w.exercises || []).forEach((e) => { if (e.mode === 'strecke' && e.target && targetKm(e.target.reps)) e.sets.forEach((x) => { if (x.dist > 0 && x.dist < 200) x.dist = Math.round(x.dist * 1000); }); }));
   const h0 = (location.hash || '').slice(1);
   S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : 'training';
   render();

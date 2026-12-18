@@ -149,7 +149,8 @@ let restT = null; // {end, total, label}
 
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
-function dataPayload() { return { profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body }; }
+const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
+function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
 function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } }
 let saveTimer = null;
@@ -161,6 +162,19 @@ function fixPlan(p) {
   if (!TYPES.some((t) => t.id === p.type)) p.type = 'bodybuilding';
   p.days.forEach((d) => { d.id = d.id || uid(); d.exercises = (d.exercises || []).map((ex) => { ex.id = ex.id || uid(); if (!MODES.some((m) => m.id === ex.mode)) ex.mode = detectMode(ex.name, ex.reps); return ex; }); });
   return p;
+}
+/* Läuft genau einmal pro Datenbestand (auch bei alten Backups), danach steht rev in den Daten.
+   Bis 2.2.1 wurde "5" im km-Feld als 5 m gespeichert: auf km korrigieren, aber nur Einheiten aus dieser Zeit.
+   Bis 2.6.0 lief das bei jedem Start und machte aus echten 100 m 100 km: an der unmöglichen Pace erkennen und zurückrechnen. */
+const KM_FIX_UNTIL = new Date(2026, 11, 4).getTime();
+function migrateData(workouts) {
+  workouts.forEach((w) => (w.exercises || []).forEach((e) => {
+    if (e.mode !== 'strecke' || !e.target || !targetKm(e.target.reps)) return;
+    (e.sets || []).forEach((x) => {
+      if (x.dist > 0 && x.dist < 200 && w.startedAt < KM_FIX_UNTIL) x.dist = Math.round(x.dist * 1000);
+      else if (x.dist >= 20000 && x.dist < 200000 && x.sec > 0 && x.sec / (x.dist / 1000) < 5) x.dist = Math.round(x.dist / 1000);
+    });
+  }));
 }
 function applyData(d) {
   if (!d) return;
@@ -174,6 +188,7 @@ function applyData(d) {
   S.exnotes = d.exnotes && typeof d.exnotes === 'object' ? d.exnotes : {};
   S.exset = d.exset && typeof d.exset === 'object' ? d.exset : {};
   S.workouts = Array.isArray(d.workouts) ? d.workouts.slice() : [];
+  if (!(d.rev >= 1)) migrateData(S.workouts);
   sortWorkouts();
   S.body = Array.isArray(d.body) ? d.body.filter((e) => e && e.at).slice() : [];
   S.body.sort((a, b) => b.at - a.at);
