@@ -805,3 +805,4 @@ body.sheet-open { overflow: hidden; }
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .panel:not(.links) > .row-link { border-top: 1px solid var(--line); margin-bottom: -10px; }
 .row-link strong { overflow-wrap: anywhere; }
+.body-prof h4 { margin: 6px 0 -2px; }

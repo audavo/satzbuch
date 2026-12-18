@@ -14,14 +14,33 @@ function about() {
 const initials = (name) => str(name).split(/\s+/).filter(Boolean).map((x) => [...x][0]).filter((c, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase();
 const avatar = (cls) => { const i = initials(S.me.name); return `<span class="avatar ${cls || ''}" aria-hidden="true">${i ? esc(i) : svgI('user', cls ? 30 : 22)}</span>`; };
 
-function meOpen() { const a = about(); S.ui.meEdit = { name: a.name, sex: a.sex, age: a.age ? String(a.age) : '', height: a.height ? fmt(a.height) : '', error: null }; S.ui.trainEdit = null; S.ui.goalEdit = false; }
-function meSave() {
-  const d = S.ui.meEdit; if (!d) return false;
-  const age = num(d.age), height = num(d.height);
-  if (age != null && (age < 10 || age > 110)) { d.error = 'Prüf bitte dein Alter.'; return false; }
-  if (height != null && (height < 100 || height > 250)) { d.error = 'Trag deine Größe in Zentimetern ein, zum Beispiel 180.'; return false; }
-  setMe({ name: str(d.name).slice(0, 40), sex: d.sex || '', age: age == null ? null : Math.round(age), height });
-  S.ui.meEdit = null;
+function closeForms() { S.ui.meEdit = null; S.ui.trainEdit = null; S.ui.bodyProf = null; S.ui.goalEdit = false; }
+function meOpen() { closeForms(); S.ui.meEdit = { name: S.me.name || '' }; }
+function meSave() { const d = S.ui.meEdit; if (!d) return; setMe({ name: str(d.name).slice(0, 40) }); S.ui.meEdit = null; }
+/* Körperwerte im Profil: Größe, Alter, Geschlecht sind Grunddaten. Gewicht und Umfänge sind Messungen mit Datum,
+   darum wird nur gespeichert, was sich geändert hat, und zwar als Messung von heute. */
+function bodyProfOpen() {
+  closeForms();
+  const a = about(), v = { weight: a.weight ? fmt(a.weight) : '', height: a.height ? fmt(a.height) : '', age: a.age ? String(a.age) : '', sex: a.sex };
+  BODY_FIELDS.slice(1).forEach((f) => { const e = bodyLatest(f.id); v[f.id] = e ? fmt(e[f.id], 1) : ''; });
+  S.ui.bodyProf = { v, old: Object.assign({}, v), error: null };
+}
+function bodyProfSave() {
+  const d = S.ui.bodyProf; if (!d) return false;
+  const v = d.v, age = num(v.age), height = num(v.height), weight = num(v.weight);
+  const bad = (t) => { d.error = t; return false; };
+  if (weight != null && (weight < 25 || weight > 400)) return bad('Prüf bitte dein Gewicht in Kilogramm.');
+  if (height != null && (height < 100 || height > 250)) return bad('Trag deine Größe in Zentimetern ein, zum Beispiel 180.');
+  if (age != null && (age < 10 || age > 110)) return bad('Prüf bitte dein Alter.');
+  const vals = {};
+  BODY_FIELDS.forEach((f) => { const n = num(v[f.id]); if (v[f.id] !== d.old[f.id] && n > 0 && n < 1000) vals[f.id] = Math.round(n * 10) / 10; });
+  if (Object.keys(vals).length) {
+    const t = new Date(), at = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12).getTime(), today = S.body.find((e) => dayKey(e.at) === dayKey(at));
+    if (today) Object.assign(today, vals); else S.body.push(Object.assign({ id: uid(), at }, vals));
+    sortBody();
+  }
+  setMe({ sex: v.sex || '', age: age == null ? null : Math.round(age), height });
+  S.ui.bodyProf = null;
   return true;
 }
 // Alter, Größe und Geschlecht stehen auch in der Zielberechnung: beide Stellen gleich halten
@@ -32,7 +51,8 @@ function setMe(v) {
 }
 function trainOpen() {
   const f = S.form;
-  S.ui.trainEdit = { type: f.type, goal: f.goal, level: f.level, days: f.days, minutes: f.minutes, equipment: f.equipment, limits: f.limits }; S.ui.meEdit = null; S.ui.goalEdit = false;
+  closeForms();
+  S.ui.trainEdit = { type: f.type, goal: f.goal, level: f.level, days: f.days, minutes: f.minutes, equipment: f.equipment, limits: f.limits };
 }
 function trainSet(key, val) {
   const d = S.ui.trainEdit; if (!d) return;
@@ -56,13 +76,9 @@ const optList = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" $
 function meCard() {
   const a = about(), d = S.ui.meEdit;
   if (d) {
-    const f = (k, l, extra) => `<label class="field">${l}<input id="me-${k}" autocomplete="off" value="${esc(d[k])}" ${extra || ''} data-bind="me" data-f="${k}"></label>`;
-    return `<section class="panel"><h3>Über dich</h3>
-      ${d.error ? `<p class="err">${esc(d.error)}</p>` : ''}
-      ${f('name', 'Name', 'maxlength="40" placeholder="Wie sollen wir dich nennen?"')}
-      <div class="row2">${f('age', 'Alter', 'inputmode="numeric"')}${f('height', 'Größe (cm)', 'inputmode="decimal"')}</div>
-      <label class="field">Geschlecht<select id="me-sex" data-bind="me" data-f="sex">${optList([['', 'Keine Angabe'], ...SEXES], d.sex)}</select></label>
-      <p class="small muted">Alles ist freiwillig und bleibt auf diesem Gerät. Alter, Größe und Geschlecht braucht die App nur, um deine Kalorien zu berechnen.</p>
+    return `<section class="panel"><h3>Dein Name</h3>
+      <label class="field">Name<input id="me-name" autocomplete="off" maxlength="40" placeholder="Wie sollen wir dich nennen?" value="${esc(d.name)}" data-bind="me" data-f="name"></label>
+      <p class="small muted">Der Name bleibt auf diesem Gerät.</p>
       <div class="btn-row"><button class="btn primary" type="button" data-act="me-save">Speichern</button><button class="btn" type="button" data-act="me-cancel">Abbrechen</button></div></section>`;
   }
   const n = S.workouts.length, first = n ? S.workouts[n - 1].startedAt : null, now = new Date();
@@ -101,11 +117,25 @@ function nutCard() {
     ${facts([['Ziel', calc ? pairLabel(NUT_TARGETS, b.target) : ''], ['Aktivität', calc ? pairLabel(ACTIVITIES, b.activity) : ''], ['Kalorienziel', `${fmt(g.kcal, 0)} kcal`], ['Wasser', `${fmt(g.water / 1000)} l`], ['Nährwerte', `Eiweiß ${fmt(g.protein, 0)} g · KH ${fmt(g.carbs, 0)} g · Fett ${fmt(g.fat, 0)} g`, true]])}
     ${g.isDefault ? '<p class="small muted">Das sind Standardwerte. Mit „Ändern“ berechnest du deine eigenen.</p>' : ''}</section>`;
 }
+function bodyProfForm() {
+  const { v, error } = S.ui.bodyProf;
+  const f = (k, l, mode) => `<label class="field">${l}<input id="bp-${k}" inputmode="${mode || 'decimal'}" autocomplete="off" value="${esc(v[k])}" data-bind="bodyp" data-f="${k}"></label>`;
+  const rest = BODY_FIELDS.slice(1), pairs = [];
+  for (let i = 0; i < rest.length; i += 2) pairs.push(`<div class="row2">${rest.slice(i, i + 2).map((x) => f(x.id, `${esc(x.label)} (${x.unit})`)).join('')}</div>`);
+  return `<section class="panel body-prof"><h3>Körper</h3>
+    ${error ? `<p class="err">${esc(error)}</p>` : ''}
+    <div class="row2">${f('weight', 'Gewicht (kg)')}${f('height', 'Größe (cm)')}</div>
+    <div class="row2">${f('age', 'Alter', 'numeric')}<label class="field">Geschlecht<select id="bp-sex" data-bind="bodyp" data-f="sex">${optList([['', 'Keine Angabe'], ...SEXES], v.sex)}</select></label></div>
+    <h4>Umfänge</h4>${pairs.join('')}
+    <p class="small muted">Alles ist freiwillig. Geändertes Gewicht und geänderte Umfänge speichert die App als Messung von heute, ältere Messungen bleiben erhalten.</p>
+    <div class="btn-row"><button class="btn primary" type="button" data-act="bodyp-save">Speichern</button><button class="btn" type="button" data-act="bodyp-cancel">Abbrechen</button></div></section>`;
+}
 function bodyFacts() {
-  const a = about();
-  return `<section class="panel">${cardHead('trend', 'Körper', 'me-edit', 'Ändern')}
-    ${facts([['Gewicht', a.weight ? `${fmt(a.weight)} kg` : 'Noch offen'], ['Größe', a.height ? `${fmt(a.height)} cm` : 'Noch offen'], ['Alter', a.age ? `${a.age} Jahre` : 'Noch offen'], ['Geschlecht', pairLabel(SEXES, a.sex)]])}
-    ${rowLink('pen', 'Messungen', a.weightAt ? `zuletzt ${dateShort(a.weightAt)}` : 'Messen', 'koerper')}</section>`;
+  if (S.ui.bodyProf) return bodyProfForm();
+  const a = about(), sizes = BODY_FIELDS.slice(1).map((f) => [f.label, bodyLatest(f.id) && bodyFmt(f, bodyLatest(f.id)[f.id])]);
+  return `<section class="panel">${cardHead('trend', 'Körper', 'bodyp-edit', 'Ändern')}
+    ${facts([['Gewicht', a.weight ? `${fmt(a.weight)} kg` : 'Noch offen'], ['Größe', a.height ? `${fmt(a.height)} cm` : 'Noch offen'], ['Alter', a.age ? `${a.age} Jahre` : 'Noch offen'], ['Geschlecht', pairLabel(SEXES, a.sex) || 'Noch offen'], ...sizes])}
+    ${rowLink('pen', 'Messungen', S.body.length ? `zuletzt ${dateShort(S.body[0].at)}` : 'Verlauf', 'koerper')}</section>`;
 }
 function viewProfile() {
   return `${meCard()}${trainCard()}${nutCard()}${bodyFacts()}

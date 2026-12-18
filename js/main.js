@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.11.1';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile };
 function render() {
   const fn = VIEWS[S.view] || viewStart;
@@ -16,7 +16,7 @@ function go(view, isBack) {
     if (!isBack && PAGES[view] && PAGES[view].up) S.ui.back = Object.assign({}, S.ui.back, { [view]: S.view });
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
-    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.trainDay = null; S.ui.bodyEdit = null; S.ui.meEdit = null; S.ui.trainEdit = null; window.scrollTo(0, 0);
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.trainDay = null; S.ui.bodyEdit = null; S.ui.meEdit = null; S.ui.trainEdit = null; S.ui.bodyProf = null; window.scrollTo(0, 0);
   }
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
@@ -286,11 +286,14 @@ document.addEventListener('click', (ev) => {
     }
     case 'me-edit': meOpen(); render(); window.scrollTo(0, 0); break;
     case 'me-cancel': S.ui.meEdit = null; render(); break;
-    case 'me-save': if (meSave()) save(); render(); break;
+    case 'me-save': meSave(); save(); render(); break;
+    case 'bodyp-edit': bodyProfOpen(); render(); scrollToOpen('.body-prof'); break;
+    case 'bodyp-cancel': S.ui.bodyProf = null; render(); break;
+    case 'bodyp-save': if (bodyProfSave()) save(); render(); if (S.ui.bodyProf) scrollToOpen('.body-prof'); break;
     case 'train-edit': trainOpen(); render(); break;
     case 'train-cancel': S.ui.trainEdit = null; render(); break;
     case 'train-save': trainSave(); save(); render(); break;
-    case 'goal-edit': S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; S.ui.meEdit = null; S.ui.trainEdit = null; render(); break;
+    case 'goal-edit': closeForms(); S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); break;
     case 'goal-cancel': S.ui.goalEdit = false; render(); break;
     case 'goal-calc': {
       const d = S.ui.goalDraft; if (!d) break;
@@ -391,6 +394,7 @@ function onBind(ev) {
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
   else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }
   else if (kind === 'me') { if (S.ui.meEdit) S.ui.meEdit[ds.f] = v; }
+  else if (kind === 'bodyp') { if (S.ui.bodyProf) S.ui.bodyProf.v[ds.f] = v; }
   else if (kind === 'trainp') { trainSet(ds.f, v); if (ds.f === 'type' && ev.type === 'change') render(); }
   else if (kind === 'bodyf') { if (ev.type === 'change') { S.ui.bodyField = v; render(); } }
   else if (kind === 'exnote') {
