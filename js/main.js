@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.6.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -14,7 +14,7 @@ function go(view) {
   if (S.view !== view) {
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
-    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; window.scrollTo(0, 0);
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; window.scrollTo(0, 0);
   }
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
@@ -85,7 +85,9 @@ document.addEventListener('click', (ev) => {
       addPlan(np); S.ui.edit = true; go('plan'); break;
     }
     case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
-    case 'start-day': startWorkout(ds.plan, ds.day); break;
+    case 'start-day': S.ui.skipped = null; startWorkout(ds.plan, ds.day); break;
+    case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); save(); render(); window.scrollTo(0, 0); break; }
+    case 'skip-undo': undoSkip(); save(); render(); break;
     case 'gap-week': {
       const p = planById(ds.plan); if (!p) break;
       const last = S.workouts.find((w) => w.planId === p.id);

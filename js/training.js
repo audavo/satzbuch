@@ -357,12 +357,34 @@ function buildActiveEx(ex, p) {
     sets: Array.from({ length: n }, () => ({ w: '', r: '', t: '', d: '', rpe: '', done: false }))
   };
 }
+/* Der Plan läuft als Rotation: Nach dem zuletzt trainierten oder übersprungenen Tag kommt der nächste.
+   Ein übersprungener Tag (p.skip) ist kein Training: Er zählt nirgends, nur die Rotation geht weiter. */
 function nextDay(p) {
   if (!p || !p.days.length) return null;
   const last = S.workouts.find((w) => w.planId === p.id);
-  if (!last) return p.days[0];
-  const i = p.days.findIndex((d) => d.id === last.dayId);
+  const sk = p.skip && p.days.some((d) => d.id === p.skip.dayId) ? p.skip : null;
+  const from = sk && (!last || sk.at > last.startedAt) ? sk.dayId : last ? last.dayId : null;
+  if (!from) return p.days[0];
+  const i = p.days.findIndex((d) => d.id === from);
   return p.days[(i + 1) % p.days.length] || p.days[0];
+}
+function skipDay(p, dayId) {
+  const day = p.days.find((d) => d.id === dayId); if (!day) return;
+  S.ui.skipped = { planId: p.id, dayName: day.name, prev: p.skip || null };
+  p.skip = { dayId, at: Date.now() };
+}
+function undoSkip() {
+  const u = S.ui.skipped, p = u && planById(u.planId);
+  if (p) { if (u.prev) p.skip = u.prev; else delete p.skip; }
+  S.ui.skipped = null;
+}
+function skipNote(p, nd) {
+  const u = S.ui.skipped;
+  if (!u || u.planId !== p.id) return '';
+  return `<section class="panel skip-note" role="status">
+    <p><strong>${esc(u.dayName)} übersprungen.</strong> Kein Problem, dein Plan und dein Fortschritt bleiben. ${nd ? `Als Nächstes kommt ${esc(nd.name)}.` : ''}</p>
+    <button class="btn ghost" type="button" data-act="skip-undo">Rückgängig</button>
+  </section>`;
 }
 let wakeLock = null;
 function requestWake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {}); } catch (e) { /* not allowed */ } }
@@ -645,12 +667,13 @@ function viewTraining() {
     ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
   </section>
   ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
+  ${skipNote(p, nd)}
   ${gapPanel(p)}
   ${nd ? recoveryHint(p, nd) : ''}
   ${nd ? `<article class="day next">
     <div class="day-head"><div><p class="day-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2>${nd.focus ? `<p class="small muted">${esc(nd.focus)}</p>` : ''}</div><span class="small muted num">${nd.exercises.length} Übungen</span></div>
     <ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>
-    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">Training starten</button></div>
+    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">Training starten</button><button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${p.id}" data-day="${nd.id}">Heute überspringen</button></div>
   </article>` : ''}
   ${others.length ? `<section class="panel tight"><h3>Anderen Tag trainieren</h3><div class="row-list">
     ${others.map((d) => `<button class="row-btn" type="button" data-act="start-day" data-plan="${p.id}" data-day="${d.id}"><span><strong>${esc(d.name)}</strong><small class="muted">${esc(d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '))}</small></span>${svgI('play', 16)}</button>`).join('')}

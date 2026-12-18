@@ -114,6 +114,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Die Schwellen `TIRED` und `RECOVERING` sind so eingestellt, dass die Beine am Tag nach einem vollen Beintag noch als müde gelten. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
 - **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
 - **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
+- **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
 - **Fortschritt:** Diagramme stehen oben, „Sätze pro Muskel“ und „Erholung jetzt“ unten (Wunsch der Nutzer).
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl hängt an der Trainingszeit (`COUNT_BY_MIN`). Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
@@ -166,6 +167,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.4.0 | v9 | Steigerung nach RIR, Gewichtsschritte, Dropsätze |
 | 2.5.0 | v10 | Plan-Bearbeiten einklappbar, neue Übungen in den Plan |
 | 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
+| 2.6.0 | v12 | Trainingstag überspringen, mit Rückgängig |
 
 ## Offene Punkte
 
