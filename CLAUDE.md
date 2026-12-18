@@ -51,6 +51,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
 | `js/figure.js` | Muskelbild: welche Muskeln ein Tag trifft (`dayMuscles`), gezeichnete Figur (`muscleFigure`) |
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
+| `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`) |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
@@ -129,6 +130,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Startseite (`viewStart`):** Übersicht, die beim Öffnen erscheint. Läuft ein Training, öffnet die App direkt das Training. Der runde Knopf startet den nächsten Tag sofort. Gibt es vorher etwas zu entscheiden (Trainingspause, müde Muskeln, Zyklus zu Ende, `startHint`), führt er stattdessen ins Training, damit der Hinweis nicht übergangen wird.
 - **Wochenleiste (`weekStrip`):** auf der Startseite und oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
 - **Symbole (`ICON` in core.js):** Raster 24, feine Linie, runde Enden. `ic-t` = Linie mit zarter Fläche, `ic-a` = nur Fläche, `ic-f` = gefüllter Akzent. Farbe kommt immer über `currentColor`. Die vier Symbole der unteren Leiste stehen zusätzlich in `index.html`, beide Stellen gleich halten.
+- **Einstieg (`S.ui.ob`):** Startet nur, wenn noch gar keine Daten da sind (`obBoot`). Alle Antworten bleiben bis zum Schluss im Entwurf, erst `obCommit()` speichert. Im Testmodus (`ob.test`, Profil → Einstellungen) darf nie etwas gespeichert werden. `satzbuch.einstieg` im localStorage merkt sich Entwurf oder `fertig`, nicht im Backup. Beschwerden werden dort bewusst nicht abgefragt, weil die festen Regeln sie nicht einrechnen.
 - **Profil (`viewProfile`):** Erreichbar oben rechts auf jeder Seite, dort liegen auch Einstellungen und Backup. Es zeigt vorhandene Daten und fragt nichts doppelt ab. Das Trainingsprofil ist `S.profile`, also dieselben Angaben wie beim Erstellen eines Plans: Änderungen gelten für neue Pläne, `level` auch für die Bereiche bei Sätzen pro Muskel. Gewicht und Umfänge sind Messungen: `bodyProfSave()` legt geänderte Werte als Messung von heute in `S.body` ab.
 - **Trainingsseite (`viewTraining`):** Plan mit Zyklus, Tage zum Antippen (`dayChips`, gewählter Tag in `S.ui.trainDay`, flüchtig), Karte des Tages mit Muskelbild und Vorschlägen (`dayCard`). Antippen zeigt einen Tag nur an, gestartet wird mit dem Knopf unten. `dayPreview` muss dieselben Werte liefern wie `buildActiveEx`, sonst widersprechen sich Vorschau und Training. Der grüne Pfeil vergleicht mit `prev` aus `suggestion()`. Sind die Muskeln noch müde, bleibt der Pfeil grau und das Feld „Steigerungen“ fehlt, weil der Hinweis zum Halten rät.
 - **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
@@ -196,6 +198,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.11.0 | v19 | Profilseite mit Trainings- und Ernährungsprofil, Körperwerten und Einstellungen |
 | 2.11.1 | v20 | Körperwerte im Profil direkt änderbar, mit Gewicht und Umfängen |
 | 2.12.0 | v21 | Symbole neu gezeichnet, feine Linie mit zarter Fläche |
+| 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
 
 ## Offene Punkte
 

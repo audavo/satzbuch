@@ -439,6 +439,13 @@ function mealSection(m, day) {
     ${open ? addPanel() : ''}
   </section>`;
 }
+/* Kalorien und Nährwerte aus den Körperdaten (Mifflin-St. Jeor), genutzt von Zielrechner und Einstieg */
+function calcGoals(w, h, age, sex, activity, target) {
+  const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'w' ? -161 : 5);
+  const kcal = Math.round((bmr * Number(activity) + (target === 'abnehmen' ? -450 : target === 'aufbauen' ? 250 : 0)) / 10) * 10;
+  const protein = Math.round(w * (target === 'abnehmen' ? 2.2 : target === 'aufbauen' ? 2.0 : 1.8)), fat = Math.round(w * 0.9);
+  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), water: Math.max(2000, Math.round((w * 35) / 250) * 250) };
+}
 function initGoalDraft() {
   const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {}, me = about(); // Grunddaten aus dem Profil, Gewicht aus der letzten Messung
   return {

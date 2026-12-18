@@ -1,10 +1,11 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.13.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile };
 function render() {
-  const fn = VIEWS[S.view] || viewStart;
+  const fn = S.ui.ob ? viewOnboard : VIEWS[S.view] || viewStart;
+  document.body.classList.toggle('ob-on', !!S.ui.ob);
   app.innerHTML = fn();
   const chip = app.querySelector('.day-chips [aria-pressed="true"]'); // gewählten Tag bei vielen Tagen ins Bild holen
   if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
@@ -300,12 +301,8 @@ document.addEventListener('click', (ev) => {
       const w = num(d.weight), h = num(d.height), age = num(d.age);
       d.open = true;
       if (!w || !h || !age) { d.error = 'Für die Berechnung brauche ich Gewicht, Größe und Alter.'; render(); break; }
-      const bmr = 10 * w + 6.25 * h - 5 * age + (d.sex === 'w' ? -161 : 5);
-      const kcal = Math.round((bmr * Number(d.activity) + (d.target === 'abnehmen' ? -450 : d.target === 'aufbauen' ? 250 : 0)) / 10) * 10;
-      const protein = Math.round(w * (d.target === 'abnehmen' ? 2.2 : d.target === 'aufbauen' ? 2.0 : 1.8)), fat = Math.round(w * 0.9);
-      d.kcal = String(kcal); d.protein = String(protein); d.fat = String(fat);
-      d.carbs = String(Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)));
-      d.water = String(Math.max(2000, Math.round((w * 35) / 250) * 250));
+      const c = calcGoals(w, h, age, d.sex, d.activity, d.target);
+      Object.keys(c).forEach((k) => { d[k] = String(c[k]); });
       d.own = false; d.error = null; render(); break;
     }
     case 'goal-save': {
@@ -366,9 +363,11 @@ document.addEventListener('click', (ev) => {
     case 'backup-apply': {
       const d = S.ui.data; if (!d || !d.pending) break;
       applyData(d.pending.data); lsWrite();
+      if (S.ui.ob) { obEnd('start'); }
       d.pending = null; d.msg = 'Backup geladen.'; d.err = false;
       render(); renderData(); break;
     }
+    default: if (a.startsWith('ob-')) obAct(a, ds);
   }
 });
 
@@ -393,6 +392,7 @@ function onBind(ev) {
   else if (kind === 'foodq') { S.ui.foodQuery = v; refreshFoodResults(); }
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
   else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }
+  else if (kind === 'ob') obBind(ds.f, v);
   else if (kind === 'me') { if (S.ui.meEdit) S.ui.meEdit[ds.f] = v; }
   else if (kind === 'bodyp') { if (S.ui.bodyProf) S.ui.bodyProf.v[ds.f] = v; }
   else if (kind === 'trainp') { trainSet(ds.f, v); if (ds.f === 'type' && ev.type === 'change') render(); }
@@ -559,6 +559,10 @@ function renderData() {
           <div class="seg three" role="group" aria-label="Darstellung">${THEMES.map(([id, label]) => `<button type="button" aria-pressed="${themeNow() === id}" data-act="theme" data-val="${id}">${label}</button>`).join('')}</div>
           <p class="small muted">Im hellen Studio ist „Hell“ oft besser lesbar.</p>
         </section>
+        <section class="stack"><h4>Einstieg für neue Nutzer</h4>
+          <p class="small muted">So sieht die App beim ersten Öffnen aus. Nur zum Ansehen, deine Daten ändern sich nicht.</p>
+          <button class="btn" type="button" data-act="ob-test">Einstieg ansehen</button>
+        </section>
         <p class="small muted">Satzbuch ${APP_VERSION} · Produktdaten von Open Food Facts (ODbL)</p>
       </div>
     </div>`;
@@ -581,6 +585,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (!Array.isArray(S.form.focus)) S.form.focus = [];
   const h0 = (location.hash || '').slice(1);
   S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : S.active ? 'training' : 'start'; // laufendes Training geht vor
+  obBoot();
   render();
   setInterval(tick, 500);
 })();
