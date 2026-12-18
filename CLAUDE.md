@@ -1,0 +1,142 @@
+# Satzbuch
+
+Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorschlägen, Auswertung und Ernährung mit Barcode-Scanner. Sie ist eine reine Web-App (PWA) und läuft vom Home-Bildschirm im Vollbild, auch offline.
+
+- Live: https://audavo.github.io/satzbuch/
+- Kein Server, keine Konten, kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts.
+- GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
+
+## Das Wichtigste zuerst
+
+1. **Bei jeder Änderung an ausgelieferten Dateien zwei Werte gemeinsam hochzählen:** `APP_VERSION` in `js/main.js` und `CACHE` in `sw.js` (`satzbuch-vN` → `vN+1`). Bleibt `sw.js` unverändert, bemerken installierte Apps das Update nicht und laufen mit den alten Dateien weiter. Reine Doku-Änderungen wie diese Datei brauchen das nicht.
+2. **Neue Datei = zwei Einträge:** `<script>` in `index.html` (Reihenfolge beachten) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
+3. **Nutzerdaten nie gefährden.** Es gibt keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
+4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Commits mit der GitHub-noreply-Adresse machen.
+5. **Nur nach ausdrücklicher Freigabe pushen**, weil jeder Push sofort live ist.
+6. **Ziel ist das iPhone.** Bei 375 bis 390 px Breite testen, hell und dunkel. Alle Texte in der App sind Deutsch, per Du, kurz und ohne Fachjargon.
+
+## Lokal starten und prüfen
+
+```
+python -m http.server 8765 --bind 127.0.0.1
+node --check js/training.js
+```
+
+Dann http://localhost:8765 öffnen. Über `file://` läuft der Service Worker nicht.
+
+- **Alte Dateien in der Vorschau:** Der Service Worker liefert immer aus seinem Cache. Nach Änderungen Service Worker abmelden, Caches löschen und neu laden (in den Entwicklertools unter „Application“).
+- **Automatische Tests gibt es nicht.** Änderungen im Browser durchspielen und die Konsole auf Fehler prüfen. Alle Funktionen und `S` sind global, man kann sie dort direkt aufrufen, z. B. `suggestion(curPlan().days[0].exercises[0], curPlan())`.
+- **Bei Umbenennen oder Löschen von Dateien** den Umstieg testen: erst die alte Version laden, dann die neue.
+
+## Architektur
+
+Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen globalen Namensraum teilen**. Ein doppelter `const`-Name in zwei Dateien ist deshalb ein Startfehler. Ladereihenfolge:
+
+| Datei | Inhalt |
+|---|---|
+| `vendor/zxing.min.js` | Barcode-Erkennung (ZXing, Apache-2.0), nicht bearbeiten |
+| `guides.js` | Fest eingebaute Übungsanleitungen (`window.SATZ_GUIDES`) |
+| `catalog.js` | Übungskatalog (`window.SATZ_CATALOG`): Muskelgruppen, Übungen, Namensregeln |
+| `js/core.js` | Hilfsfunktionen, Parser, Zustand `S`, Speichern, Claude-Brücke, Katalogsuche, Gewichtsschritte |
+| `js/planrules.js` | Feste Regeln, aus denen das Plan-Gerüst entsteht (`buildSkeleton`) |
+| `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause erkennen |
+| `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
+| `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
+| `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
+
+Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“) und `sw.js`. `app.js` ist **kein Teil der App**, siehe Entscheidungen.
+
+### Anzeige und Aktionen
+
+- `S` ist der gesamte Zustand. `S.ui` und `S.form` sind flüchtig und werden nicht gespeichert.
+- `render()` baut die Ansicht aus `VIEWS[S.view]` als HTML-Text komplett neu. Danach folgen Pausenleiste und Blätter (`#sheet`, `#entrysheet`). `#bridge` und `#datasheet` haben eigene Render-Funktionen.
+- **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `main.js`. Keine einzelnen Event-Listener.
+- **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`.
+- **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
+- Nach Datenänderungen `save()` und dann `render()` aufrufen.
+- Farben nur über die CSS-Variablen in `:root`. Sie sind für hell und dunkel getrennt definiert.
+
+### Daten
+
+`localStorage`-Schlüssel `satzbuch.v1`. **Ein neues Feld auf oberster Ebene muss in `S`, `dataPayload()` und `applyData()`** stehen, sonst geht es beim nächsten Laden verloren. Das Backup nutzt dieselben Funktionen.
+
+| Feld | Inhalt |
+|---|---|
+| `profile` | Angaben aus der Plan-Erstellung |
+| `plans`, `sel` | Pläne und Id des gewählten Plans |
+| `workouts` | Gespeicherte Einheiten, neueste zuerst |
+| `active` | Laufendes Training oder `null` |
+| `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
+| `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt. Schlüssel ist `exSlug(name)` |
+
+Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen**:
+
+- Laufend, Text aus den Feldern: `{w, r, t, d, rpe, done, drop?}`
+- Gespeichert (`savedSet()`), je nach `mode` der Übung:
+  - `kraft`: `{weight, reps, rpe, drop?}`
+  - `zeit`: `{sec, weight, rpe}`
+  - `strecke`: `{dist, sec, rpe}`, `dist` in Metern
+
+Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` rechnet nur die Anzeige um: RIR = 10 − RPE („Wiederholungen im Tank“).
+
+### Service Worker
+
+Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` geladen. App-Dateien kommen danach nur aus diesem Cache. Übernimmt eine neue Version, lädt `index.html` die Seite einmal neu. Anfragen an Open Food Facts gehen immer ins Netz.
+
+## Fachliche Regeln
+
+Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
+
+- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
+- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30). Daraus folgt, wie viele Wiederholungen beim Wochenziel drin sind. Sinkt das RIR-Ziel, steigen die Wiederholungen also direkt mit. Mehr Gewicht gibt es erst über dem Bereich, höchstens 10 % oder zwei Schritte. Dropsätze und Deload-Einheiten zählen nicht als Grundlage.
+- **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
+- **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`).
+- **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
+- **Supersätze:** `ex.ss` bedeutet „mit der nächsten Übung verbunden“. Gruppen und Marken (A1, A2 …) kommen aus `ssInfo()`. Pause erst nach der letzten Übung der Gruppe.
+- **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
+- **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
+
+## Wichtige Entscheidungen
+
+- **Claude läuft über den eigenen Chat des Nutzers** (`AI.json` → Brücke): Text kopieren, in Claude einfügen, Antwort zurückkopieren. Das kostet nichts extra und braucht keinen Schlüssel. Ein API-Schlüssel darf nie in diese App, er wäre öffentlich. Direkte Anfragen gehen nur über einen eigenen Server. Sitzungs-Cookies oder Tokens eines Claude-Abos werden nicht benutzt.
+- **Pläne entstehen nach festen Regeln**, Claude prüft nur noch. Vorher kamen bei gleichen Angaben sehr verschiedene Pläne heraus.
+- **`app.js` behalten.** Bis Version 1.x war das die ganze App. iPhones mit alter Startseite im Cache laden sie noch. Der Rest darin leert den App-Cache und lädt neu.
+- **`cache: 'reload'` im Service Worker behalten.** In 2.0.0 kam eine veraltete `index.html` aus dem HTTP-Cache, und die App startete nicht mehr.
+- **Kein Framework und kein Build**, damit sich die App ohne Werkzeuge veröffentlichen lässt.
+- **Adresse nicht wechseln**, ohne dass alle vorher ein Backup machen. `localStorage` hängt an der Domain. Bei einer neuen Domain startet die App leer.
+
+## Veröffentlichen
+
+1. `git pull`, Änderung machen, `APP_VERSION` und `CACHE` hochzählen.
+2. `node --check` für geänderte Dateien, im Browser in iPhone-Breite testen, Konsole prüfen.
+3. Nach persönlichen Daten suchen (`git grep`).
+4. Freigabe einholen, committen, pushen. Commit-Titel: `2.5.1: Kurz, was sich für Nutzer ändert`.
+5. Warten, bis `js/main.js` und `sw.js` live die neuen Werte zeigen. Das dauert meist ein bis zwei Minuten.
+6. Auf dem iPhone die App ganz schließen und neu öffnen. Die Version steht unter „Daten & Backup“.
+
+**Achtung, zweite Arbeitskopie:** Der Betreiber entwickelt in einem lokalen Ordner `web/` außerhalb dieses Repos und kopiert ihn beim Veröffentlichen vollständig hierher. Wer direkt im Repo arbeitet, muss das absprechen, sonst überschreibt die nächste Veröffentlichung die Änderung. README und Icon-Skript liegen nur in diesem lokalen Projekt.
+
+## Offene Punkte
+
+### Bekannte Fehler
+
+- **Kurze Strecken im km-Feld werden verfälscht.** Die Korrektur alter Daten in `boot()` (`main.js`) läuft bei jedem Start statt einmal. Steht das Ziel einer Übung in km und ist ein Satz kürzer als 200 m, werden z. B. aus 0,1 km nach dem Neustart 100 km. Die Korrektur braucht einen gespeicherten Merker.
+- **„Nächstes Mal“ direkt vor einem Deload** nennt noch das schwere Gewicht, weil mit der laufenden Woche gerechnet wird. Im Training selbst stimmen die Werte.
+- **Titel der Claude-Brücke:** `bridgeMeta()` erkennt die Aufgabe am Wortlaut des Prompts. Bei der Plan-Erstellung passt der Text nicht mehr, dort steht nur „Claude fragen“. Beim Ändern von Prompts mitprüfen.
+
+### Technische Schulden
+
+- Keine automatischen Tests. Am meisten lohnen sie sich für `suggestion()`, `cyclePos()`, `savedSet()` und die Parser in `core.js`.
+- `lsWrite()` verschluckt Fehler. Ist der Speicher voll, merkt der Nutzer nicht, dass nichts gesichert wird.
+- `genPromptFree()` in `training.js` wird nirgends aufgerufen.
+- Verlauf und Vorschläge finden Übungen über den Namen. Wird eine Übung umbenannt, beginnt ihr Verlauf neu.
+
+### Geplant, zurückgestellt
+
+1. Konten und Abgleich zwischen Geräten (angedacht: Supabase).
+2. Claude direkt in der App über einen eigenen Server.
+3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
+
+### Ideen, nicht entschieden
+
+Aufwärmsätze, Scheibenrechner, Körpergewicht mit angepasstem Kalorienziel, Wochenrückblick mit Hinweis auf Stillstand, Sätze pro Muskel im Vergleich zum eigenen Plan statt zu festen Bereichen.
