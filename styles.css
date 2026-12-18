@@ -100,8 +100,13 @@ main.wrap { padding-block: 14px 8px; display: flex; flex-direction: column; gap:
 }
 .tabbar-inner { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--nav-h); }
 .tab { background: none; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 0.68rem; font-weight: 500; color: var(--muted); min-width: 0; padding: 0 2px; }
-.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* Symbole: feine Linie, .ic-t Linie mit zarter Fläche, .ic-a nur Fläche, .ic-f gefüllter Akzent */
+.ic-t, .ic-a { fill: currentColor; fill-opacity: 0.18; }
+.ic-a, .ic-f { stroke: none; }
+.ic-f { fill: currentColor; }
+.tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent-text); font-weight: 600; }
+.tab[aria-current="page"] :is(.ic-t, .ic-a) { fill-opacity: 0.34; }
 
 /* Rest timer */
 .restbar {
@@ -192,7 +197,7 @@ main.wrap { padding-block: 14px 8px; display: flex; flex-direction: column; gap:
 .field input:focus, .field select:focus, .field textarea:focus, .inp:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .icon-btn { background: transparent; border: 1px solid var(--line); border-radius: var(--r-sm); width: 36px; height: 36px; display: inline-grid; place-items: center; color: var(--muted); flex: none; }
 .icon-btn:hover { color: var(--fg); border-color: var(--muted); }
-.icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ex-tools { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .swap { background: var(--accent-soft); border-radius: var(--r-sm); padding: 10px 12px; display: grid; gap: 6px; }
 .swap-item { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; display: flex; flex-direction: column; }
@@ -371,7 +376,7 @@ body.sheet-open { overflow: hidden; }
 .add-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .add-opt { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; text-align: center; }
 .add-opt:hover { border-color: var(--accent); }
-.add-opt svg { width: 24px; height: 24px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.add-opt svg { width: 26px; height: 26px; color: var(--accent-text); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .add-foot { display: flex; justify-content: space-between; gap: 12px; }
 .amount-preview { font-weight: 600; }
 .ok-note { color: var(--good); }
@@ -692,6 +697,8 @@ body.sheet-open { overflow: hidden; }
 .tile-btn strong { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
 .tile-btn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-btn[disabled] { opacity: 0.55; cursor: default; }
+@media (max-width: 374px) { .tile-btn { padding-inline: 11px; gap: 8px; } .tile-btn > svg { width: 22px; height: 22px; } .tile-btn strong { font-size: 0.92rem; } }
+@media (max-width: 340px) { .tile-btn strong { font-size: 0.85rem; } }
 .next-tag { font-size: 0.85rem; font-weight: 600; color: var(--accent-text); }
 .panel.home-next { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; padding: 15px; }
 .home-next > div { min-width: 0; }

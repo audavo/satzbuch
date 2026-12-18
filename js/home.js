@@ -32,7 +32,7 @@ function renderHead() {
   const me = $('#head-me'), onProfile = S.view === 'profil';
   me.dataset.act = onProfile ? 'data-open' : 'go';
   me.setAttribute('aria-label', onProfile ? 'Einstellungen und Backup' : 'Profil');
-  me.innerHTML = onProfile ? svgI('set', 20) : avatar();
+  me.innerHTML = onProfile ? svgI('set', 22) : avatar();
   document.querySelectorAll('[data-nav]').forEach((b) => { if (b.dataset.nav === pg.nav) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }
 
@@ -43,10 +43,10 @@ function ring(size, pct, width, cls, inner) {
   return `<span class="ring ${cls || ''}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${circle('ring-bg')}${p > 0 ? circle('ring-fg', ` stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"`) : ''}</svg>${inner ? `<span class="ring-in">${inner}</span>` : ''}</span>`;
 }
 function tileBtn(icon, label, sub, attrs) {
-  return `<button class="tile-btn" type="button" ${attrs}>${svgI(icon, 23)}<span><strong>${esc(label)}</strong>${sub ? `<small class="num">${esc(sub)}</small>` : ''}</span></button>`;
+  return `<button class="tile-btn" type="button" ${attrs}>${svgI(icon, 27)}<span><strong>${esc(label)}</strong>${sub ? `<small class="num">${esc(sub)}</small>` : ''}</span></button>`;
 }
 function rowLink(icon, label, sub, to) {
-  return `<button class="row-link" type="button" data-act="go" data-to="${to}">${svgI(icon, 22)}<strong>${esc(label)}</strong><small class="num">${esc(sub || '')}</small>${svgI('chev', 16)}</button>`;
+  return `<button class="row-link" type="button" data-act="go" data-to="${to}">${svgI(icon, 24)}<strong>${esc(label)}</strong><small class="num">${esc(sub || '')}</small>${svgI('chev', 16)}</button>`;
 }
 /* Einheiten des Plans in dieser Kalenderwoche und wie viele Tage er pro Woche hat */
 function weekCount(p) {
@@ -86,9 +86,9 @@ function viewStart() {
   return `${flash()}${weekStrip()}
   <div class="duo">
     <button class="sq" type="button" data-act="go" data-to="training"><span><strong>Training</strong><small class="num">${wc ? `${wc.n} von ${wc.of} diese Woche` : 'Plan auswählen'}</small></span>
-      <span class="sq-foot">${ring(96, wc ? wc.n / wc.of : 0, 9, '', svgI('dumb', 32))}${svgI('chev', 18)}</span></button>
+      <span class="sq-foot">${ring(96, wc ? wc.n / wc.of : 0, 9, '', svgI('dumb', 38))}${svgI('chev', 18)}</span></button>
     <button class="sq" type="button" data-act="nut-open"><span><strong>Ernährung</strong><small class="num">${fmt(Math.abs(left), 0)} kcal ${left >= 0 ? 'übrig' : 'drüber'}</small></span>
-      <span class="sq-foot">${ring(96, tot.kcal / g.kcal, 9, kcalState(tot, g) === 'high' ? 'warn' : 'good', svgI('apple', 32))}${svgI('chev', 18)}</span></button>
+      <span class="sq-foot">${ring(96, tot.kcal / g.kcal, 9, kcalState(tot, g) === 'high' ? 'warn' : 'good', svgI('apple', 38))}${svgI('chev', 18)}</span></button>
   </div>
   ${homeNext(p)}
   <div class="duo">

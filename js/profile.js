@@ -70,7 +70,7 @@ function trainSave() {
 }
 
 const facts = (rows) => `<dl class="facts">${rows.filter(([, v]) => v).map(([l, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${esc(l)}</dt><dd class="num">${esc(v)}</dd></div>`).join('')}</dl>`;
-const cardHead = (icon, title, act, label) => `<div class="card-head">${svgI(icon, 22)}<h3>${esc(title)}</h3><button class="link" type="button" data-act="${act}" aria-label="${esc(title)}: ${esc(label)}">${esc(label)}</button></div>`;
+const cardHead = (icon, title, act, label) => `<div class="card-head">${svgI(icon, 24)}<h3>${esc(title)}</h3><button class="link" type="button" data-act="${act}" aria-label="${esc(title)}: ${esc(label)}">${esc(label)}</button></div>`;
 const optList = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 function meCard() {
@@ -108,7 +108,7 @@ function trainCard() {
   return `<section class="panel">${cardHead('dumb', 'Trainingsprofil', 'train-edit', f ? 'Ändern' : 'Ausfüllen')}
     ${f ? facts([['Trainingsart', t.label], ['Ziel', labelOf(t.goals, f.goal)], ['Erfahrung', labelOf(LEVELS, f.level)], ['Tage pro Woche', f.days], ['Pro Einheit', `${f.minutes} min`], ['Ausrüstung', (TYPE_EQUIP[t.id] || []).length ? labelOf(EQUIP, f.equipment) : ''], ['Beschwerden', str(f.limits), true]])
       : '<p class="small muted">Trag ein, was du erreichen willst und wie oft du trainierst. Neue Pläne sind dann schon passend voreingestellt.</p>'}
-    ${p ? rowLink('plan', p.name, 'Aktiver Plan', 'plan') : `<button class="row-link" type="button" data-act="go-create" data-tab="new">${svgI('plus', 22)}<strong>Plan erstellen</strong>${svgI('chev', 16)}</button>`}</section>`;
+    ${p ? rowLink('plan', p.name, 'Aktiver Plan', 'plan') : `<button class="row-link" type="button" data-act="go-create" data-tab="new">${svgI('plus', 24)}<strong>Plan erstellen</strong>${svgI('chev', 16)}</button>`}</section>`;
 }
 function nutCard() {
   if (S.ui.goalEdit) return viewGoals();
@@ -133,12 +133,12 @@ function bodyProfForm() {
 function bodyFacts() {
   if (S.ui.bodyProf) return bodyProfForm();
   const a = about(), sizes = BODY_FIELDS.slice(1).map((f) => [f.label, bodyLatest(f.id) && bodyFmt(f, bodyLatest(f.id)[f.id])]);
-  return `<section class="panel">${cardHead('trend', 'Körper', 'bodyp-edit', 'Ändern')}
+  return `<section class="panel">${cardHead('body', 'Körper', 'bodyp-edit', 'Ändern')}
     ${facts([['Gewicht', a.weight ? `${fmt(a.weight)} kg` : 'Noch offen'], ['Größe', a.height ? `${fmt(a.height)} cm` : 'Noch offen'], ['Alter', a.age ? `${a.age} Jahre` : 'Noch offen'], ['Geschlecht', pairLabel(SEXES, a.sex) || 'Noch offen'], ...sizes])}
     ${rowLink('pen', 'Messungen', S.body.length ? `zuletzt ${dateShort(S.body[0].at)}` : 'Verlauf', 'koerper')}</section>`;
 }
 function viewProfile() {
   return `${meCard()}${trainCard()}${nutCard()}${bodyFacts()}
   <section class="panel links">${rowLink('cal', 'Verlauf', S.workouts.length ? `${S.workouts.length} Trainings` : '', 'verlauf')}
-    <button class="row-link" type="button" data-act="data-open">${svgI('set', 22)}<strong>Einstellungen und Backup</strong>${svgI('chev', 16)}</button></section>`;
+    <button class="row-link" type="button" data-act="data-open">${svgI('set', 24)}<strong>Einstellungen und Backup</strong>${svgI('chev', 16)}</button></section>`;
 }

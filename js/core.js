@@ -76,35 +76,37 @@ const fmtDist = (m) => (m == null ? '' : m >= 1000 ? `${fmt(m / 1000, 2)} km` : 
 const fmtPace = (secPerKm) => (secPerKm ? fmtTime(secPerKm) + ' /km' : '');
 
 const ICON = {
-  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20c.9-3.9 3.7-5.8 7.2-5.8s6.3 1.900 7.2 5.800"/></svg>',
-  set: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M4.5 11.2a2 2 0 0 1 .7-1.5l5.5-4.7a2 2 0 0 1 2.6 0l5.5 4.7a2 2 0 0 1 .7 1.5v6.6a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2z"/><path d="M9.7 20v-3.7a2.3 2.3 0 0 1 4.6 0V20"/></svg>',
+  user: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="12" cy="8" r="3.7"/><path class="ic-t" d="M4.8 20.2c.5-3.7 3.4-5.9 7.2-5.9s6.7 2.2 7.2 5.9z"/></svg>',
+  set: '<svg viewBox="0 0 24 24"><path d="M4 7.5h8.6M17.4 7.5H20M4 16.5h2.6M11.4 16.5H20"/><circle class="ic-t" cx="15" cy="7.5" r="2.4"/><circle class="ic-t" cx="9" cy="16.5" r="2.4"/></svg>',
   swap: '<svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>',
-  trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M6.5 7l.8 11a2.2 2.2 0 0 0 2.2 2h5a2.2 2.2 0 0 0 2.2-2l.8-11z"/><path d="M4.5 7h15M9.3 7V5.6A1.6 1.6 0 0 1 10.9 4h2.2a1.6 1.6 0 0 1 1.6 1.6V7"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
-  barcode: '<svg viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10.5 5v14M13 5v14M16.5 5v14M20 5v14"/></svg>',
-  camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  barcode: '<svg viewBox="0 0 24 24"><path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8M20 16v1.5a2.5 2.5 0 0 1-2.5 2.5H16M8 20H6.5A2.5 2.5 0 0 1 4 17.5V16M8 8.5v7M10.7 8.5v7M13.3 8.5v7M16 8.5v7"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M3.5 9.7A2.5 2.5 0 0 1 6 7.2h1.5l1.2-1.9a1.8 1.8 0 0 1 1.5-.8h3.6a1.8 1.8 0 0 1 1.5.8l1.2 1.9H18a2.5 2.5 0 0 1 2.5 2.5V17a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17z"/><circle cx="12" cy="13" r="3.4"/></svg>',
   text: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h9"/></svg>',
-  pen: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>',
-  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M4.5 19.5l.9-4L15.6 5.3a2.2 2.2 0 0 1 3.1 3.1L8.5 18.6z"/><path d="M13.7 7.2l3.1 3.1"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5l4.5 4.5"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5v11a1 1 0 0 0 1.5.9l8.7-5.5a1 1 0 0 0 0-1.8L10 5.6a1 1 0 0 0-1.5.9z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-  cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
-  dumb: '<svg viewBox="0 0 24 24"><path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/></svg>',
-  apple: '<svg viewBox="0 0 24 24"><path d="M12 7.5c0-2.2 1.2-3.8 3.2-4.5"/><path d="M12 8.2c-1.2-.8-2.6-1.2-4-1.2C5.3 7 4 9.6 4 12.6 4 16.8 6.9 21 9.6 21c1.1 0 1.5-.5 2.4-.5s1.3.5 2.4.5c2.7 0 5.6-4.2 5.6-8.4C20 9.6 18.7 7 16 7c-1.4 0-2.8.4-4 1.2z"/></svg>',
-  trend: '<svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>',
-  plan: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>',
-  body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5.500" r="2.500"/><path d="M6 10.500h12M9.500 10.500v10M14.500 10.500v10M9.500 15h5"/></svg>',
-  bars: '<svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10"/></svg>',
-  pulse: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.500-6 4 12 2.500-6h5"/></svg>',
-  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>'
+  cal: '<svg viewBox="0 0 24 24"><path class="ic-a" d="M4 10V8.2A3.2 3.2 0 0 1 7.2 5h9.6A3.2 3.2 0 0 1 20 8.2V10z"/><rect x="4" y="5" width="16" height="15.5" rx="3.2"/><path d="M4 10h16M8.3 3v3.6M15.7 3v3.6"/><circle class="ic-f" cx="15.4" cy="15.5" r="1"/></svg>',
+  dumb: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="5.2" y="6" width="3.6" height="12" rx="1.5"/><rect class="ic-t" x="15.2" y="6" width="3.6" height="12" rx="1.5"/><path d="M2.6 10.2v3.6M21.4 10.2v3.6M8.8 12h6.4"/></svg>',
+  apple: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 8.7c-1.1-.8-2.4-1.2-3.7-1.2-2.6 0-4.2 2.2-4.2 5.2 0 4.1 2.7 8.3 5.3 8.3 1.1 0 1.6-.5 2.6-.5s1.5.5 2.6.5c2.6 0 5.3-4.2 5.3-8.3 0-3-1.6-5.2-4.2-5.2-1.3 0-2.6.4-3.7 1.2z"/><path class="ic-f" d="M12.2 6.3c-.1-2.2 1.3-3.9 3.6-4.1.1 2.3-1.3 4-3.6 4.1z"/></svg>',
+  trend: '<svg viewBox="0 0 24 24"><path class="ic-a" d="M4 15.8l4.6-4.6 3.7 3.2 7.5-8V20H4z"/><path d="M4 15.8l4.6-4.6 3.7 3.2 7.5-8M15.6 6.2h4.3v4.3M4 20h16"/></svg>',
+  plan: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M9 4.7H7.8A2.8 2.8 0 0 0 5 7.5v10.7A2.8 2.8 0 0 0 7.8 21h8.4a2.8 2.8 0 0 0 2.8-2.8V7.5a2.8 2.8 0 0 0-2.8-2.8H15"/><rect x="9" y="3" width="6" height="3.4" rx="1.5"/><path d="M8.8 11.5h6.4M8.8 15.5h4"/></svg>',
+  body: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="4" y="4" width="16" height="16" rx="4.6"/><path d="M7.4 12a4.6 4.6 0 0 1 9.2 0zM12 12l1.7-2.5"/></svg>',
+  bars: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="3.8" y="12" width="4" height="8" rx="1.5"/><rect class="ic-t" x="10" y="4" width="4" height="16" rx="1.5"/><rect class="ic-t" x="16.2" y="8.5" width="4" height="11.5" rx="1.5"/></svg>',
+  pulse: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 20.2s-8-4.5-8-10.6a4.4 4.4 0 0 1 8-2.5 4.4 4.4 0 0 1 8 2.5c0 6.1-8 10.6-8 10.6z"/><path d="M7.3 12.4h2.2l1.5-2.7 2 4.6 1.3-1.9h2.4"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="12" cy="12" r="8.8"/><path d="M12 11.2v5M12 7.8v.1"/></svg>'
 };
-const svgI = (name, size) => ICON[name].replace('<svg', `<svg width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);
+// Große Symbole bekommen eine feinere Linie, kleine bleiben kräftig genug zum Erkennen
+const svgI = (name, size) => ICON[name].replace('<svg', `<svg width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="${(size || 16) >= 20 ? 1.6 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);
 
 /* ---------- reference data ---------- */
 const TYPES = [
