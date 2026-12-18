@@ -188,7 +188,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.7.0 | v14 | Wochenleiste im Training |
 | 2.8.0 | v15 | Neue Startseite, vier statt fünf Bereiche unten, aufgeräumte Seiten für Training, Ernährung und Fortschritt |
 | 2.9.0 | v16 | Neue Trainingsseite: Tage zum Antippen, Muskelbild, Gewichte für heute vor dem Start |
-| 2.9.1 | v17 | Kalorien werden aus Eiweiß, Kohlenhydraten und Fett berechnet |
+| 2.10.0 | v18 | Neue Figur im Muskelbild, schmaler Umschalter für die Tage, Kalorien werden aus Eiweiß, Kohlenhydraten und Fett berechnet |
 
 ## Offene Punkte
 

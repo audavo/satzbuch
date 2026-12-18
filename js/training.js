@@ -698,18 +698,16 @@ function dayMinutes(rows, lastW, deload) {
 function planHead(p) {
   const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk);
   const label = wk < 1 ? `Start am ${dateShort(planStart(p))}` : wk > n ? 'Zyklus beendet' : `${p.repeat && pos.cycle > 1 ? `Zyklus ${pos.cycle} · ` : ''}Woche ${wk} von ${n}${r && r.deload ? ' · Deload' : ''}`;
-  return `<button class="plan-head" type="button" data-act="go" data-to="plan" aria-label="${esc(p.name)}, ${label}. Plan ansehen">
-    <span class="plan-head-row"><strong>${esc(p.name)}</strong>${svgI('chev', 16)}<span class="small muted num">${label}</span></span>
-    <span class="cycle-track" style="grid-template-columns:repeat(${n},1fr)">${Array.from({ length: n }, (_, i) => `<span class="${i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''}"></span>`).join('')}</span></button>`;
+  return `<button class="plan-line" type="button" data-act="go" data-to="plan" aria-label="${esc(p.name)}, ${label}. Plan ansehen"><strong>${esc(p.name)}</strong>${svgI('chev', 16)}<span class="small muted num">${label}</span></button>`;
 }
-// Tage des Plans zum Antippen: angesehen wird sofort, gestartet erst mit dem Knopf unten
+// Umschalter für die Tage des Plans: angesehen wird sofort, gestartet erst mit dem Knopf unten.
+// Haken = diese Woche schon trainiert, blauer Punkt = als Nächstes dran.
 function dayChips(p, nd, sel) {
   if (p.days.length < 2) return '';
   const monday = weekStart(Date.now());
   return `<div class="day-chips" role="group" aria-label="Trainingstag">${p.days.map((d) => {
-    const done = S.workouts.find((w) => w.planId === p.id && w.dayId === d.id && weekStart(w.startedAt) === monday), next = nd && d.id === nd.id;
-    const sub = next ? 'ist dran' : done ? svgI('check', 13) + new Date(done.startedAt).toLocaleDateString('de-DE', { weekday: 'long' }) : 'offen';
-    return `<button type="button" class="${next ? 'next' : done ? 'done' : ''}" aria-pressed="${d.id === sel.id}" data-act="day-sel" data-id="${esc(d.id)}"><strong>${esc(d.name)}</strong><small>${d.week ? `${esc(d.week)} · ` : ''}${sub}</small></button>`;
+    const next = nd && d.id === nd.id, done = !next && S.workouts.some((w) => w.planId === p.id && w.dayId === d.id && weekStart(w.startedAt) === monday);
+    return `<button type="button" aria-pressed="${d.id === sel.id}" data-act="day-sel" data-id="${esc(d.id)}">${next ? '<i class="dot"></i>' : done ? svgI('check', 15) : ''}<span>${esc(d.name)}</span>${d.week ? `<small>${esc(d.week)}</small>` : ''}${next || done ? `<span class="sr">${next ? ', ist dran' : ', diese Woche erledigt'}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
 function dayRow(r, p, day, g) {
