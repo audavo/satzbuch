@@ -1,0 +1,11 @@
+# Nichts Persönliches und nichts Lokales ins öffentliche Repo
+satzbuch-backup-*.json
+.env*
+*.key
+*.pem
+.claude/settings.local.json
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+_test-*

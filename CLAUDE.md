@@ -6,12 +6,18 @@ Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorsc
 - Kein Server, keine Konten, kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts.
 - GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
 
+## Zusammenarbeit
+
+- Der Betreiber ist kein Entwickler. Auf Deutsch antworten, einfach erklären, Ergebnis zuerst, ohne Fachjargon.
+- Maßstab ist immer die installierte iPhone-App. Anleitungen also für iPhone und Safari schreiben. Die App begann als Claude-Artifact, diese Fassung wird nicht weiterentwickelt.
+- Vorschläge müssen im Studio umsetzbar sein. Rückmeldungen kommen aus dem echten Training und haben Vorrang vor der Theorie.
+
 ## Das Wichtigste zuerst
 
 1. **Bei jeder Änderung an ausgelieferten Dateien zwei Werte gemeinsam hochzählen:** `APP_VERSION` in `js/main.js` und `CACHE` in `sw.js` (`satzbuch-vN` → `vN+1`). Bleibt `sw.js` unverändert, bemerken installierte Apps das Update nicht und laufen mit den alten Dateien weiter. Reine Doku-Änderungen wie diese Datei brauchen das nicht.
 2. **Neue Datei = zwei Einträge:** `<script>` in `index.html` (Reihenfolge beachten) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
 3. **Nutzerdaten nie gefährden.** Es gibt keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
-4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Commits mit der GitHub-noreply-Adresse machen.
+4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Commits mit der GitHub-noreply-Adresse machen (Einrichtung unter „Arbeiten an mehreren Rechnern“).
 5. **Nur nach ausdrücklicher Freigabe pushen**, weil jeder Push sofort live ist.
 6. **Ziel ist das iPhone.** Bei 375 bis 390 px Breite testen, hell und dunkel. Alle Texte in der App sind Deutsch, per Du, kurz und ohne Fachjargon.
 
@@ -44,7 +50,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
-Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“) und `sw.js`. `app.js` ist **kein Teil der App**, siehe Entscheidungen.
+Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
 
 ### Anzeige und Aktionen
 
@@ -54,11 +60,15 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 - **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`.
 - **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
 - Nach Datenänderungen `save()` und dann `render()` aufrufen.
+- **Navigation:** `go(view)` setzt auch den Hash in der Adresse, darüber funktioniert „Zurück“. `erstellen` und `auswertung` sind Unteransichten ohne eigenen Reiter.
+- **Meldungen nach einer Aktion:** `S.ui.flash = '…'` setzen. `flash()` zeigt sie einmal, aber nur in Ansichten, die `flash()` einbauen.
+- **Übungsvorschläge beim Tippen:** `data-ac="ex"` am Eingabefeld genügt, den Rest macht `acShow()`.
+- **Bearbeiten** läuft je nach Ansicht anders: Der Plan wird direkt geändert, immer nur ein Tag und eine Übung offen (`S.ui.editDay`, `S.ui.editEx`). Ein gespeichertes Training wird als Entwurf in `S.ui.hed` geändert und erst mit „Speichern“ übernommen.
 - Farben nur über die CSS-Variablen in `:root`. Sie sind für hell und dunkel getrennt definiert.
 
 ### Daten
 
-`localStorage`-Schlüssel `satzbuch.v1`. **Ein neues Feld auf oberster Ebene muss in `S`, `dataPayload()` und `applyData()`** stehen, sonst geht es beim nächsten Laden verloren. Das Backup nutzt dieselben Funktionen.
+`localStorage`-Schlüssel `satzbuch.v1`. **Ein neues Feld auf oberster Ebene muss in `S`, `dataPayload()` und `applyData()`** stehen, sonst geht es beim nächsten Laden verloren. Das Backup nutzt dieselben Funktionen. Die Datei hat die Form `{app: 'satzbuch', version: 2, exportedAt, data}`. Laden **ersetzt** alles, es wird nicht zusammengeführt.
 
 | Feld | Inhalt |
 |---|---|
@@ -83,17 +93,29 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 
 Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` geladen. App-Dateien kommen danach nur aus diesem Cache. Übernimmt eine neue Version, lädt `index.html` die Seite einmal neu. Anfragen an Open Food Facts gehen immer ins Netz.
 
+### iPhone und fremde Dienste
+
+- **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an.
+- **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
+- **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
+- **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken.
+
 ## Fachliche Regeln
 
 Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 
-- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
-- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30). Daraus folgt, wie viele Wiederholungen beim Wochenziel drin sind. Sinkt das RIR-Ziel, steigen die Wiederholungen also direkt mit. Mehr Gewicht gibt es erst über dem Bereich, höchstens 10 % oder zwei Schritte. Dropsätze und Deload-Einheiten zählen nicht als Grundlage.
+- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
+- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30). Daraus folgt, wie viele Wiederholungen beim Wochenziel drin sind. Sinkt das RIR-Ziel, steigen die Wiederholungen also direkt mit. Mehr Gewicht gibt es erst über dem Bereich, höchstens 10 % oder zwei Schritte, je nachdem, was mehr ist. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich, sonst wird vorsichtig umgerechnet. Dropsätze und Deload-Einheiten zählen nicht als Grundlage.
 - **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
+- **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
 - **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`).
 - **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
 - **Supersätze:** `ex.ss` bedeutet „mit der nächsten Übung verbunden“. Gruppen und Marken (A1, A2 …) kommen aus `ssInfo()`. Pause erst nach der letzten Übung der Gruppe.
-- **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
+- **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Die Schwellen `TIRED` und `RECOVERING` sind so eingestellt, dass die Beine am Tag nach einem vollen Beintag noch als müde gelten. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
+- **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
+- **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
+- **Fortschritt:** Diagramme stehen oben, „Sätze pro Muskel“ und „Erholung jetzt“ unten (Wunsch der Nutzer).
+- **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl hängt an der Trainingszeit (`COUNT_BY_MIN`). Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
 
 ## Wichtige Entscheidungen
@@ -114,7 +136,36 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 5. Warten, bis `js/main.js` und `sw.js` live die neuen Werte zeigen. Das dauert meist ein bis zwei Minuten.
 6. Auf dem iPhone die App ganz schließen und neu öffnen. Die Version steht unter „Daten & Backup“.
 
-**Achtung, zweite Arbeitskopie:** Der Betreiber entwickelt in einem lokalen Ordner `web/` außerhalb dieses Repos und kopiert ihn beim Veröffentlichen vollständig hierher. Wer direkt im Repo arbeitet, muss das absprechen, sonst überschreibt die nächste Veröffentlichung die Änderung. README und Icon-Skript liegen nur in diesem lokalen Projekt.
+## Arbeiten an mehreren Rechnern
+
+**Dieses Repo ist die einzige Arbeitskopie.** Gearbeitet wird von zwei PCs aus, abgeglichen nur über `git pull` und `git push`.
+
+- **Vor jeder Arbeit `git pull`**, auch bei kleinen Änderungen.
+- Am Ende committen. Was nicht gepusht ist, gibt es auf dem anderen PC nicht. Halbfertige App-Arbeit gehört auf einen eigenen Branch, weil `main` sofort live geht: `git switch -c name`, dann `git push -u origin name`.
+- Nichts außerhalb des Repos entwickeln und hineinkopieren.
+- Auf jedem PC einmal einrichten, damit keine private E-Mail in den öffentlichen Commits landet:
+
+```
+git clone https://github.com/audavo/satzbuch.git
+cd satzbuch
+git config user.name audavo
+git config user.email audavo@users.noreply.github.com
+```
+
+- Trainings- und Ernährungsdaten liegen auf dem iPhone, nicht im Repo. Backup-Dateien (`satzbuch-backup-*.json`) sind per `.gitignore` ausgeschlossen. Zum Testen Beispieldaten verwenden.
+
+## Verlauf der Versionen
+
+| Version | Cache | Inhalt |
+|---|---|---|
+| 1.0, 1.1 | v1, v2 | Erste Fassung, dann Essens-Details, Textsuche, Auswertung nach dem Training |
+| 2.0.0, 2.0.1 | v3, v4 | Code in `js/` aufgeteilt, Update-Fehler behoben |
+| 2.1.0 | v5 | Feste Plan-Regeln |
+| 2.2.0, 2.2.1 | v6, v7 | Erholung, Sätze pro Muskel, Pause erkennen, hintere Schulter getrennt |
+| 2.3.0 | v8 | Verlauf bearbeiten, Supersätze im Training, Übungsvorschläge beim Tippen |
+| 2.4.0 | v9 | Steigerung nach RIR, Gewichtsschritte, Dropsätze |
+| 2.5.0 | v10 | Plan-Bearbeiten einklappbar, neue Übungen in den Plan |
+| 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
 
 ## Offene Punkte
 
