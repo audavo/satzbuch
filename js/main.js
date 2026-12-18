@@ -124,6 +124,7 @@ document.addEventListener('click', (ev) => {
       } else { s.done = false; if (S.ui.openDone) delete S.ui.openDone[e.id]; }
       save(); render(); break;
     }
+    case 'theme': setTheme(ds.val); renderData(); break;
     case 'ex-unfold': S.ui.openDone = Object.assign({}, S.ui.openDone, { [ds.ex]: true }); render(); break;
     case 'ex-fold': if (S.ui.openDone) delete S.ui.openDone[ds.ex]; render(); break;
     case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
@@ -497,6 +498,16 @@ async function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   d.msg = 'Backup gespeichert: ' + name; d.err = false; renderData();
 }
+/* Darstellung: wird pro Gerät gespeichert, nicht im Backup */
+const THEMES = [['dark', 'Dunkel'], ['light', 'Hell'], ['auto', 'Wie iPhone']];
+function themeNow() { const t = document.documentElement.getAttribute('data-theme'); return THEMES.some(([id]) => id === t) ? t : 'dark'; }
+function setTheme(t) {
+  if (!THEMES.some(([id]) => id === t)) t = 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('satzbuch.theme', t); } catch (e) { /* storage blocked */ }
+  const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  const m = document.getElementById('theme-color'); if (m) m.setAttribute('content', dark ? '#11141A' : '#F1F3F6');
+}
 function renderData() {
   const el = $('#datasheet'), d = S.ui.data;
   if (!d) { el.hidden = true; el.innerHTML = ''; syncSheetLock(); return; }
@@ -519,6 +530,10 @@ function renderData() {
           ${d.pending ? `<div class="confirm"><strong>Daten ersetzen?</strong><p class="small">${esc(d.pending.summary)}. Was jetzt auf diesem Gerät gespeichert ist, wird überschrieben.</p>
             <div class="btn-row"><button class="btn danger solid" type="button" data-act="backup-apply">Ersetzen</button><button class="btn" type="button" data-act="backup-discard">Abbrechen</button></div></div>`
           : '<button class="btn" type="button" data-act="backup-pick">Backup-Datei auswählen</button>'}
+        </section>
+        <section class="stack"><h4>Darstellung</h4>
+          <div class="seg three" role="group" aria-label="Darstellung">${THEMES.map(([id, label]) => `<button type="button" aria-pressed="${themeNow() === id}" data-act="theme" data-val="${id}">${label}</button>`).join('')}</div>
+          <p class="small muted">Im hellen Studio ist „Hell“ oft besser lesbar.</p>
         </section>
         <p class="small muted">Satzbuch ${APP_VERSION} · Produktdaten von Open Food Facts (ODbL)</p>
       </div>

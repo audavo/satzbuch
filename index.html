@@ -5,8 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Satzbuch</title>
 <meta name="description" content="Trainingspläne, Satz-Log und Ernährung in einer App.">
-<meta name="theme-color" content="#EEF0EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#11141A" id="theme-color">
+<script>
+/* Darstellung vor dem ersten Zeichnen setzen: dunkel (Standard), hell oder wie das iPhone */
+(function () {
+  var t = 'dark';
+  try { t = localStorage.getItem('satzbuch.theme') || 'dark'; } catch (e) {}
+  if (t !== 'light' && t !== 'auto') t = 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  var dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.getElementById('theme-color').setAttribute('content', dark ? '#11141A' : '#F1F3F6');
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
