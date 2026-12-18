@@ -69,6 +69,7 @@ document.addEventListener('click', (ev) => {
       render(); break;
     }
     case 'set-ab': S.form.ab = ds.val === '1'; render(); break;
+    case 'gen-rules': runRules(); break;
     case 'gen-run': runGen('new'); break;
     case 'import-run': runGen('import'); break;
     case 'gen-stop': if (S.gen && S.gen.ctl) S.gen.ctl.abort(); S.gen = null; render(); break;

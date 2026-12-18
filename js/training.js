@@ -168,6 +168,14 @@ function normalizePlan(raw, source, type) {
   sortDays(plan);
   return plan;
 }
+// Plan sofort aus den festen Regeln, ohne Claude. Beschwerden und freie Angaben bleiben dabei unberücksichtigt.
+function runRules() {
+  const f = S.form;
+  try { S.gen = { status: 'done', kind: 'rules', result: normalizePlan(buildSkeleton(f), 'regeln', f.type) }; }
+  catch (e) { S.gen = { status: 'error', kind: 'rules', error: (e && e.message) || 'Das hat nicht geklappt. Versuch es noch einmal.' }; }
+  render();
+  scrollToOpen('#gen-result');
+}
 async function runGen(kind) {
   const f = S.form;
   if (kind === 'import' && str(f.importText).length < 20) { S.gen = { status: 'error', kind, error: 'Füge zuerst deinen Plan in das Textfeld ein.' }; render(); return; }
@@ -636,14 +644,14 @@ const flash = () => { const f = S.ui.flash; S.ui.flash = null; return f ? `<p cl
 /* ---------- views ---------- */
 function startChoices() {
   return `<div class="choices">
-    <button class="choice primary" type="button" data-act="go-create" data-tab="new">Plan von Claude erstellen lassen<small>Bodybuilding, Kraft, Hyrox, Ausdauer und mehr</small></button>
+    <button class="choice primary" type="button" data-act="go-create" data-tab="new">Plan erstellen<small>In einer Minute, für Bodybuilding, Kraft, Hyrox, Ausdauer und mehr</small></button>
     <button class="choice" type="button" data-act="go-create" data-tab="import">Vorhandenen Plan einfügen<small>Zum Beispiel aus deinem Claude-Chat</small></button>
     <div class="choice-row"><button class="choice" type="button" data-act="manual-plan">Selbst zusammenstellen</button><button class="choice" type="button" data-act="example-load">Beispielplan</button></div>
   </div>`;
 }
 function viewWelcome() {
   return `<section class="hero"><p class="eyebrow">Dein Trainingsbuch</p><h1>Plan holen, eintragen, besser werden.</h1>
-    <p>Claude baut dir einen Plan für dein Ziel. Im Training trägst du Sätze, Gewicht, Zeit oder Strecke ein, und die App sagt dir, was du beim nächsten Mal anpeilen solltest.</p></section>
+    <p>Ein paar Fragen, und du hast einen Plan für dein Ziel. Im Training trägst du Sätze, Gewicht, Zeit oder Strecke ein, und die App sagt dir, was du beim nächsten Mal anpeilen solltest.</p></section>
   ${startChoices()}`;
 }
 function viewTraining() {
@@ -824,7 +832,7 @@ function planGroups(p) {
     return { title: l ? `Woche ${l} · ${days.length} ${days.length === 1 ? 'Tag' : 'Tage'}` : 'Ohne Woche', days };
   }).filter((g) => g.days.length);
 }
-const SOURCE = { example: 'Beispielplan', import: 'Eingefügt', manual: 'Eigener Plan', claude: 'Von Claude' };
+const SOURCE = { example: 'Beispielplan', import: 'Eingefügt', manual: 'Eigener Plan', claude: 'Von Claude', regeln: 'Nach deinen Angaben' };
 function viewPlan() {
   const p = curPlan();
   if (!p) return `<section class="hero"><p class="eyebrow">Plan</p><h1>Noch kein Trainingsplan</h1></section>${startChoices()}`;
@@ -879,7 +887,9 @@ function viewCreate() {
       ${planGroups(p).map((gr) => `${gr.title ? `<p class="week-label">${esc(gr.title)}</p>` : ''}${gr.days.map((d) => `<article class="day"><div class="day-head"><div><h3>${esc(d.name)}</h3>${d.focus ? `<p class="small muted">${esc(d.focus)}</p>` : ''}</div></div><ul class="ex-list">${d.exercises.map((ex) => exLi(ex, p, d, { raw: true })).join('')}</ul></article>`).join('')}`).join('')}
       ${S.plans.length ? '<p class="small muted">Kommt zu deinen Plänen dazu. Alte Pläne kannst du unter Plan → Bearbeiten löschen.</p>' : ''}
       <button class="btn primary big" type="button" data-act="gen-accept">Plan übernehmen</button>
-      <div class="btn-row"><button class="btn" type="button" data-act="${g.kind === 'import' ? 'import-run' : 'gen-run'}">Noch einmal erstellen</button><button class="btn ghost" type="button" data-act="gen-discard">Verwerfen</button></div>
+      ${g.kind === 'rules' ? `<div class="panel tight"><p class="small">${str(f.limits) || str(f.notes) || str(f.event) ? '<strong>Deine Beschwerden und weiteren Angaben sind noch nicht eingerechnet.</strong> Claude kann den Plan daraufhin prüfen und einzelne Übungen tauschen.' : 'Du kannst den Plan zusätzlich von Claude prüfen lassen. Nötig ist das nicht.'}</p>
+        <button class="btn" type="button" data-act="gen-run" style="justify-self:start">Von Claude prüfen lassen</button></div>` : ''}
+      <div class="btn-row">${g.kind === 'rules' ? '' : `<button class="btn" type="button" data-act="${g.kind === 'import' ? 'import-run' : 'gen-run'}">Noch einmal erstellen</button>`}<button class="btn ghost" type="button" data-act="gen-discard">${g.kind === 'rules' ? 'Angaben ändern' : 'Verwerfen'}</button></div>
     </section>`;
   }
   const typePick = `<fieldset><legend>Trainingsart</legend><div class="type-grid">${TYPES.map((x) => `<button class="chip-card" type="button" aria-pressed="${f.type === x.id}" data-act="set-type" data-val="${x.id}"><span><i class="tdot t-${x.id}"></i>${esc(x.label)}</span><small>${esc(x.hint)}</small></button>`).join('')}</div></fieldset>`;
@@ -906,7 +916,8 @@ function viewCreate() {
         ${f.type === 'hyrox' || f.type === 'ausdauer' ? `<label class="field">Wettkampf oder Zieltermin <span class="muted">(optional)</span><input id="f-event" value="${esc(f.event)}" placeholder="${f.type === 'hyrox' ? 'z. B. Hyrox Hamburg am 14.03., Open-Klasse' : 'z. B. 10-km-Lauf am 12.04.'}" data-bind="form" data-f="event"></label>` : ''}
         <label class="field">Beschwerden oder Einschränkungen<input id="f-limits" value="${esc(f.limits)}" placeholder="z. B. Knie links, kein Überkopfdrücken" data-bind="form" data-f="limits"></label>
         <label class="field">Sonst noch etwas?<textarea id="f-notes" placeholder="z. B. 1,82 m, 84 kg, will Klimmzüge schaffen" data-bind="form" data-f="notes">${esc(f.notes)}</textarea></label>
-        <button class="btn primary big" type="button" data-act="gen-run" ${running ? 'disabled' : ''}>Plan erstellen lassen</button>
+        <button class="btn primary big" type="button" data-act="gen-rules" ${running ? 'disabled' : ''}>Plan erstellen</button>
+        <button class="btn ghost" type="button" data-act="gen-run" ${running ? 'disabled' : ''}>Gleich von Claude anpassen lassen</button>
       </div>`;
   return `<button class="btn ghost back" type="button" data-act="go" data-to="${S.plans.length ? 'plan' : 'training'}">← Zurück</button>
   <section class="hero"><h1>Neuer Trainingsplan</h1>${S.plans.length ? '<p class="small">Du kannst mehrere Pläne gleichzeitig haben, z. B. einen für Kraft und einen für Hyrox.</p>' : ''}</section>

@@ -185,7 +185,7 @@ const CLAUDE_URL = 'https://claude.ai/new';
 let bridgeJob = null;
 function bridgeMeta(p, photo) {
   if (/^Wandle den folgenden Trainingsplan/.test(p)) return ['Plan einlesen', ''];
-  if (/Erstelle einen individuellen Trainingsplan/.test(p)) return ['Plan erstellen', ''];
+  if (/Erstelle einen individuellen Trainingsplan|bereits einen Trainingsplan erstellt/.test(p)) return ['Plan prüfen', ''];
   if (/Alternativen zur Übung/.test(p)) return ['Alternativen finden', ''];
   if (/Strichcode/.test(p)) return ['Barcode lesen', 'Füge in Claude zuerst ein Foto des Barcodes hinzu, dann den Text.'];
   if (/Nährwerttabelle/.test(p)) return ['Nährwerttabelle lesen', 'Fotografiere in Claude die Nährwerttabelle (über das Plus- bzw. Kamera-Symbol) und schick das Foto zusammen mit dem Text.'];

@@ -175,7 +175,6 @@ git config user.email audavo@users.noreply.github.com
 
 - **Kurze Strecken im km-Feld werden verfälscht.** Die Korrektur alter Daten in `boot()` (`main.js`) läuft bei jedem Start statt einmal. Steht das Ziel einer Übung in km und ist ein Satz kürzer als 200 m, werden z. B. aus 0,1 km nach dem Neustart 100 km. Die Korrektur braucht einen gespeicherten Merker.
 - **„Nächstes Mal“ direkt vor einem Deload** nennt noch das schwere Gewicht, weil mit der laufenden Woche gerechnet wird. Im Training selbst stimmen die Werte.
-- **Titel der Claude-Brücke:** `bridgeMeta()` erkennt die Aufgabe am Wortlaut des Prompts. Bei der Plan-Erstellung passt der Text nicht mehr, dort steht nur „Claude fragen“. Beim Ändern von Prompts mitprüfen.
 
 ### Technische Schulden
 
