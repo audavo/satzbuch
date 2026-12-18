@@ -49,6 +49,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
 | `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
 | `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
+| `js/figure.js` | Muskelbild: welche Muskeln ein Tag trifft (`dayMuscles`), gezeichnete Figur (`muscleFigure`) |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
@@ -125,6 +126,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
 - **Startseite (`viewStart`):** Übersicht, die beim Öffnen erscheint. Läuft ein Training, öffnet die App direkt das Training. Der runde Knopf startet den nächsten Tag sofort. Gibt es vorher etwas zu entscheiden (Trainingspause, müde Muskeln, Zyklus zu Ende, `startHint`), führt er stattdessen ins Training, damit der Hinweis nicht übergangen wird.
 - **Wochenleiste (`weekStrip`):** auf der Startseite und oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
+- **Trainingsseite (`viewTraining`):** Plan mit Zyklus, Tage zum Antippen (`dayChips`, gewählter Tag in `S.ui.trainDay`, flüchtig), Karte des Tages mit Muskelbild und Vorschlägen (`dayCard`). Antippen zeigt einen Tag nur an, gestartet wird mit dem Knopf unten. `dayPreview` muss dieselben Werte liefern wie `buildActiveEx`, sonst widersprechen sich Vorschau und Training. Der grüne Pfeil vergleicht mit `prev` aus `suggestion()`. Sind die Muskeln noch müde, bleibt der Pfeil grau und das Feld „Steigerungen“ fehlt, weil der Hinweis zum Halten rät.
 - **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
 - **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
 - **Fortschritt:** Diagramme stehen oben (Wunsch der Nutzer), darunter Körper und die Links zu Verlauf, Entwicklung pro Übung, Sätze pro Muskel und Erholung.
@@ -184,6 +186,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.6.1 | v13 | Datumsfelder auf dem iPhone, kurze Strecken in km, „Nächstes Mal“ rechnet mit der richtigen Woche |
 | 2.7.0 | v14 | Wochenleiste im Training |
 | 2.8.0 | v15 | Neue Startseite, vier statt fünf Bereiche unten, aufgeräumte Seiten für Training, Ernährung und Fortschritt |
+| 2.9.0 | v16 | Neue Trainingsseite: Tage zum Antippen, Muskelbild, Gewichte für heute vor dem Start |
 
 ## Offene Punkte
 

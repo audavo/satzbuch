@@ -315,9 +315,9 @@ function suggestion(ex, p, at) {
       }
     }
   }
-  const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date, out = (o) => Object.assign(o, { lastText: srcText, date: srcDate });
   const sets = src.sets.filter((s) => !s.drop);
   const topW = Math.max(0, ...sets.map((s) => s.weight || 0));
+  const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date, out = (o) => Object.assign(o, { lastText: srcText, date: srcDate, prev: topW || null });
   const work = sets.filter((s) => (s.weight || 0) === topW);
   const best = Math.max(0, ...work.map((s) => s.reps || 0));
   const lastRir = Math.min(...work.map((s) => rirOf(s, src.target)));
@@ -678,39 +678,70 @@ function weekStrip() {
     <ol class="ws-days">${cells}</ol>
   </section>`;
 }
+// Vorschau für einen Plan-Tag: dieselben Vorschläge wie im laufenden Training (buildActiveEx)
+function dayPreview(p, day) {
+  const r = curRir(p), deload = !!(r && r.deload), rec = recoveryCheck(p, day), tired = rec ? rec.tired : [];
+  return day.exercises.map((ex) => {
+    const mode = modeOf(ex), s = suggestion(Object.assign({}, ex, { rpe: targetRpe(ex, p) }), p);
+    const up = s && mode === 'kraft' && !deload && s.prev && s.weight > s.prev ? s.weight - s.prev : 0;
+    const val = !s ? '' : mode === 'strecke' ? (s.sec ? '≤ ' + fmtTime(s.sec) : '') : mode === 'zeit' ? (s.sec ? fmtDur(s.sec) : '') : s.weight ? fmt(s.weight, 2) + ' kg' : s.reps ? s.reps + ' Wdh.' : '';
+    return { ex, val, up, isNew: !s, hold: tired.some((m) => (loadOf(ex.name)[m] || 0) >= 0.5), sets: deload ? deloadSets(ex.sets) : ex.sets };
+  });
+}
+// Dauer: wie beim letzten Mal an diesem Tag, sonst grob aus Sätzen und Pausen. Auf 5 Minuten gerundet.
+function dayMinutes(rows, lastW, deload) {
+  const real = !deload && lastW && !lastW.deload && lastW.duration ? lastW.duration / 60 : 0;
+  if (real >= 15 && real <= 180) return Math.round(real / 5) * 5;
+  const sec = rows.reduce((a, r) => a + r.sets * ((parseDist(r.ex.reps) && modeOf(r.ex) === 'strecke' ? parseDist(r.ex.reps) * 0.36 : 45) + (r.ex.rest || 60)), 300);
+  return Math.max(5, Math.round(sec / 300) * 5);
+}
+function planHead(p) {
+  const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk);
+  const label = wk < 1 ? `Start am ${dateShort(planStart(p))}` : wk > n ? 'Zyklus beendet' : `${p.repeat && pos.cycle > 1 ? `Zyklus ${pos.cycle} · ` : ''}Woche ${wk} von ${n}${r && r.deload ? ' · Deload' : ''}`;
+  return `<button class="plan-head" type="button" data-act="go" data-to="plan" aria-label="${esc(p.name)}, ${label}. Plan ansehen">
+    <span class="plan-head-row"><strong>${esc(p.name)}</strong>${svgI('chev', 16)}<span class="small muted num">${label}</span></span>
+    <span class="cycle-track" style="grid-template-columns:repeat(${n},1fr)">${Array.from({ length: n }, (_, i) => `<span class="${i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''}"></span>`).join('')}</span></button>`;
+}
+// Tage des Plans zum Antippen: angesehen wird sofort, gestartet erst mit dem Knopf unten
+function dayChips(p, nd, sel) {
+  if (p.days.length < 2) return '';
+  const monday = weekStart(Date.now());
+  return `<div class="day-chips" role="group" aria-label="Trainingstag">${p.days.map((d) => {
+    const done = S.workouts.find((w) => w.planId === p.id && w.dayId === d.id && weekStart(w.startedAt) === monday), next = nd && d.id === nd.id;
+    const sub = next ? 'ist dran' : done ? svgI('check', 13) + new Date(done.startedAt).toLocaleDateString('de-DE', { weekday: 'long' }) : 'offen';
+    return `<button type="button" class="${next ? 'next' : done ? 'done' : ''}" aria-pressed="${d.id === sel.id}" data-act="day-sel" data-id="${esc(d.id)}"><strong>${esc(d.name)}</strong><small>${d.week ? `${esc(d.week)} · ` : ''}${sub}</small></button>`;
+  }).join('')}</div>`;
+}
+function dayRow(r, p, day, g) {
+  const ex = r.ex, ctx = { kind: 'plan', planId: p.id, dayId: day.id, exId: ex.id }, n = noteOf(ex.name);
+  return `<li class="${g ? 'ss-in' : ''}"><button class="day-row" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-ctx="${esc(JSON.stringify(ctx))}">
+    <span class="ex-main"><span class="ex-name">${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(ex.name)}</span><span class="ex-dose">${exDose(ex, p)}</span>${n ? `<small class="ex-mynote">${svgI('pen', 11)} ${esc(n)}</small>` : ''}</span>
+    <span class="day-val num">${r.up ? `<span class="up${r.hold ? ' hold' : ''}">${svgI('up', 12)}<span class="sr">Steigerung </span>+${fmt(r.up, 2)}</span>` : ''}${r.val ? `<b>${r.val}</b>` : r.isNew ? '<small class="muted">neu</small>' : ''}</span></button></li>`;
+}
+function dayCard(p, day) {
+  const r = curRir(p), deload = !!(r && r.deload), rows = dayPreview(p, day), ss = ssInfo(day.exercises);
+  const lastW = S.workouts.find((w) => w.planId === p.id && w.dayId === day.id), sets = rows.reduce((a, x) => a + x.sets, 0), ups = rows.filter((x) => x.up && !x.hold).length;
+  const pill = deload ? '<span class="pill-up calm">Deload-Woche</span>' : ups && !rows.some((x) => x.hold) ? `<span class="pill-up">${svgI('up', 12)}${ups} ${ups === 1 ? 'Steigerung' : 'Steigerungen'}</span>` : '';
+  return `<article class="panel day-card">
+    <div class="day-top"><div><h2 class="${day.name.length > 18 ? 'long xl' : day.name.length > 9 ? 'long' : ''}">${esc(day.name)}</h2>
+      ${rows.length ? `<p class="small muted num">${sets} ${sets === 1 ? 'Satz' : 'Sätze'} · etwa ${dayMinutes(rows, lastW, deload)} min</p>` : ''}
+      <p class="small muted num">${lastW ? `Zuletzt ${esc(new Date(lastW.startedAt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}` : 'Noch nicht trainiert'}</p>${pill}</div>${muscleFigure(day)}</div>
+    ${rows.length ? `<ul class="day-rows">${rows.map((x, i) => dayRow(x, p, day, ss[i])).join('')}</ul>` : '<p class="small muted">Dieser Tag hat noch keine Übungen.</p>'}
+  </article>`;
+}
 function viewTraining() {
   if (S.active) return viewSession();
   const p = curPlan();
   if (!p) return viewWelcome();
-  const nd = nextDay(p), wc = weekCount(p), last = S.workouts.find((w) => w.planId === p.id);
-  const over = !p.repeat && planWeek(p) > (p.weeks || 6);
-  const ph = phaseOf(p, planWeek(p));
-  const curW = weekLabels(p).length && nd && nd.week ? nd.week : '';
-  const others = p.days.filter((d) => !nd || d.id !== nd.id);
-  return `${flash()}${weekStrip()}${planSwitch(false)}
-  <section class="panel plan-card">
-    <div class="ph-top">${typeTag(p)}<span class="small muted num">Diese Woche ${wc.n}/${wc.of}${last ? ` · zuletzt ${esc(weekday(last.startedAt))} ${dateShort(last.startedAt)}` : ''}</span></div>
-    <h2>${esc(p.name)}</h2>
-    ${cycleBar(p)}
-    ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
-  </section>
+  const nd = nextDay(p), over = !p.repeat && planWeek(p) > (p.weeks || 6);
+  const sel = p.days.find((d) => d.id === S.ui.trainDay) || nd;
+  return `${flash()}${planSwitch(false)}${planHead(p)}
   ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
   ${skipNote(p, nd)}
   ${gapPanel(p)}
-  ${nd ? recoveryHint(p, nd) : ''}
-  ${nd ? nextCard(p, nd, curW) : ''}
-  ${others.length ? `<h3 class="sub-h">Anderen Tag trainieren</h3><div class="duo">${others.map((d) => tileBtn('play', d.name, d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '), `data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(d.id)}"`)).join('')}</div>` : ''}
-  <div class="duo">${tileBtn('plan', 'Pläne', 'Ansehen, bearbeiten', 'data-act="go" data-to="plan"')}${tileBtn('plus', 'Neuer Plan', '', 'data-act="go-create" data-tab="new"')}</div>`;
-}
-/* Die Übungen des nächsten Tages sind zugeklappt, damit „Training starten“ ohne Scrollen sichtbar ist */
-function nextCard(p, nd, curW) {
-  const open = S.ui.nextOpen === nd.id, n = nd.exercises.length, names = nd.exercises.slice(0, 3).map((e) => e.name);
-  return `<article class="day next">
-    <div class="day-head"><div><p class="next-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2></div>
-      ${n ? `<button class="link next-more" type="button" data-act="next-toggle" data-id="${esc(nd.id)}" aria-expanded="${open}">${open ? 'Zuklappen' : n === 1 ? '1 Übung ansehen' : n + ' Übungen ansehen'}</button>` : ''}</div>
-    ${open ? `<ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>` : `<p class="next-names">${esc(names.join(', '))}${n > 3 ? ` und ${n - 3} weitere` : ''}</p>`}
-    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">${svgI('play', 18)} Training starten</button><button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${p.id}" data-day="${nd.id}">Heute überspringen</button></div>
-  </article>`;
+  ${sel ? `${dayChips(p, nd, sel)}${recoveryHint(p, sel)}${dayCard(p, sel)}
+  <div class="start-bar"><button class="btn primary big" type="button" data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(sel.id)}">${svgI('play', 18)} ${sel.id === nd.id ? 'Training' : sel.name.length > 18 ? 'Diesen Tag' : esc(sel.name)} starten</button></div>
+  ${sel.id === nd.id ? `<button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${esc(p.id)}" data-day="${esc(nd.id)}">${esc(nd.name)} heute überspringen</button>` : ''}` : ''}`;
 }
 function rpeSelect(id, val, attrs, rir) {
   const opts = rir ? [['', '–'], ['10', '0'], ['9', '1'], ['8', '2'], ['7', '3'], ['6', '4'], ['5', '5']] : RPE_OPTS.map((o) => [o, o ? fmt(+o) : '–']);

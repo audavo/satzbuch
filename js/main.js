@@ -1,11 +1,13 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.9.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery };
 function render() {
   const fn = VIEWS[S.view] || viewStart;
   app.innerHTML = fn();
+  const chip = app.querySelector('.day-chips [aria-pressed="true"]'); // gewählten Tag bei vielen Tagen ins Bild holen
+  if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
   renderHead(); renderRest(); renderSheet(); renderEntry();
 }
 function go(view, isBack) {
@@ -14,7 +16,7 @@ function go(view, isBack) {
     if (!isBack && PAGES[view] && PAGES[view].up) S.ui.back = Object.assign({}, S.ui.back, { [view]: S.view });
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
-    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.bodyEdit = null; window.scrollTo(0, 0);
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.trainDay = null; S.ui.bodyEdit = null; window.scrollTo(0, 0);
   }
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
@@ -69,7 +71,7 @@ document.addEventListener('click', (ev) => {
     case 'go': go(ds.to); break;
     case 'back': go(backTarget(), true); break;
     case 'nut-open': S.ui.nutDate = dayKey(Date.now()); S.ui.nutView = 'tag'; go('ernaehrung'); break;
-    case 'next-toggle': S.ui.nextOpen = S.ui.nextOpen === ds.id ? null : ds.id; render(); break;
+    case 'day-sel': S.ui.trainDay = ds.id; render(); { const c = document.querySelector('.day-chips [aria-pressed="true"]'); if (c) c.focus({ preventScroll: true }); } break;
     case 'quick-scan': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = { meal: ds.meal, step: 'menu' }; render(); startLiveScan(); break;
     case 'go-create': S.ui.tab = ds.tab || 'new'; if (S.gen && S.gen.status !== 'running') S.gen = null; go('erstellen'); break;
     case 'gen-tab': S.ui.tab = ds.tab; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break;
@@ -97,10 +99,10 @@ document.addEventListener('click', (ev) => {
       addPlan(np); S.ui.edit = true; go('plan'); break;
     }
     case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
-    case 'start-day': S.ui.skipped = null; startWorkout(ds.plan, ds.day); break;
+    case 'start-day': S.ui.skipped = null; S.ui.trainDay = null; startWorkout(ds.plan, ds.day); break;
     case 'week-open': S.ui.openHist = ds.id; S.ui.hed = null; go('verlauf'); scrollToOpen('.hist-head[aria-expanded="true"]'); break;
-    case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); save(); render(); window.scrollTo(0, 0); break; }
-    case 'skip-undo': undoSkip(); save(); render(); break;
+    case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); S.ui.trainDay = null; save(); render(); window.scrollTo(0, 0); break; }
+    case 'skip-undo': undoSkip(); S.ui.trainDay = null; save(); render(); break;
     case 'body-new': bodyOpen(null); render(); scrollToOpen('.body-form'); break;
     case 'body-edit': bodyOpen(ds.id); render(); scrollToOpen('.body-form'); break;
     case 'body-cancel': S.ui.bodyEdit = null; S.ui.confirm = null; render(); break;
