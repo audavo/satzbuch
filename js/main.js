@@ -230,8 +230,8 @@ document.addEventListener('click', (ev) => {
     case 'food-pick': { const f = S.nut.foods[ds.id]; if (f) openAmount(f); break; }
     case 'product-save': {
       const na = S.ui.nutAdd; if (!na || !na.draft) break;
-      const d = na.draft, kcal = num(d.per100.kcal);
-      if (kcal == null) { na.error = 'Trag mindestens die Kalorien pro 100 ' + d.unit + ' ein.'; render(); break; }
+      const d = na.draft, kcal = num(d.per100.kcal) ?? macroKcal(d.per100);
+      if (kcal == null) { na.error = 'Trag die Nährwerte oder die Kalorien pro 100 ' + d.unit + ' ein.'; render(); break; }
       const id = d.id || d.ean || 'f' + uid(), old = S.nut.foods[id] || {};
       const per100 = {}; NUTRIENTS.forEach(([nk]) => { per100[nk] = num(d.per100[nk]); }); per100.kcal = kcal;
       ['protein', 'carbs', 'fat'].forEach((nk) => { if (per100[nk] == null) per100[nk] = 0; });
@@ -257,9 +257,9 @@ document.addEventListener('click', (ev) => {
     }
     case 'manual-add': {
       const na = S.ui.nutAdd; if (!na || !na.manual) break;
-      const m = na.manual;
-      if (!str(m.name) || num(m.kcal) == null) { na.error = 'Name und Kalorien sind nötig.'; render(); break; }
-      ensureDay(S.ui.nutDate).entries.push({ id: uid(), meal: na.meal, name: str(m.name), amount: num(m.amount), unit: 'g', kcal: Math.round(num(m.kcal)), protein: r1(num(m.protein) || 0), carbs: r1(num(m.carbs) || 0), fat: r1(num(m.fat) || 0), ts: Date.now() });
+      const m = na.manual, kcal = num(m.kcal) ?? macroKcal(m);
+      if (!str(m.name) || kcal == null) { na.error = 'Trag einen Namen und die Nährwerte oder Kalorien ein.'; render(); break; }
+      ensureDay(S.ui.nutDate).entries.push({ id: uid(), meal: na.meal, name: str(m.name), amount: num(m.amount), unit: 'g', kcal: Math.round(kcal), protein: r1(num(m.protein) || 0), carbs: r1(num(m.carbs) || 0), fat: r1(num(m.fat) || 0), ts: Date.now() });
       save(); S.ui.nutAdd = null; render(); break;
     }
     case 'entry-del': { const day = S.nut.days[S.ui.nutDate]; if (!day) break; day.entries = day.entries.filter((e) => e.id !== ds.id); if (S.ui.entry && S.ui.entry.id === ds.id) S.ui.entry = null; save(); render(); break; }
@@ -279,6 +279,11 @@ document.addEventListener('click', (ev) => {
     case 'off-search': offSearch(); break;
     case 'off-pick': { const st = S.ui.offRes, f = st && st.items[Number(ds.i)]; if (!f) break; const food = S.nut.foods[f.id] || f; food.usedAt = Date.now(); S.nut.foods[food.id] = food; save(); openAmount(food); break; }
     case 'water': { const day = ensureDay(S.ui.nutDate); day.water = Math.max(0, (day.water || 0) + Number(ds.ml)); saveSoon(); render(); break; }
+    case 'kcal-auto': {
+      const na = S.ui.nutAdd, o = ds.pre === 'gd' ? S.ui.goalDraft : ds.pre === 'mn' ? na && na.manual : na && na.draft && na.draft.per100;
+      if (!o) break;
+      o.own = false; o.kcal = String(macroKcal(o)); render(); break;
+    }
     case 'goal-edit': S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); break;
     case 'goal-cancel': S.ui.goalEdit = false; render(); break;
     case 'goal-calc': {
@@ -292,11 +297,11 @@ document.addEventListener('click', (ev) => {
       d.kcal = String(kcal); d.protein = String(protein); d.fat = String(fat);
       d.carbs = String(Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)));
       d.water = String(Math.max(2000, Math.round((w * 35) / 250) * 250));
-      d.error = null; render(); break;
+      d.own = false; d.error = null; render(); break;
     }
     case 'goal-save': {
       const d = S.ui.goalDraft; if (!d) break;
-      const vals = { kcal: num(d.kcal), protein: num(d.protein), carbs: num(d.carbs), fat: num(d.fat), water: num(d.water) };
+      const vals = { kcal: num(d.kcal) ?? macroKcal(d), protein: num(d.protein), carbs: num(d.carbs), fat: num(d.fat), water: num(d.water) };
       if (!vals.kcal || vals.kcal < 800) { d.error = 'Trag ein Kalorienziel von mindestens 800 kcal ein.'; render(); break; }
       ['protein', 'carbs', 'fat'].forEach((nk) => { vals[nk] = Math.max(0, Math.round(vals[nk] || 0)); });
       vals.water = Math.max(500, Math.round(vals.water || 3000)); vals.kcal = Math.round(vals.kcal);
@@ -373,9 +378,9 @@ function onBind(ev) {
   else if (kind === 'nutf') { if (S.ui.nutAdd) S.ui.nutAdd[ds.f] = v; }
   else if (kind === 'bridge') { if (bridgeJob) bridgeJob.answer = v; }
   else if (kind === 'draft') { const na = S.ui.nutAdd; if (na && na.draft) { na.draft[ds.f] = v; if (ds.f === 'unit' && ev.type === 'change') render(); } }
-  else if (kind === 'draft100') { const na = S.ui.nutAdd; if (na && na.draft) na.draft.per100[ds.f] = v; }
-  else if (kind === 'manual') { const na = S.ui.nutAdd; if (na && na.manual) na.manual[ds.f] = v; }
-  else if (kind === 'goal') { if (S.ui.goalDraft) S.ui.goalDraft[ds.f] = v; }
+  else if (kind === 'draft100') { const na = S.ui.nutAdd; if (na && na.draft) setMacro(na.draft.per100, ds.f, v, 'pd'); }
+  else if (kind === 'manual') { const na = S.ui.nutAdd; if (na && na.manual) setMacro(na.manual, ds.f, v, 'mn'); }
+  else if (kind === 'goal') { if (S.ui.goalDraft) setMacro(S.ui.goalDraft, ds.f, v, 'gd'); }
   else if (kind === 'foodq') { S.ui.foodQuery = v; refreshFoodResults(); }
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
   else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }

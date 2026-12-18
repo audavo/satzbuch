@@ -7,6 +7,34 @@ const NUTRIENTS = [['kcal', 'kcal'], ['protein', 'Eiweiß (g)'], ['carbs', 'Kohl
 const goals = () => S.nut.goals || DEFAULT_GOALS;
 const dayData = (k) => S.nut.days[k] || { date: k, entries: [], water: 0 };
 function ensureDay(k) { if (!S.nut.days[k]) S.nut.days[k] = { date: k, entries: [], water: 0 }; return S.nut.days[k]; }
+
+/* Kalorien aus den Nährwerten (EU-Nährwertkennzeichnung, kcal je Gramm) */
+const MACRO_KCAL = { protein: 4, carbs: 4, fat: 9, fiber: 2 };
+function macroKcal(o) {
+  const ks = Object.keys(MACRO_KCAL).filter((k) => num(o[k]) != null);
+  return ks.length ? Math.round(ks.reduce((a, k) => a + num(o[k]) * MACRO_KCAL[k], 0)) : null;
+}
+// Eingabe in ein Formular übernehmen. Eiweiß, Kohlenhydrate oder Fett rechnen die Kalorien neu aus,
+// außer sie wurden von Hand eingetragen oder stammen von der Packung (o.own). Leeres Kalorienfeld = wieder automatisch.
+function setMacro(o, key, val, pre) {
+  if (key === 'kcal') o.own = num(val) != null;
+  else if (key in MACRO_KCAL && o.own == null) { const k = num(o.kcal); o.own = k != null && k !== macroKcal(o); }
+  o[key] = val;
+  if (key in MACRO_KCAL && !o.own) {
+    const k = macroKcal(o), inp = document.getElementById(pre + '-kcal');
+    o.kcal = k == null ? '' : String(k);
+    if (inp) inp.value = o.kcal;
+  }
+  const h = document.getElementById(pre + '-hint');
+  if (h && (key === 'kcal' || key in MACRO_KCAL)) h.innerHTML = kcalHint(o, pre);
+}
+function kcalHint(o, pre) {
+  const c = macroKcal(o), k = num(o.kcal);
+  if (c == null) return 'Die Kalorien werden aus Eiweiß, Kohlenhydraten und Fett berechnet.';
+  if (k != null && Math.abs(k - c) > Math.max(5, c * 0.05)) return `Deine Nährwerte ergeben <strong class="num">${fmt(c, 0)} kcal</strong>. <button class="link" type="button" data-act="kcal-auto" data-pre="${pre}">Übernehmen</button>`;
+  return 'Kalorien passen zu den Nährwerten.';
+}
+const kcalHintP = (o, pre) => `<p class="small muted kcal-hint" id="${pre}-hint" role="status">${kcalHint(o, pre)}</p>`;
 function sumEntries(list) { return list.reduce((s, e) => ({ kcal: s.kcal + (e.kcal || 0), protein: s.protein + (e.protein || 0), carbs: s.carbs + (e.carbs || 0), fat: s.fat + (e.fat || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 }); }
 function scaleFood(food, amount) {
   const f = (amount || 0) / 100, p = food.per100 || {};
@@ -262,6 +290,7 @@ async function readLabel(file) {
     if (r.unit === 'ml') d.unit = 'ml';
     if (r.portion != null && num(r.portion)) d.portion = fmt(num(r.portion));
     NUTRIENTS.forEach(([k]) => { const v = num(r.per100[k]); if (v != null) d.per100[k] = fmt(v, 2); });
+    delete d.per100.own;
     a.labelRead = true; backFromBusy(a, null);
   } catch (e) { if (S.ui.nutAdd === a) backFromBusy(a, aiErr(e)); }
 }
@@ -354,6 +383,7 @@ function addPanel() {
       <label class="field">Portion (${esc(d.unit)})<input id="pd-portion" inputmode="decimal" value="${esc(d.portion)}" placeholder="optional" data-bind="draft" data-f="portion"></label></div>
       <p class="small muted">Nährwerte pro 100 ${esc(d.unit)}</p>
       <div class="edit-grid">${NUTRIENTS.map(([k, l]) => `<label class="field">${l}<input id="pd-${k}" inputmode="decimal" value="${esc(d.per100[k])}" data-bind="draft100" data-f="${k}"></label>`).join('')}</div>
+      ${kcalHintP(d.per100, 'pd')}
       <button class="btn primary" type="button" data-act="product-save">Speichern und weiter</button>
     </div>`;
   } else if (a.step === 'amount') {
@@ -387,7 +417,8 @@ function addPanel() {
     body = `<div class="stack">
       <div class="day-fields"><label class="field">Lebensmittel<input id="mn-name" value="${esc(m.name)}" placeholder="z. B. Proteinriegel" data-bind="manual" data-f="name"></label>
       <label class="field">Menge (g)<input id="mn-amount" inputmode="decimal" value="${esc(m.amount)}" data-bind="manual" data-f="amount"></label></div>
-      <div class="edit-grid">${[['kcal', 'kcal'], ['protein', 'Eiweiß (g)'], ['carbs', 'Kohlenh. (g)'], ['fat', 'Fett (g)']].map(([k, l]) => `<label class="field">${l}<input id="mn-${k}" inputmode="decimal" value="${esc(m[k])}" data-bind="manual" data-f="${k}"></label>`).join('')}</div>
+      <div class="edit-grid">${[['protein', 'Eiweiß (g)'], ['carbs', 'Kohlenh. (g)'], ['fat', 'Fett (g)'], ['kcal', 'kcal']].map(([k, l]) => `<label class="field">${l}<input id="mn-${k}" inputmode="decimal" value="${esc(m[k])}" data-bind="manual" data-f="${k}"></label>`).join('')}</div>
+      ${kcalHintP(m, 'mn')}
       <p class="small muted">Werte für die ganze Menge, nicht pro 100 g.</p>
       <button class="btn primary" type="button" data-act="manual-add">Zu ${esc(mealName)} hinzufügen</button>
     </div>`;
@@ -411,7 +442,7 @@ function mealSection(m, day) {
 function initGoalDraft() {
   const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {};
   return {
-    kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat), water: String(g.water),
+    own: false, kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat), water: String(g.water),
     weight: b.weight ? String(b.weight) : '', height: b.height ? String(b.height) : '', age: b.age ? String(b.age) : '',
     sex: b.sex || 'm', activity: b.activity || '1.55', target: b.target || 'halten', open: !S.nut.goals, error: null
   };
@@ -422,7 +453,8 @@ function viewGoals() {
   return `<section class="panel">
     <h3>Deine Tagesziele</h3>
     ${d.error ? `<p class="err">${esc(d.error)}</p>` : ''}
-    <div class="edit-grid">${[['kcal', 'kcal'], ['protein', 'Eiweiß (g)'], ['carbs', 'Kohlenh. (g)'], ['fat', 'Fett (g)']].map(([k, l]) => `<label class="field">${l}<input id="gd-${k}" inputmode="numeric" value="${esc(d[k])}" data-bind="goal" data-f="${k}"></label>`).join('')}</div>
+    <div class="edit-grid">${[['protein', 'Eiweiß (g)'], ['carbs', 'Kohlenh. (g)'], ['fat', 'Fett (g)'], ['kcal', 'kcal']].map(([k, l]) => `<label class="field">${l}<input id="gd-${k}" inputmode="numeric" value="${esc(d[k])}" data-bind="goal" data-f="${k}"></label>`).join('')}</div>
+    ${kcalHintP(d, 'gd')}
     <label class="field" style="max-width:12rem">Wasser (ml)<input id="gd-water" inputmode="numeric" value="${esc(d.water)}" data-bind="goal" data-f="water"></label>
     <details class="calc" ${d.open ? 'open' : ''}><summary>Aus Körperdaten berechnen</summary>
       <div class="stack" style="padding-top:10px">

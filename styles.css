@@ -784,3 +784,4 @@ body.sheet-open { overflow: hidden; }
 @media (max-width: 360px) { .page-head h1 { font-size: 1.6rem; } .sq { min-height: 180px; } .row-link small { display: none; } }
 .nut-sum .link { align-self: flex-start; min-height: 32px; }
 .btn.primary svg path { fill: currentColor; }
+.kcal-hint .link { min-height: 32px; }
