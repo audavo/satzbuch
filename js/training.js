@@ -658,7 +658,7 @@ function startChoices() {
   </div>`;
 }
 function viewWelcome() {
-  return `<section class="hero"><p class="eyebrow">Dein Trainingsbuch</p><h1>Plan holen, eintragen, besser werden.</h1>
+  return `<section class="hero"><p class="eyebrow">Dein Trainingsbuch</p><h2>Plan holen, eintragen, besser werden.</h2>
     <p>Ein paar Fragen, und du hast einen Plan für dein Ziel. Im Training trägst du Sätze, Gewicht, Zeit oder Strecke ein, und die App sagt dir, was du beim nächsten Mal anpeilen solltest.</p></section>
   ${startChoices()}`;
 }
@@ -674,9 +674,7 @@ function weekStrip() {
       ? `<button class="${cls}" type="button" data-act="week-open" data-id="${esc(w.id)}" aria-label="${esc(long)}: ${esc(w.dayName)}, im Verlauf ansehen">${inner}</button>`
       : `<span class="${cls}">${inner}<span class="sr">${esc(long)}: kein Training</span></span>`}</li>`;
   }).join('');
-  const date = `${weekday(now)}, ${now.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
   return `<section class="week-strip" aria-label="Diese Woche">
-    <div class="ws-head"><h1>Training</h1><button class="ws-date" type="button" data-act="go" data-to="verlauf" aria-label="Heute ${esc(date)}. Verlauf öffnen"><span class="num">Heute, ${esc(date)}</span>${svgI('cal', 20)}</button></div>
     <ol class="ws-days">${cells}</ol>
   </section>`;
 }
@@ -684,18 +682,14 @@ function viewTraining() {
   if (S.active) return viewSession();
   const p = curPlan();
   if (!p) return viewWelcome();
-  const nd = nextDay(p), monday = weekStart(Date.now());
-  const mine = S.workouts.filter((w) => w.planId === p.id);
-  const thisWeek = mine.filter((w) => weekStart(w.startedAt) === monday).length; // Kalenderwoche wie in der Wochenleiste
-  const last = mine[0];
+  const nd = nextDay(p), wc = weekCount(p), last = S.workouts.find((w) => w.planId === p.id);
   const over = !p.repeat && planWeek(p) > (p.weeks || 6);
   const ph = phaseOf(p, planWeek(p));
-  const labels = weekLabels(p), curW = nd && nd.week ? nd.week : '';
-  const weekDays = labels.length && curW ? p.days.filter((d) => d.week === curW) : p.days;
+  const curW = weekLabels(p).length && nd && nd.week ? nd.week : '';
   const others = p.days.filter((d) => !nd || d.id !== nd.id);
   return `${flash()}${weekStrip()}${planSwitch(false)}
-  <section class="plan-head">
-    <div class="ph-top">${typeTag(p)}<span class="small muted num">Diese Woche ${thisWeek}/${weekDays.length}${last ? ` · zuletzt ${esc(weekday(last.startedAt))} ${dateShort(last.startedAt)}` : ''}</span></div>
+  <section class="panel plan-card">
+    <div class="ph-top">${typeTag(p)}<span class="small muted num">Diese Woche ${wc.n}/${wc.of}${last ? ` · zuletzt ${esc(weekday(last.startedAt))} ${dateShort(last.startedAt)}` : ''}</span></div>
     <h2>${esc(p.name)}</h2>
     ${cycleBar(p)}
     ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
@@ -704,14 +698,19 @@ function viewTraining() {
   ${skipNote(p, nd)}
   ${gapPanel(p)}
   ${nd ? recoveryHint(p, nd) : ''}
-  ${nd ? `<article class="day next">
-    <div class="day-head"><div><p class="day-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2>${nd.focus ? `<p class="small muted">${esc(nd.focus)}</p>` : ''}</div><span class="small muted num">${nd.exercises.length} Übungen</span></div>
-    <ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>
-    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">Training starten</button><button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${p.id}" data-day="${nd.id}">Heute überspringen</button></div>
-  </article>` : ''}
-  ${others.length ? `<section class="panel tight"><h3>Anderen Tag trainieren</h3><div class="row-list">
-    ${others.map((d) => `<button class="row-btn" type="button" data-act="start-day" data-plan="${p.id}" data-day="${d.id}"><span><strong>${esc(d.name)}</strong><small class="muted">${esc(d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '))}</small></span>${svgI('play', 16)}</button>`).join('')}
-  </div></section>` : ''}`;
+  ${nd ? nextCard(p, nd, curW) : ''}
+  ${others.length ? `<h3 class="sub-h">Anderen Tag trainieren</h3><div class="duo">${others.map((d) => tileBtn('play', d.name, d.focus || d.exercises.slice(0, 3).map((e) => e.name).join(', '), `data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(d.id)}"`)).join('')}</div>` : ''}
+  <div class="duo">${tileBtn('plan', 'Pläne', 'Ansehen, bearbeiten', 'data-act="go" data-to="plan"')}${tileBtn('plus', 'Neuer Plan', '', 'data-act="go-create" data-tab="new"')}</div>`;
+}
+/* Die Übungen des nächsten Tages sind zugeklappt, damit „Training starten“ ohne Scrollen sichtbar ist */
+function nextCard(p, nd, curW) {
+  const open = S.ui.nextOpen === nd.id, n = nd.exercises.length, names = nd.exercises.slice(0, 3).map((e) => e.name);
+  return `<article class="day next">
+    <div class="day-head"><div><p class="next-tag">Als Nächstes${curW ? ' · Woche ' + esc(curW) : ''}</p><h2>${esc(nd.name)}</h2></div>
+      ${n ? `<button class="link next-more" type="button" data-act="next-toggle" data-id="${esc(nd.id)}" aria-expanded="${open}">${open ? 'Zuklappen' : n === 1 ? '1 Übung ansehen' : n + ' Übungen ansehen'}</button>` : ''}</div>
+    ${open ? `<ul class="ex-list">${nd.exercises.map((ex) => exLi(ex, p, nd)).join('')}</ul>` : `<p class="next-names">${esc(names.join(', '))}${n > 3 ? ` und ${n - 3} weitere` : ''}</p>`}
+    <div class="day-foot"><button class="btn primary big" type="button" data-act="start-day" data-plan="${p.id}" data-day="${nd.id}">${svgI('play', 18)} Training starten</button><button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${p.id}" data-day="${nd.id}">Heute überspringen</button></div>
+  </article>`;
 }
 function rpeSelect(id, val, attrs, rir) {
   const opts = rir ? [['', '–'], ['10', '0'], ['9', '1'], ['8', '2'], ['7', '3'], ['6', '4'], ['5', '5']] : RPE_OPTS.map((o) => [o, o ? fmt(+o) : '–']);
@@ -743,7 +742,7 @@ function viewSession() {
   const openDone = S.ui.openDone || {};
   return `${flash()}
   <section class="session-head">
-    <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h1>${esc(a.dayName)}</h1></div>
+    <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h2 class="big-h">${esc(a.dayName)}</h2></div>
     <div style="text-align:right"><span class="clock" id="elapsed">${fmtTime((Date.now() - a.startedAt) / 1000)}</span><p class="small muted num">${done}/${total} Sätze</p></div>
   </section>
   <div class="progress-line" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
@@ -875,13 +874,13 @@ function planGroups(p) {
 const SOURCE = { example: 'Beispielplan', import: 'Eingefügt', manual: 'Eigener Plan', claude: 'Von Claude', regeln: 'Nach deinen Angaben' };
 function viewPlan() {
   const p = curPlan();
-  if (!p) return `<section class="hero"><p class="eyebrow">Plan</p><h1>Noch kein Trainingsplan</h1></section>${startChoices()}`;
+  if (!p) return `<section class="hero"><h2>Noch kein Trainingsplan</h2></section>${startChoices()}`;
   const ed = S.ui.edit, c = S.ui.confirm;
   return `${flash()}${planSwitch(true)}
   <section class="plan-head">
     <div class="section-head"><div class="ph-top">${typeTag(p)}<span class="small muted">${SOURCE[p.source] || 'Plan'} · ${p.days.length} Tage</span></div>
       <button class="btn sm ${ed ? 'primary' : ''}" type="button" data-act="edit-toggle">${ed ? 'Fertig' : 'Bearbeiten'}</button></div>
-    ${ed ? `<h1>${esc(p.name)}</h1>
+    ${ed ? `<h2>${esc(p.name)}</h2>
             <article class="day ed-day${S.ui.editMeta ? ' open' : ''}"><button class="day-toggle" type="button" aria-expanded="${!!S.ui.editMeta}" data-act="ed-meta"><span><strong>Plan-Einstellungen</strong><small class="muted">Name, Zyklus, Intensität</small></span><span></span>${svgI('chev', 16)}</button>
             ${S.ui.editMeta ? `<div class="edit-ex ed-meta"><div class="row2"><label class="field">Name des Plans<input id="plan-name" value="${esc(p.name)}" data-bind="plan" data-f="name"></label>
             <label class="field">Trainingsart<select id="plan-type" data-bind="plan" data-f="type">${TYPES.map((t) => `<option value="${t.id}" ${t.id === p.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label></div>
@@ -891,7 +890,7 @@ function viewPlan() {
             <div class="field">Wiederholungen im Tank pro Woche: Zahl, Bereich wie 0-1 oder D für Deload (leer = Wert der Übung)<div class="rir-edit">${Array.from({ length: p.weeks || 6 }, (_, i) => { const raw = Array.isArray(p.rir) && p.rir[i] != null ? String(p.rir[i]) : ''; return `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" value="${esc(raw)}" data-bind="rir" data-i="${i}"></label>`; }).join('')}</div></div>
             <label class="check"><input type="checkbox" id="plan-repeat" ${p.repeat ? 'checked' : ''} data-bind="plan" data-f="repeat">Danach automatisch mit Zyklus 2 weitermachen</label></div>` : ''}</article>
             <p class="small muted">Tipp auf einen Tag, um ihn zu bearbeiten.</p>`
-      : `<h1>${esc(p.name)}</h1>${cycleBar(p)}
+      : `<h2>${esc(p.name)}</h2>${cycleBar(p)}
          ${p.summary ? `<p class="small muted">${esc(p.summary)}</p>` : ''}
          ${p.progression || rirRow(p) ? `<details class="plan-more"><summary>Steigerung & Zyklus</summary><div class="stack" style="padding-top:8px">${p.progression ? `<p class="small">${esc(p.progression)}</p>` : ''}${rirRow(p)}</div></details>` : ''}`}
   </section>
@@ -959,8 +958,7 @@ function viewCreate() {
         <button class="btn primary big" type="button" data-act="gen-rules" ${running ? 'disabled' : ''}>Plan erstellen</button>
         <button class="btn ghost" type="button" data-act="gen-run" ${running ? 'disabled' : ''}>Gleich von Claude anpassen lassen</button>
       </div>`;
-  return `<button class="btn ghost back" type="button" data-act="go" data-to="${S.plans.length ? 'plan' : 'training'}">← Zurück</button>
-  <section class="hero"><h1>Neuer Trainingsplan</h1>${S.plans.length ? '<p class="small">Du kannst mehrere Pläne gleichzeitig haben, z. B. einen für Kraft und einen für Hyrox.</p>' : ''}</section>
+  return `${S.plans.length ? '<p class="small muted">Du kannst mehrere Pläne gleichzeitig haben, z. B. einen für Kraft und einen für Hyrox.</p>' : ''}
   <div class="seg" role="group" aria-label="Art"><button type="button" aria-pressed="${tab === 'new'}" data-act="gen-tab" data-tab="new">Neu erstellen</button><button type="button" aria-pressed="${tab === 'import'}" data-act="gen-tab" data-tab="import">Plan einfügen</button></div>
   ${g && g.status === 'done' ? '' : body}
   ${status}
@@ -969,13 +967,13 @@ function viewCreate() {
 
 function viewHistory() {
   if (!S.workouts.length) {
-    return `<section class="hero"><p class="eyebrow">Verlauf</p><h1>Noch keine Einheiten</h1></section>
+    return `<section class="hero"><h2>Noch keine Einheiten</h2></section>
     <div class="panel empty"><p>Hier erscheinen deine abgeschlossenen Trainings mit allen Sätzen.</p>${S.plans.length ? '<button class="btn primary" type="button" data-act="go" data-to="training">Zum Training</button>' : ''}</div>`;
   }
   const groups = [];
   S.workouts.forEach((w) => { const k = weekStart(w.startedAt); let g = groups.find((x) => x.k === k); if (!g) { g = { k, items: [] }; groups.push(g); } g.items.push(w); });
   const c = S.ui.confirm, multi = S.plans.length > 1;
-  return `${flash()}<section class="hero"><p class="eyebrow">Verlauf</p><h1>${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}</h1></section>
+  return `${flash()}
   ${groups.map((g) => `
     <p class="week-label num">KW ${isoWeek(g.k)} · ${dateShort(g.k)} – ${dateShort(g.k + 6 * DAY)} · ${g.items.length}×</p>
     ${g.items.map((w) => {
@@ -1114,8 +1112,7 @@ function viewFeedback() {
   const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${w.deload ? '<span class="muted" style="display:block">Deload: weniger ist gewollt</span>' : dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
     : `<div class="tile"><b>${st.dist ? fmt(st.dist / 1000, 1) : fmt(st.sec / 60, 0)}</b><span>${st.dist ? 'Kilometer' : 'Minuten aktiv'}</span></div>`;
   return `${flash()}
-  <button class="btn ghost back" type="button" data-act="go" data-to="verlauf">← Verlauf</button>
-  <section class="hero"><p class="eyebrow">Auswertung · ${esc(w.dayName)} · ${esc(weekday(w.startedAt))}, ${dateShort(w.startedAt)}</p><h1>${esc(A.headline)}</h1></section>
+  <section class="hero"><p class="eyebrow">${esc(w.dayName)} · ${esc(weekday(w.startedAt))}, ${dateShort(w.startedAt)}</p><h2>${esc(A.headline)}</h2></section>
   <div class="tiles">
     <div class="tile"><b>${w.duration ? Math.round(w.duration / 60) : '–'}</b><span>Minuten</span></div>
     <div class="tile"><b>${st.sets}</b><span>Sätze</span></div>
@@ -1138,7 +1135,7 @@ function viewFeedback() {
     ${cw && cw.error ? `<p class="err">${esc(cw.error)}</p>` : ''}
     <button class="btn ${w.coach ? '' : 'primary'}" type="button" data-act="coach-run" data-id="${w.id}" style="justify-self:start" ${cw && cw.running ? 'disabled' : ''}>${cw && cw.running ? 'Warte auf Claude …' : w.coach ? 'Neues Feedback holen' : 'Feedback von Claude holen'}</button>
   </section>
-  <div class="btn-row"><button class="btn primary" type="button" data-act="go" data-to="training">Fertig</button><button class="btn" type="button" data-act="go" data-to="fortschritt">Fortschritt ansehen</button></div>`;
+  <div class="btn-row"><button class="btn primary" type="button" data-act="go" data-to="start">Fertig</button><button class="btn" type="button" data-act="go" data-to="fortschritt">Fortschritt ansehen</button></div>`;
 }
 async function runCoach(id) {
   const w = S.workouts.find((x) => x.id === id); if (!w) return;
@@ -1211,9 +1208,9 @@ function barChart(bars, fv, label, goal) {
 }
 function viewProgress() {
   if (!S.workouts.length) {
-    return `${flash()}<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Noch keine Daten</h1></section>
+    return `${flash()}<section class="hero"><h2>Noch keine Daten</h2></section>
     <div class="panel empty"><p>Nach deinem ersten Training siehst du hier Umfang pro Woche, deine Serie und wie sich jede Übung entwickelt.</p></div>
-    ${bodyPanel()}`;
+    <section class="panel links">${rowLink('body', 'Körper', 'Gewicht, Umfänge', 'koerper')}</section>`;
   }
   const now = weekStart(Date.now());
   const weeks = Array.from({ length: 8 }, (_, i) => ({ k: now - (7 - i) * 7 * DAY, v: 0, d: 0, n: 0 }));
@@ -1221,6 +1218,26 @@ function viewProgress() {
   const weekSet = new Set(S.workouts.map((w) => weekStart(w.startedAt)));
   let streak = 0, k = weekSet.has(now) ? now : now - 7 * DAY;
   while (weekSet.has(k)) { streak++; k -= 7 * DAY; }
+  const tired = fatigueNow().f, nt = MUSCLES.filter((m) => fatigueState(tired[m.id] || 0) === 'tired').length, last = S.workouts[0];
+  const anyVol = weeks.some((w) => w.v), anyDist = weeks.some((w) => w.d);
+  return `${flash()}
+  <div class="tiles">
+    <div class="tile"><b>${weeks[7].n}</b><span>Einheiten diese Woche</span></div>
+    <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
+    <div class="tile"><b>${S.workouts.length}</b><span>Einheiten gesamt</span></div>
+  </div>
+  ${anyVol ? `<section class="panel"><div class="section-head"><h3>Volumen pro Woche</h3><span class="small muted">kg × Wdh.</span></div>${barChart(weeks.map((w, i) => ({ v: w.v, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => (v >= 1000 ? fmt(v / 1000) + ' t' : fmt(v, 0)), 'Trainingsvolumen pro Woche')}</section>` : ''}
+  ${anyDist ? `<section class="panel"><div class="section-head"><h3>Strecke pro Woche</h3><span class="small muted">km</span></div>${barChart(weeks.map((w, i) => ({ v: w.d / 1000, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => fmt(v, 1), 'Strecke pro Woche')}</section>` : ''}
+  ${bodyCard()}
+  <section class="panel links">
+    ${rowLink('cal', 'Verlauf', `zuletzt ${weekday(last.startedAt)} ${dateShort(last.startedAt)}`, 'verlauf')}
+    ${rowLink('trend', 'Entwicklung pro Übung', '', 'uebung')}
+    ${rowLink('bars', 'Sätze pro Muskel', 'diese Woche', 'muskeln')}
+    ${rowLink('pulse', 'Erholung', nt ? `${nt} ${nt === 1 ? 'Muskel' : 'Muskeln'} müde` : 'alles bereit', 'erholung')}
+    ${bodyLatest('weight') ? '' : rowLink('body', 'Körper', 'Gewicht, Umfänge', 'koerper')}
+  </section>`;
+}
+function viewExercise() {
   const byEx = new Map();
   [...S.workouts].reverse().forEach((w) => (w.exercises || []).forEach((e) => {
     const mode = e.mode || 'kraft', key = e.name + '|' + mode;
@@ -1235,25 +1252,13 @@ function viewProgress() {
   const lb = cur && lowerBetter(cur.mode);
   const fy = !cur ? null : cur.mode === 'strecke' ? (v) => fmtTime(v) : cur.mode === 'zeit' ? (v) => fmtDur(v) : (v) => fmt(v, 0) + ' kg';
   const bestP = pts.reduce((b, p) => (!b || (lb ? p.y < b.y : p.y > b.y) ? p : b), null);
-  const anyVol = weeks.some((w) => w.v), anyDist = weeks.some((w) => w.d);
-  return `${flash()}<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Dranbleiben zahlt sich aus</h1></section>
-  <div class="tiles">
-    <div class="tile"><b>${weeks[7].n}</b><span>Einheiten diese Woche</span></div>
-    <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
-    <div class="tile"><b>${S.workouts.length}</b><span>Einheiten gesamt</span></div>
-  </div>
-  ${anyVol ? `<section class="panel"><div class="section-head"><h3>Volumen pro Woche</h3><span class="small muted">kg × Wdh.</span></div>${barChart(weeks.map((w, i) => ({ v: w.v, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => (v >= 1000 ? fmt(v / 1000) + ' t' : fmt(v, 0)), 'Trainingsvolumen pro Woche')}</section>` : ''}
-  ${anyDist ? `<section class="panel"><div class="section-head"><h3>Strecke pro Woche</h3><span class="small muted">km</span></div>${barChart(weeks.map((w, i) => ({ v: w.d / 1000, label: 'KW ' + isoWeek(w.k), cls: i === 7 ? 'now' : '' })), (v) => fmt(v, 1), 'Strecke pro Woche')}</section>` : ''}
-  <section class="panel">
-    <div class="section-head"><h3>Entwicklung pro Übung</h3><span class="small muted">${!cur ? '' : cur.mode === 'strecke' ? 'Pace pro km, niedriger ist besser' : cur.mode === 'zeit' ? 'längster Satz' : 'geschätztes 1RM'}</span></div>
+  return `<section class="panel">
+    <div class="section-head"><h3>${cur ? esc(cur.name) : 'Entwicklung pro Übung'}</h3><span class="small muted">${!cur ? '' : cur.mode === 'strecke' ? 'Pace pro km, niedriger ist besser' : cur.mode === 'zeit' ? 'längster Satz' : 'geschätztes 1RM'}</span></div>
     ${list.length ? `<label class="field">Übung<select id="prog-ex" data-bind="prog">${list.map((x) => { const key = x.name + '|' + x.mode; return `<option value="${esc(key)}" ${key === S.ui.progEx ? 'selected' : ''}>${esc(x.name)}</option>`; }).join('')}</select></label>
       ${pts.length >= 2 ? lineChart(pts, fy, 'Verlauf ' + cur.name) : '<p class="small muted">Ab zwei Einheiten mit dieser Übung siehst du hier eine Kurve.</p>'}
       ${bestP ? `<p class="small muted num">Bestwert ${esc(fy(bestP.y))} am ${dateShort(bestP.x)}</p>` : ''}
       ${allPts.length > pts.length ? '<p class="small muted">Deload-Einheiten zählen nicht in die Kurve.</p>' : ''}
       <ul class="pr-list">${allPts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${p.deload ? 'Deload' : esc(fy(p.y))}</span></li>`).join('')}</ul>`
       : '<p class="small muted">Trag Werte ein, damit hier deine Entwicklung erscheint.</p>'}
-  </section>
-  ${bodyPanel()}
-  ${musclePanel()}
-  ${recoveryPanel()}`;
+  </section>`;
 }

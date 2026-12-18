@@ -93,6 +93,13 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+  dumb: '<svg viewBox="0 0 24 24"><path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/></svg>',
+  apple: '<svg viewBox="0 0 24 24"><path d="M12 7.5c0-2.2 1.2-3.8 3.2-4.5"/><path d="M12 8.2c-1.2-.8-2.6-1.2-4-1.2C5.3 7 4 9.6 4 12.6 4 16.8 6.9 21 9.6 21c1.1 0 1.5-.5 2.4-.5s1.3.5 2.4.5c2.7 0 5.6-4.2 5.6-8.4C20 9.6 18.7 7 16 7c-1.4 0-2.8.4-4 1.2z"/></svg>',
+  trend: '<svg viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></svg>',
+  plan: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>',
+  body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5.500" r="2.500"/><path d="M6 10.500h12M9.500 10.500v10M14.500 10.500v10M9.500 15h5"/></svg>',
+  bars: '<svg viewBox="0 0 24 24"><path d="M5 19v-7M12 19V5M19 19v-10"/></svg>',
+  pulse: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.500-6 4 12 2.500-6h5"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>'
 };
 const svgI = (name, size) => ICON[name].replace('<svg', `<svg width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);

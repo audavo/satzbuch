@@ -62,7 +62,7 @@ function bodyPanel() {
   if (S.ui.bodyEdit) return bodyForm();
   const add = '<button class="btn" type="button" data-act="body-new">Messen</button>';
   if (!S.body.length) {
-    return `<section class="panel"><div class="section-head"><h3>Körper</h3>${add}</div>
+    return `<section class="panel"><div class="section-head"><h3>Gewicht und Umfänge</h3>${add}</div>
       <p class="small muted">Trag Gewicht und Umfänge ein, zum Beispiel alle zwei bis vier Wochen. Dann siehst du hier, wie sich dein Körper verändert.</p></section>`;
   }
   const used = BODY_FIELDS.filter((f) => bodyLatest(f.id));
@@ -74,7 +74,7 @@ function bodyPanel() {
   const days = Math.floor((Date.now() - S.body[0].at) / DAY);
   const tiles = used.slice(0, 3).map((x) => `<div class="tile"><b>${esc(fmt(bodyLatest(x.id)[x.id], 1))}</b><span>${esc(x.short || x.label)} (${x.unit})</span></div>`).join('');
   return `<section class="panel">
-    <div class="section-head"><h3>Körper</h3>${add}</div>
+    <div class="section-head"><h3>Gewicht und Umfänge</h3>${add}</div>
     ${days >= BODY_REMIND_DAYS ? `<p class="small body-remind">Deine letzte Messung ist ${days} Tage her. Zeit für eine neue.</p>` : ''}
     <div class="tiles">${tiles}</div>
     <label class="field">Maß<select id="body-field" data-bind="bodyf">${used.map((x) => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>

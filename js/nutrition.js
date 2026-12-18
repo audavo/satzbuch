@@ -447,24 +447,39 @@ function viewNutDay() {
   const k = S.ui.nutDate, day = dayData(k), g = goals(), tot = sumEntries(day.entries), today = dayKey(Date.now());
   const left = g.kcal - tot.kcal;
   const cups = Math.max(1, Math.ceil(g.water / 250)), full = Math.floor(day.water / 250);
+  const quick = mealNow();
   return `
-  <section class="date-nav">
-    <button class="icon-btn" type="button" data-act="nut-day" data-dir="-1" aria-label="Vorheriger Tag">${ICON.back}</button>
-    <h2>${esc(dateLabel(k))}</h2>
-    <button class="icon-btn" type="button" data-act="nut-day" data-dir="1" aria-label="Nächster Tag" ${k >= today ? 'disabled' : ''}>${ICON.chev}</button>
-  </section>
+  ${nutStrip(k, g, today)}
   ${k !== today ? '<button class="link center" type="button" data-act="nut-today">Zu heute springen</button>' : ''}
-  <section class="panel">
-    <div class="kcal-row"><div><b class="kcal-big num">${fmt(Math.abs(left), 0)}</b> <span class="muted">kcal ${left >= 0 ? 'übrig' : 'drüber'}</span></div><span class="small muted num">${fmt(tot.kcal, 0)} / ${fmt(g.kcal, 0)}</span></div>
-    <div class="bar-track thick"><span class="${left < 0 ? 'over' : ''}" style="width:${Math.min(100, (tot.kcal / g.kcal) * 100)}%"></span></div>
+  <section class="panel nut-sum">
+    <div class="nut-ring"><span><b class="num">${fmt(tot.kcal, 0)}</b><small>gegessen</small></span>
+      ${ring(132, tot.kcal / g.kcal, 11, kcalState(Object.assign({ n: day.entries.length }, tot), g) === 'high' ? 'warn' : 'good', `<b class="num">${fmt(Math.abs(left), 0)}</b><small>kcal ${left >= 0 ? 'übrig' : 'drüber'}</small>`)}
+      <span><b class="num">${fmt(g.kcal, 0)}</b><small>Ziel</small></span></div>
     <div class="macros">${macroBar('Eiweiß', tot.protein, g.protein)}${macroBar('Kohlenhydrate', tot.carbs, g.carbs)}${macroBar('Fett', tot.fat, g.fat)}</div>
-    <div class="water-row"><span class="small"><strong>Wasser</strong> <span class="muted num">${fmt(day.water / 1000, 2)} / ${fmt(g.water / 1000, 1)} l</span></span>
-      <div class="cups" aria-hidden="true">${Array.from({ length: Math.max(cups, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}"></span>`).join('')}</div>
-      <div class="btn-row"><button class="btn sm" type="button" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" type="button" data-act="water" data-ml="500">+ 500 ml</button>${day.water > 0 ? '<button class="btn sm ghost" type="button" data-act="water" data-ml="-250">− 250</button>' : ''}</div></div>
     ${S.ui.goalEdit ? '' : `<button class="link" type="button" data-act="goal-edit" style="justify-self:start">${g.isDefault ? 'Standardziele · eigene Ziele berechnen' : 'Ziele anpassen'}</button>`}
   </section>
   ${S.ui.goalEdit ? viewGoals() : ''}
-  ${MEALS.map((m) => mealSection(m, day)).join('')}`;
+  <section class="panel meals">${MEALS.map((m) => mealSection(m, day)).join('')}</section>
+  <div class="duo one">${tileBtn('barcode', 'Barcode scannen', 'für ' + quick.label, `data-act="quick-scan" data-meal="${quick.id}"`)}</div>
+  <section class="panel">
+    <div class="section-head"><h3>Wasser</h3><span class="small muted num">${fmt(day.water / 1000, 2)} / ${fmt(g.water / 1000, 1)} l</span></div>
+    <div class="cups" aria-hidden="true">${Array.from({ length: Math.max(cups, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="btn-row"><button class="btn sm" type="button" data-act="water" data-ml="250">+ 250 ml</button><button class="btn sm" type="button" data-act="water" data-ml="500">+ 500 ml</button>${day.water > 0 ? '<button class="btn sm ghost" type="button" data-act="water" data-ml="-250">− 250</button>' : ''}</div>
+  </section>`;
+}
+/* Mahlzeit passend zur Uhrzeit, für den schnellen Scan */
+function mealNow() { const h = new Date().getHours(), id = h < 11 ? 'fruehstueck' : h < 15 ? 'mittag' : h < 17 ? 'snack' : h < 22 ? 'abend' : 'snack'; return MEALS.find((m) => m.id === id); }
+/* Woche des gewählten Tages: Ring = Anteil am Kalorienziel */
+function nutStrip(k, g, today) {
+  const first = dayKey(weekStart(keyToDate(k).getTime()));
+  const cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((label, i) => {
+    const key = shiftKey(first, i), v = daySum(key), long = keyToDate(key).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<li><button class="ws-cell${key === k ? ' today' : ''}" type="button" data-act="nut-goto" data-k="${key}" ${key > today ? 'disabled' : ''} ${key === k ? 'aria-current="date"' : ''} aria-label="${esc(long)}: ${v.n ? fmt(v.kcal, 0) + ' kcal' : 'nichts erfasst'}">${ring(34, v.kcal / g.kcal, 4, kcalState(v, g) === 'high' ? 'warn' : 'good')}<span class="ws-day" aria-hidden="true">${label}</span></button></li>`;
+  }).join('');
+  return `<section class="week-strip nut" aria-label="Tag auswählen">
+    <div class="date-nav"><button class="icon-btn" type="button" data-act="nut-day" data-dir="-1" aria-label="Vorheriger Tag">${ICON.back}</button><h2>${esc(dateLabel(k))}</h2><button class="icon-btn" type="button" data-act="nut-day" data-dir="1" aria-label="Nächster Tag" ${k >= today ? 'disabled' : ''}>${ICON.chev}</button></div>
+    <ol class="ws-days">${cells}</ol>
+  </section>`;
 }
 
 /* ---------- week & month overview ---------- */

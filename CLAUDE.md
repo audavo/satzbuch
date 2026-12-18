@@ -48,7 +48,8 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause erkennen |
 | `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
 | `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
-| `js/body.js` | Körpermaße und Gewicht im Fortschritt (`bodyPanel`) |
+| `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
+| `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
 Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
@@ -61,11 +62,12 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 - **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`.
 - **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
 - Nach Datenänderungen `save()` und dann `render()` aufrufen.
-- **Navigation:** `go(view)` setzt auch den Hash in der Adresse, darüber funktioniert „Zurück“. `erstellen` und `auswertung` sind Unteransichten ohne eigenen Reiter.
+- **Navigation:** `go(view)` setzt auch den Hash in der Adresse, darüber funktioniert „Zurück“. Unten gibt es vier Bereiche: Start, Training, Ernährung, Fortschritt. Alles andere sind Unterseiten mit Zurück-Knopf.
+- **Neue Ansicht = zwei Einträge:** `VIEWS` in `main.js` und `PAGES` in `home.js` (Titel, zugehöriger Bereich `nav`, bei Unterseiten `up`). Der Titel steht in der Titelzeile als `<h1>`, in den Ansichten selbst also nur `<h2>` und `<h3>`. `go()` merkt sich in `S.ui.back`, woher man kam, `backTarget()` führt dorthin zurück.
 - **Meldungen nach einer Aktion:** `S.ui.flash = '…'` setzen. `flash()` zeigt sie einmal, aber nur in Ansichten, die `flash()` einbauen.
 - **Übungsvorschläge beim Tippen:** `data-ac="ex"` am Eingabefeld genügt, den Rest macht `acShow()`.
 - **Bearbeiten** läuft je nach Ansicht anders: Der Plan wird direkt geändert, immer nur ein Tag und eine Übung offen (`S.ui.editDay`, `S.ui.editEx`). Ein gespeichertes Training wird als Entwurf in `S.ui.hed` geändert und erst mit „Speichern“ übernommen.
-- Farben nur über die CSS-Variablen in `:root`. Standard ist die dunkle Palette aus dem Farbkonzept: Hintergrund `#11141A`, Flächen `#1A202C`, Kobaltblau `#3B82F6` für Aktives (laufende Übung, Pause, Tabs), Smaragdgrün `#10B981` für Erledigtes, Amber `#F59E0B` (`--signal`) für Pausenende, Grau `#94A3B8` für Nebentext. Auf farbigen Flächen steht Text in `--accent-fg`, `--good-fg`, `--bad-fg` oder `--signal-fg`, nie fest `#fff`, sonst ist er im dunklen Modus kaum lesbar. Alle Paare haben mindestens 4,5:1 Kontrast.
+- Farben nur über die CSS-Variablen in `:root`. Standard ist die dunkle Palette aus dem Farbkonzept: Hintergrund `#11141A`, Flächen `#1A202C`, Kobaltblau `#3B82F6` für Aktives (laufende Übung, Pause, Tabs), Smaragdgrün `#10B981` für Erledigtes, Amber `#F59E0B` (`--signal`) für Pausenende, Grau `#94A3B8` für Nebentext. Blaue Schrift nimmt `--accent-text`, Flächen und Ringe `--accent`. Karten haben den Rand `--card-line` (im dunklen Modus unsichtbar). Auf farbigen Flächen steht Text in `--accent-fg`, `--good-fg`, `--bad-fg` oder `--signal-fg`, nie fest `#fff`, sonst ist er im dunklen Modus kaum lesbar. Alle Paare haben mindestens 4,5:1 Kontrast.
 - **Darstellung:** `data-theme` an `<html>` ist `dark` (Standard), `light` oder `auto`. Gesetzt vor dem ersten Zeichnen im Kopf von `index.html`, gewählt unter „Daten & Backup“, gespeichert pro Gerät unter `satzbuch.theme` (nicht im Backup).
 
 ### Daten
@@ -121,10 +123,12 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
 - **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
 - **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
-- **Wochenleiste (`weekStrip`):** oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
+- **Startseite (`viewStart`):** Übersicht, die beim Öffnen erscheint. Läuft ein Training, öffnet die App direkt das Training. Der runde Knopf startet den nächsten Tag sofort. Gibt es vorher etwas zu entscheiden (Trainingspause, müde Muskeln, Zyklus zu Ende, `startHint`), führt er stattdessen ins Training, damit der Hinweis nicht übergangen wird.
+- **Wochenleiste (`weekStrip`):** auf der Startseite und oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
 - **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
 - **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
-- **Fortschritt:** Diagramme stehen oben, „Sätze pro Muskel“ und „Erholung jetzt“ unten (Wunsch der Nutzer).
+- **Fortschritt:** Diagramme stehen oben (Wunsch der Nutzer), darunter Körper und die Links zu Verlauf, Entwicklung pro Übung, Sätze pro Muskel und Erholung.
+- **Ernährung:** Die Ringe in der Wochenleiste zeigen den Anteil am Kalorienziel, ab 10 % darüber in Amber. „Barcode scannen“ trägt in die Mahlzeit ein, die zur Uhrzeit passt (`mealNow`), der Name steht auf dem Knopf.
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl hängt an der Trainingszeit (`COUNT_BY_MIN`). Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nicht automatisch in den Plan gesetzt, wenn es eine leichtere Übung gibt). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
 
@@ -179,6 +183,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.6.0 | v12 | Trainingstag überspringen, Körpermaße, Plan ohne Claude, klarere Training-Ansicht, neues Farbkonzept mit Dunkel/Hell |
 | 2.6.1 | v13 | Datumsfelder auf dem iPhone, kurze Strecken in km, „Nächstes Mal“ rechnet mit der richtigen Woche |
 | 2.7.0 | v14 | Wochenleiste im Training |
+| 2.8.0 | v15 | Neue Startseite, vier statt fünf Bereiche unten, aufgeräumte Seiten für Training, Ernährung und Fortschritt |
 
 ## Offene Punkte
 

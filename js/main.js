@@ -1,17 +1,17 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.7.0';
-const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
+const APP_VERSION = '2.8.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery };
 function render() {
-  const fn = VIEWS[S.view] || viewTraining;
+  const fn = VIEWS[S.view] || viewStart;
   app.innerHTML = fn();
-  const navView = S.view === 'erstellen' ? 'plan' : S.view === 'auswertung' ? 'verlauf' : S.view;
-  document.querySelectorAll('[data-nav]').forEach((b) => { if (b.dataset.nav === navView) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  renderRest(); renderSheet(); renderEntry();
+  renderHead(); renderRest(); renderSheet(); renderEntry();
 }
-function go(view) {
+function go(view, isBack) {
   if (S.view !== view) {
+    // merken, woher man auf eine Unterseite kam, damit „Zurück“ dorthin führt
+    if (!isBack && PAGES[view] && PAGES[view].up) S.ui.back = Object.assign({}, S.ui.back, { [view]: S.view });
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
     S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.bodyEdit = null; window.scrollTo(0, 0);
@@ -67,6 +67,10 @@ document.addEventListener('click', (ev) => {
   const p = curPlan();
   switch (a) {
     case 'go': go(ds.to); break;
+    case 'back': go(backTarget(), true); break;
+    case 'nut-open': S.ui.nutDate = dayKey(Date.now()); S.ui.nutView = 'tag'; go('ernaehrung'); break;
+    case 'next-toggle': S.ui.nextOpen = S.ui.nextOpen === ds.id ? null : ds.id; render(); break;
+    case 'quick-scan': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = { meal: ds.meal, step: 'menu' }; render(); startLiveScan(); break;
     case 'go-create': S.ui.tab = ds.tab || 'new'; if (S.gen && S.gen.status !== 'running') S.gen = null; go('erstellen'); break;
     case 'gen-tab': S.ui.tab = ds.tab; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break;
     case 'set-type': { const t = typeOf(ds.val); S.form.type = t.id; S.form.goal = t.goals[0].id; const eq = TYPE_EQUIP[t.id] || []; if (eq.length && !eq.includes(S.form.equipment)) S.form.equipment = eq[0]; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break; }
@@ -546,7 +550,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== S.view) { S.view = h; S.ui.confirm = null; S.ui.exs = null; render(); } });
 // Über Nacht offen gelassen: Wochenleiste und Datum auf den neuen Tag bringen
 let shownDay = dayKey(Date.now());
-document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { shownDay = k; if (S.view === 'training' && !S.active) render(); } });
+document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { if (S.ui.nutDate === shownDay) S.ui.nutDate = k; shownDay = k; if (S.view === 'start' || (S.view === 'training' && !S.active)) render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !wakeLock) requestWake(); });
 (function boot() {
   applyData(lsRead());
@@ -557,7 +561,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
   if (!Array.isArray(S.form.focus)) S.form.focus = [];
   const h0 = (location.hash || '').slice(1);
-  S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : 'training';
+  S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : S.active ? 'training' : 'start'; // laufendes Training geht vor
   render();
   setInterval(tick, 500);
 })();
