@@ -14,7 +14,7 @@ function go(view) {
   if (S.view !== view) {
     stopLiveScan();
     if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort();
-    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; window.scrollTo(0, 0);
+    S.view = view; S.ui.confirm = null; S.ui.nutAdd = null; S.ui.goalEdit = false; S.ui.exs = null; S.ui.skipped = null; S.ui.bodyEdit = null; window.scrollTo(0, 0);
   }
   try { if (location.hash !== '#' + view) location.hash = view; } catch (e) { /* hash not available */ }
   render();
@@ -88,6 +88,12 @@ document.addEventListener('click', (ev) => {
     case 'start-day': S.ui.skipped = null; startWorkout(ds.plan, ds.day); break;
     case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); save(); render(); window.scrollTo(0, 0); break; }
     case 'skip-undo': undoSkip(); save(); render(); break;
+    case 'body-new': bodyOpen(null); render(); scrollToOpen('.body-form'); break;
+    case 'body-edit': bodyOpen(ds.id); render(); scrollToOpen('.body-form'); break;
+    case 'body-cancel': S.ui.bodyEdit = null; S.ui.confirm = null; render(); break;
+    case 'body-save': if (bodySave()) { S.ui.flash = 'Messung gespeichert.'; save(); } render(); break;
+    case 'body-del-ask': S.ui.confirm = { kind: 'body-del' }; render(); break;
+    case 'body-del': S.ui.confirm = null; bodyDelete(ds.id); save(); render(); break;
     case 'gap-week': {
       const p = planById(ds.plan); if (!p) break;
       const last = S.workouts.find((w) => w.planId === p.id);
@@ -352,6 +358,8 @@ function onBind(ev) {
   else if (kind === 'goal') { if (S.ui.goalDraft) S.ui.goalDraft[ds.f] = v; }
   else if (kind === 'foodq') { S.ui.foodQuery = v; refreshFoodResults(); }
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
+  else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }
+  else if (kind === 'bodyf') { if (ev.type === 'change') { S.ui.bodyField = v; render(); } }
   else if (kind === 'exnote') {
     const x = S.ui.exs; if (!x) return;
     const k = exSlug(x.name), t = String(v);

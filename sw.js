@@ -4,7 +4,7 @@
    the page reloads once when it takes over. */
 const CACHE = 'satzbuch-v12';
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/training.js', 'js/nutrition.js', 'js/main.js',
+  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/training.js', 'js/nutrition.js', 'js/body.js', 'js/main.js',
   'vendor/zxing.min.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];

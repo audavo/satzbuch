@@ -1160,8 +1160,9 @@ function barChart(bars, fv, label, goal) {
 }
 function viewProgress() {
   if (!S.workouts.length) {
-    return `<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Noch keine Daten</h1></section>
-    <div class="panel empty"><p>Nach deinem ersten Training siehst du hier Umfang pro Woche, deine Serie und wie sich jede Übung entwickelt.</p></div>`;
+    return `${flash()}<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Noch keine Daten</h1></section>
+    <div class="panel empty"><p>Nach deinem ersten Training siehst du hier Umfang pro Woche, deine Serie und wie sich jede Übung entwickelt.</p></div>
+    ${bodyPanel()}`;
   }
   const now = weekStart(Date.now());
   const weeks = Array.from({ length: 8 }, (_, i) => ({ k: now - (7 - i) * 7 * DAY, v: 0, d: 0, n: 0 }));
@@ -1184,7 +1185,7 @@ function viewProgress() {
   const fy = !cur ? null : cur.mode === 'strecke' ? (v) => fmtTime(v) : cur.mode === 'zeit' ? (v) => fmtDur(v) : (v) => fmt(v, 0) + ' kg';
   const bestP = pts.reduce((b, p) => (!b || (lb ? p.y < b.y : p.y > b.y) ? p : b), null);
   const anyVol = weeks.some((w) => w.v), anyDist = weeks.some((w) => w.d);
-  return `<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Dranbleiben zahlt sich aus</h1></section>
+  return `${flash()}<section class="hero"><p class="eyebrow">Fortschritt</p><h1>Dranbleiben zahlt sich aus</h1></section>
   <div class="tiles">
     <div class="tile"><b>${weeks[7].n}</b><span>Einheiten diese Woche</span></div>
     <div class="tile"><b>${streak}</b><span>${streak === 1 ? 'Woche' : 'Wochen'} in Folge</span></div>
@@ -1201,6 +1202,7 @@ function viewProgress() {
       <ul class="pr-list">${allPts.slice(-6).reverse().map((p) => `<li><span>${esc(weekday(p.x))}, ${dateShort(p.x)}</span><span>${esc(setsText(p.sets.slice(0, 3), cur.mode))}</span><span class="muted">${p.deload ? 'Deload' : esc(fy(p.y))}</span></li>`).join('')}</ul>`
       : '<p class="small muted">Trag Werte ein, damit hier deine Entwicklung erscheint.</p>'}
   </section>
+  ${bodyPanel()}
   ${musclePanel()}
   ${recoveryPanel()}`;
 }

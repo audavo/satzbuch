@@ -137,7 +137,7 @@ const RPE_OPTS = ['', '5', '6', '7', '8', '9', '10'];
 const S = {
   profile: null, plans: [], sel: null, workouts: [], active: null,
   nut: { days: {}, foods: {}, goals: null },
-  exinfo: {}, exnotes: {}, exset: {},
+  exinfo: {}, exnotes: {}, exset: {}, body: [],
   view: 'training',
   form: { type: 'bodybuilding', goal: 'muskel', level: 'leicht', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '', importText: '' },
   ui: { tab: 'new', edit: false, confirm: null, openHist: null, openDays: {}, progEx: null, newEx: '', nutDate: dayKey(Date.now()), nutView: 'tag', nutWeek: weekStart(Date.now()), nutMonth: null, nutAdd: null, goalEdit: false, goalDraft: null, foodQuery: '' },
@@ -149,7 +149,7 @@ let restT = null; // {end, total, label}
 
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
-function dataPayload() { return { profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset }; }
+function dataPayload() { return { profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
 function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } }
 let saveTimer = null;
@@ -175,6 +175,8 @@ function applyData(d) {
   S.exset = d.exset && typeof d.exset === 'object' ? d.exset : {};
   S.workouts = Array.isArray(d.workouts) ? d.workouts.slice() : [];
   sortWorkouts();
+  S.body = Array.isArray(d.body) ? d.body.filter((e) => e && e.at).slice() : [];
+  S.body.sort((a, b) => b.at - a.at);
 }
 function sortWorkouts() { S.workouts.sort((a, b) => b.startedAt - a.startedAt); }
 
