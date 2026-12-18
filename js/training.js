@@ -208,7 +208,6 @@ function cyclePos(p, ts) {
   return { cycle: Math.floor((abs - 1) / n) + 1, week: ((abs - 1) % n) + 1, abs };
 }
 const planWeek = (p) => cyclePos(p).week;
-function cycleWeekRange(p) { const s = planStart(p) + (cyclePos(p).abs - 1) * 7 * DAY; return { start: s, end: s + 7 * DAY }; }
 function parseRir(v) {
   if (v == null || v === '') return null;
   const s = String(v).trim().toLowerCase().replace(/,/g, '.');
@@ -663,23 +662,41 @@ function viewWelcome() {
     <p>Ein paar Fragen, und du hast einen Plan für dein Ziel. Im Training trägst du Sätze, Gewicht, Zeit oder Strecke ein, und die App sagt dir, was du beim nächsten Mal anpeilen solltest.</p></section>
   ${startChoices()}`;
 }
+/* Wochenleiste: Montag bis Sonntag, alle Pläne. Tage ohne Training bleiben neutral, es gibt kein „verpasst“. */
+function weekStrip() {
+  const now = new Date(), today = dayKey(now.getTime()), first = dayKey(weekStart(now.getTime()));
+  const cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((label, i) => {
+    const key = shiftKey(first, i), w = S.workouts.find((x) => dayKey(x.startedAt) === key);
+    const long = keyToDate(key).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    const inner = `<span class="ws-dot">${w ? ICON.check : ''}</span><span class="ws-day" aria-hidden="true">${label}</span>`;
+    const cls = `ws-cell${w ? ' done' : ''}${key === today ? ' today' : ''}`;
+    return `<li${key === today ? ' aria-current="date"' : ''}>${w
+      ? `<button class="${cls}" type="button" data-act="week-open" data-id="${esc(w.id)}" aria-label="${esc(long)}: ${esc(w.dayName)}, im Verlauf ansehen">${inner}</button>`
+      : `<span class="${cls}">${inner}<span class="sr">${esc(long)}: kein Training</span></span>`}</li>`;
+  }).join('');
+  const date = `${weekday(now)}, ${now.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
+  return `<section class="week-strip" aria-label="Diese Woche">
+    <div class="ws-head"><h1>Training</h1><button class="ws-date" type="button" data-act="go" data-to="verlauf" aria-label="Heute ${esc(date)}. Verlauf öffnen"><span class="num">Heute, ${esc(date)}</span>${svgI('cal', 20)}</button></div>
+    <ol class="ws-days">${cells}</ol>
+  </section>`;
+}
 function viewTraining() {
   if (S.active) return viewSession();
   const p = curPlan();
   if (!p) return viewWelcome();
-  const nd = nextDay(p), range = cycleWeekRange(p);
+  const nd = nextDay(p), monday = weekStart(Date.now());
   const mine = S.workouts.filter((w) => w.planId === p.id);
-  const thisWeek = mine.filter((w) => w.startedAt >= range.start && w.startedAt < range.end).length;
+  const thisWeek = mine.filter((w) => weekStart(w.startedAt) === monday).length; // Kalenderwoche wie in der Wochenleiste
   const last = mine[0];
   const over = !p.repeat && planWeek(p) > (p.weeks || 6);
   const ph = phaseOf(p, planWeek(p));
   const labels = weekLabels(p), curW = nd && nd.week ? nd.week : '';
   const weekDays = labels.length && curW ? p.days.filter((d) => d.week === curW) : p.days;
   const others = p.days.filter((d) => !nd || d.id !== nd.id);
-  return `${flash()}${planSwitch(false)}
+  return `${flash()}${weekStrip()}${planSwitch(false)}
   <section class="plan-head">
     <div class="ph-top">${typeTag(p)}<span class="small muted num">Diese Woche ${thisWeek}/${weekDays.length}${last ? ` · zuletzt ${esc(weekday(last.startedAt))} ${dateShort(last.startedAt)}` : ''}</span></div>
-    <h1>${esc(p.name)}</h1>
+    <h2>${esc(p.name)}</h2>
     ${cycleBar(p)}
     ${ph ? `<p class="phase-note"><strong>${esc(ph.name)}:</strong> ${esc(ph.text)}</p>` : ''}
   </section>

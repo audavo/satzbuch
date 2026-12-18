@@ -121,6 +121,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
 - **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
 - **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
+- **Wochenleiste (`weekStrip`):** oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
 - **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
 - **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
 - **Fortschritt:** Diagramme stehen oben, „Sätze pro Muskel“ und „Erholung jetzt“ unten (Wunsch der Nutzer).
@@ -177,12 +178,18 @@ git config user.email audavo@users.noreply.github.com
 | 2.5.1 | v11 | Deload nicht mehr als Rückschritt |
 | 2.6.0 | v12 | Trainingstag überspringen, Körpermaße, Plan ohne Claude, klarere Training-Ansicht, neues Farbkonzept mit Dunkel/Hell |
 | 2.6.1 | v13 | Datumsfelder auf dem iPhone, kurze Strecken in km, „Nächstes Mal“ rechnet mit der richtigen Woche |
+| 2.7.0 | v14 | Wochenleiste im Training |
 
 ## Offene Punkte
 
 ### Bekannte Fehler
 
-Zurzeit keine bekannt.
+Alle in `suggestion()`, mit Beispielen nachgerechnet am 18.12.2026. Änderung mit dem Betreiber abstimmen:
+
+- **Bereiche bis 15 Wdh. steigern nie das Gewicht.** `e1rm()` kappt Wiederholungen plus Tank bei 15. Bei 10–15 oder 12–15 bleibt der Vorschlag damit immer im Bereich, auch nach 25 Wiederholungen.
+- **Nur der beste Satz zählt.** 80 kg × 10/7/5 bei Ziel 6–10 führt zu 87,5 kg.
+- **Ein schlechter Tag** (5/5/4 nach 9/9/8) senkt sofort von 80 auf 72,5 kg.
+- **Kein Stillstand erkannt, keine Pause berücksichtigt:** Nach drei gleichen Einheiten kommt kein anderer Vorschlag, nach fünf Wochen ohne die Übung wird trotzdem gesteigert.
 
 ### Technische Schulden
 

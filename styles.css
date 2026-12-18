@@ -456,7 +456,7 @@ body.sheet-open { overflow: hidden; }
 .tdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tc, var(--accent)); margin-right: 7px; vertical-align: 1px; flex: none; }
 .type-tag { display: inline-flex; align-items: center; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tc); background: color-mix(in srgb, var(--tc) 13%, transparent); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 .ph-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.plan-head h1 { font-size: 1.65rem; }
+.plan-head h1, .plan-head h2 { font-size: 1.65rem; }
 
 .plan-switch { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; padding-block: 2px; }
 .plan-switch::-webkit-scrollbar { display: none; }
@@ -537,7 +537,7 @@ body.sheet-open { overflow: hidden; }
 @media (max-width: 420px) {
   .goal-grid.three { grid-template-columns: 1fr; }
   .day-fields.wide { grid-template-columns: minmax(0, 1fr) 8.2rem; }
-  .plan-head h1 { font-size: 1.5rem; }
+  .plan-head h1, .plan-head h2 { font-size: 1.5rem; }
 }
 
 /* Belastung: Erholungs-Hinweis, Pause, Muskeln pro Woche */
@@ -645,3 +645,18 @@ body.sheet-open { overflow: hidden; }
 .restbar.over .restbar-fill { background: var(--signal-fg); opacity: 0.35; }
 @keyframes rest-pulse { 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .restbar.over .restbar-inner { animation: none; } }
+
+/* Wochenleiste im Training */
+.week-strip { display: flex; flex-direction: column; gap: 10px; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-date { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: transparent; padding: 0; color: var(--muted); font-size: 0.88rem; }
+.ws-date svg { color: var(--accent); flex: none; }
+.ws-days { list-style: none; margin: 0; padding: 12px 6px 10px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.ws-cell { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; }
+.ws-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 2px solid var(--line); color: var(--good-fg); }
+.ws-dot svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ws-cell.today .ws-dot { border-color: var(--accent); }
+.ws-cell.done .ws-dot { background: var(--good); border-color: var(--good); }
+.ws-day { font-size: 0.74rem; font-weight: 600; color: var(--muted); padding: 1px 7px; border-radius: 999px; }
+.ws-cell.today .ws-day { background: var(--accent); color: var(--accent-fg); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

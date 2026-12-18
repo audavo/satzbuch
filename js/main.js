@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.7.0';
 const VIEWS = { training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback };
 function render() {
   const fn = VIEWS[S.view] || viewTraining;
@@ -94,6 +94,7 @@ document.addEventListener('click', (ev) => {
     }
     case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
     case 'start-day': S.ui.skipped = null; startWorkout(ds.plan, ds.day); break;
+    case 'week-open': S.ui.openHist = ds.id; S.ui.hed = null; go('verlauf'); scrollToOpen('.hist-head[aria-expanded="true"]'); break;
     case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); save(); render(); window.scrollTo(0, 0); break; }
     case 'skip-undo': undoSkip(); save(); render(); break;
     case 'body-new': bodyOpen(null); render(); scrollToOpen('.body-form'); break;
@@ -543,6 +544,9 @@ function renderData() {
 /* ---------- boot ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* not supported */ }
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== S.view) { S.view = h; S.ui.confirm = null; S.ui.exs = null; render(); } });
+// Über Nacht offen gelassen: Wochenleiste und Datum auf den neuen Tag bringen
+let shownDay = dayKey(Date.now());
+document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { shownDay = k; if (S.view === 'training' && !S.active) render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !wakeLock) requestWake(); });
 (function boot() {
   applyData(lsRead());
