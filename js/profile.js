@@ -78,7 +78,7 @@ function meCard() {
   if (d) {
     return `<section class="panel"><h3>Dein Name</h3>
       <label class="field">Name<input id="me-name" autocomplete="off" maxlength="40" placeholder="Wie sollen wir dich nennen?" value="${esc(d.name)}" data-bind="me" data-f="name"></label>
-      <p class="small muted">Der Name bleibt auf diesem Gerät.</p>
+      ${ACC ? '' : '<p class="small muted">Der Name bleibt auf diesem Gerät.</p>'}
       <div class="btn-row"><button class="btn primary" type="button" data-act="me-save">Speichern</button><button class="btn" type="button" data-act="me-cancel">Abbrechen</button></div></section>`;
   }
   const n = S.workouts.length, first = n ? S.workouts[n - 1].startedAt : null, now = new Date();
@@ -139,6 +139,6 @@ function bodyFacts() {
 }
 function viewProfile() {
   return `${meCard()}${trainCard()}${nutCard()}${bodyFacts()}
-  <section class="panel links">${rowLink('cal', 'Verlauf', S.workouts.length ? `${S.workouts.length} Trainings` : '', 'verlauf')}
+  <section class="panel links">${accRow()}${rowLink('cal', 'Verlauf', S.workouts.length ? `${S.workouts.length} Trainings` : '', 'verlauf')}
     <button class="row-link" type="button" data-act="data-open">${svgI('set', 24)}<strong>Einstellungen und Backup</strong>${svgI('chev', 16)}</button></section>`;
 }

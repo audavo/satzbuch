@@ -16,12 +16,15 @@ Adresse: https://audavo.github.io/satzbuch/
 | `js/load.js` | Belastung über alle Pläne: Erholung pro Muskel, Sätze pro Woche, Pause erkennen |
 | `js/training.js` | Pläne, Zyklus, Training, Übungsblatt (Anleitung, Notiz, Tauschen), Auswertung, Fortschritt |
 | `js/nutrition.js` | Ernährung: Tag, Woche, Monat, Scanner, Open Food Facts |
+| `js/account.js` | Konto mit E-Mail und Passwort, Abgleich zwischen Geräten, Datenschutzseite |
 | `js/main.js` | Anzeige, Tipp-Aktionen, Eingaben, Backup, Start |
 | `catalog.js` | Übungskatalog mit Muskelgruppen für Alternativen |
 | `guides.js` | Fest eingebaute Übungsanleitungen |
 | `sw.js` | Service Worker für den Offline-Modus |
 | `vendor/zxing.min.js` | Barcode-Erkennung (ZXing, Apache-2.0) |
 | `tools/make-icons.js` | Erzeugt die App-Icons neu: `node tools/make-icons.js` |
+| `server/` | Regeln und Anleitung für den Konto-Server (Supabase) |
+| `tools/testserver.py` | Nachgebauter Konto-Server zum Testen |
 | `CLAUDE.md` | Einstieg für Entwickler: Architektur, Regeln, Entscheidungen, offene Punkte |
 
 ## Entwickeln und veröffentlichen
@@ -35,7 +38,7 @@ Dieses Repository ist die einzige Arbeitskopie. GitHub Pages veröffentlicht den
 
 Die Einzelheiten stehen in der [CLAUDE.md](CLAUDE.md).
 
-Im Code stehen keine persönlichen Daten. Trainings und Ernährungsdaten bleiben nur auf dem iPhone.
+Im Code stehen keine persönlichen Daten. Trainings und Ernährungsdaten bleiben auf dem iPhone, mit Konto liegen sie zusätzlich auf dem Konto-Server.
 
 ## Auf dem iPhone installieren
 

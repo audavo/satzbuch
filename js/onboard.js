@@ -88,6 +88,9 @@ function obAct(a, ds) {
       break;
     case 'ob-skip-body': Object.assign(o.b, { weight: '', height: '', age: '', sex: '' }); o.step++; show(); break;
     case 'ob-later': obEnd('start'); break;
+    case 'ob-login':
+      if (o.test) { o.note = 'Das geht nur im echten Einstieg. Im Test bleibt deine App unverändert.'; render(); break; }
+      S.ui.ob = null; accMode('login'); go('konto'); break;
     case 'ob-import': case 'ob-backup':
       if (o.test) { o.note = 'Das geht nur im echten Einstieg. Im Test bleibt deine App unverändert.'; render(); break; }
       if (a === 'ob-import') { S.ui.tab = 'import'; obEnd('erstellen'); } else { S.ui.data = { msg: null, err: false, pending: null }; renderData(); }
@@ -97,6 +100,7 @@ function obAct(a, ds) {
       const p = obCommit(), d = p && p.days[0];
       obEnd('start');
       if (ds.val === 'start' && d) startWorkout(p.id, d.id);
+      else if (ds.val === 'konto') { accMode('signup'); go('konto'); }
       break;
     }
   }
@@ -124,8 +128,8 @@ function obPreview() {
 }
 const OB_PAGES = [
   () => `<section class="ob-hero">${figure({ brust: 'hi', schultern: 'hi', bizeps: 'mid', core: 'mid', quads: 'hi' }, false)}
-      <h2>In einer Minute zu deinem Plan</h2><p class="muted">Drei kurze Fragen, dann steht dein Trainingsplan. Ohne Anmeldung, alles bleibt auf deinem Gerät.</p></section>
-    <section class="panel links"><button class="row-link" type="button" data-act="ob-import">${svgI('plan', 24)}<strong>Ich habe schon einen Plan</strong>${svgI('chev', 16)}</button>
+      <h2>In einer Minute zu deinem Plan</h2><p class="muted">Drei kurze Fragen, dann steht dein Trainingsplan. ${ACC ? 'Er wird gleich in deinem Konto gesichert.' : 'Ohne Anmeldung, alles bleibt auf deinem Gerät.'}</p></section>
+    <section class="panel links">${ACC_ON && !ACC ? `<button class="row-link" type="button" data-act="ob-login">${svgI('user', 24)}<strong>Ich habe schon ein Konto</strong>${svgI('chev', 16)}</button>` : ''}<button class="row-link" type="button" data-act="ob-import">${svgI('plan', 24)}<strong>Ich habe schon einen Plan</strong>${svgI('chev', 16)}</button>
       <button class="row-link" type="button" data-act="ob-backup">${svgI('set', 24)}<strong>Backup laden</strong>${svgI('chev', 16)}</button></section>`,
   (o) => `${obTitle('Was willst du trainieren?')}${obCards('type', TYPES, o.f.type, 'two')}
     <h3>Und dein Ziel?</h3>${obCards('goal', typeOf(o.f.type).goals, o.f.goal)}`,
@@ -161,7 +165,8 @@ const OB_PAGES = [
       <section class="panel ob-sum">${p ? `<div>${svgI('plan', 24)}<span><strong>${esc(p.name)}</strong><small>${p.days.length} ${p.days.length === 1 ? 'Trainingstag' : 'Trainingstage'}</small></span></div>` : ''}
         ${d ? `<div>${svgI('dumb', 24)}<span><strong>${esc(d.name)}</strong><small class="num">Dein erstes Training, ca. ${obDayMin(d)} min</small></span></div>` : ''}
         <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, obTarget()) : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
-      <p class="small muted">Im ersten Training trägst du deine Gewichte ein. Ab dann schlägt dir die App vor, was du als Nächstes anpeilen kannst.</p>`;
+      <p class="small muted">Im ersten Training trägst du deine Gewichte ein. Ab dann schlägt dir die App vor, was du als Nächstes anpeilen kannst.</p>
+      ${ACC_ON && !ACC ? `<section class="panel links"><button class="row-link" type="button" data-act="ob-finish" data-val="konto">${svgI('user', 24)}<strong>Konto erstellen und alles sichern</strong>${svgI('chev', 16)}</button></section>` : ''}`;
   }
 ];
 const OB_STEPS_HOME = ['Tipp in Safari auf das Teilen-Symbol, bei manchen iPhones erst auf die drei Punkte.', 'Wähle „Zum Home-Bildschirm“ und dann „Hinzufügen“.', 'Öffne Satzbuch über das neue Symbol. Dort geht es weiter.'];

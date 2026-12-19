@@ -1,8 +1,8 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.13.0';
-const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile };
+const APP_VERSION = '2.14.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   const fn = S.ui.ob ? viewOnboard : VIEWS[S.view] || viewStart;
   document.body.classList.toggle('ob-on', !!S.ui.ob);
@@ -70,7 +70,7 @@ document.addEventListener('click', (ev) => {
   const p = curPlan();
   switch (a) {
     case 'go': go(ds.to); break;
-    case 'back': go(backTarget(), true); break;
+    case 'back': go(backTarget(), true); accBack(); break;
     case 'nut-open': S.ui.nutDate = dayKey(Date.now()); S.ui.nutView = 'tag'; go('ernaehrung'); break;
     case 'day-sel': S.ui.trainDay = ds.id; render(); { const c = document.querySelector('.day-chips [aria-pressed="true"]'); if (c) c.focus({ preventScroll: true }); } break;
     case 'quick-scan': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = { meal: ds.meal, step: 'menu' }; render(); startLiveScan(); break;
@@ -367,7 +367,7 @@ document.addEventListener('click', (ev) => {
       d.pending = null; d.msg = 'Backup geladen.'; d.err = false;
       render(); renderData(); break;
     }
-    default: if (a.startsWith('ob-')) obAct(a, ds);
+    default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds);
   }
 });
 
@@ -393,6 +393,7 @@ function onBind(ev) {
   else if (kind === 'exs') { if (S.ui.exs) S.ui.exs[ds.f] = v; }
   else if (kind === 'body') { if (S.ui.bodyEdit) S.ui.bodyEdit[ds.f] = v; }
   else if (kind === 'ob') obBind(ds.f, v);
+  else if (kind === 'acc') accForm().f[ds.f] = v;
   else if (kind === 'me') { if (S.ui.meEdit) S.ui.meEdit[ds.f] = v; }
   else if (kind === 'bodyp') { if (S.ui.bodyProf) S.ui.bodyProf.v[ds.f] = v; }
   else if (kind === 'trainp') { trainSet(ds.f, v); if (ds.f === 'type' && ev.type === 'change') render(); }
@@ -444,6 +445,13 @@ function onBind(ev) {
 }
 document.addEventListener('input', onBind);
 document.addEventListener('change', (ev) => { const t = ev.target; if (t.tagName === 'SELECT' || (t.dataset && t.dataset.bind === 'ex' && t.dataset.f === 'name')) onBind(ev); });
+/* Nur das Konto benutzt ein echtes Formular, damit der Passwortspeicher des iPhones mitmacht */
+document.addEventListener('submit', (ev) => {
+  if (!ev.target.dataset.acc) return;
+  ev.preventDefault();
+  ev.target.querySelectorAll('[data-bind="acc"]').forEach((el) => { accForm().f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; });
+  accSubmit();
+});
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     if (bridgeJob) { ev.preventDefault(); closeBridge(); return; }
@@ -541,7 +549,7 @@ function renderData() {
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="data-title">
       ${sheetHead('Auf diesem Gerät', 'Einstellungen und Backup', 'data-close', 'data-title')}
       <div class="sheet-body">
-        <p class="small muted">Alle Daten liegen nur auf diesem iPhone. Speicher ab und zu ein Backup in iCloud Drive, damit nichts verloren geht, falls du die App löschst.</p>
+        <p class="small muted">${ACC ? 'Deine Daten werden in deinem Konto gesichert. Ein Backup brauchst du nur, wenn du sie als Datei haben willst.' : 'Alle Daten liegen nur auf diesem iPhone. Speicher ab und zu ein Backup in iCloud Drive, damit nichts verloren geht, falls du die App löschst.'}</p>
         <div class="tiles">
           <div class="tile"><b>${S.plans.length}</b><span>${S.plans.length === 1 ? 'Plan' : 'Pläne'}</span></div>
           <div class="tile"><b>${S.workouts.length}</b><span>Einheiten</span></div>
@@ -550,8 +558,8 @@ function renderData() {
         ${d.msg ? `<p class="${d.err ? 'err' : 'copied'}">${esc(d.msg)}</p>` : ''}
         <button class="btn primary" type="button" data-act="backup-export">Backup speichern</button>
         <section class="stack"><h4>Backup laden</h4>
-          <p class="small muted">Ersetzt die Daten auf diesem Gerät.</p>
-          ${d.pending ? `<div class="confirm"><strong>Daten ersetzen?</strong><p class="small">${esc(d.pending.summary)}. Was jetzt auf diesem Gerät gespeichert ist, wird überschrieben.</p>
+          <p class="small muted">Ersetzt die Daten auf diesem Gerät${ACC ? ' und in deinem Konto' : ''}.</p>
+          ${d.pending ? `<div class="confirm"><strong>Daten ersetzen?</strong><p class="small">${esc(d.pending.summary)}. Was jetzt auf diesem Gerät${ACC ? ' und in deinem Konto' : ''} gespeichert ist, wird überschrieben.</p>
             <div class="btn-row"><button class="btn danger solid" type="button" data-act="backup-apply">Ersetzen</button><button class="btn" type="button" data-act="backup-discard">Abbrechen</button></div></div>`
           : '<button class="btn" type="button" data-act="backup-pick">Backup-Datei auswählen</button>'}
         </section>
@@ -575,17 +583,22 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 let shownDay = dayKey(Date.now());
 document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { if (S.ui.nutDate === shownDay) S.ui.nutDate = k; shownDay = k; if (S.view === 'start' || (S.view === 'training' && !S.active)) render(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !wakeLock) requestWake(); });
-(function boot() {
-  applyData(lsRead());
-  if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { ['w', 'r', 't', 'd', 'rpe'].forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
+/* Trainingsprofil als Vorgabe für neue Pläne */
+function formFromProfile() {
   if (S.profile) ['type', 'goal', 'level', 'days', 'minutes', 'equipment', 'focus', 'ab', 'limits', 'notes'].forEach((k) => { if (S.profile[k] != null) S.form[k] = clone(S.profile[k]); });
   if (S.form.level === 'erfahren') S.form.level = 'fortgeschritten';
   if (!TYPES.some((t) => t.id === S.form.type)) S.form.type = 'bodybuilding';
   if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
   if (!Array.isArray(S.form.focus)) S.form.focus = [];
+}
+(function boot() {
+  applyData(lsRead());
+  if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { ['w', 'r', 't', 'd', 'rpe'].forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
+  formFromProfile();
   const h0 = (location.hash || '').slice(1);
   S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : S.active ? 'training' : 'start'; // laufendes Training geht vor
   obBoot();
+  accBoot();
   render();
   setInterval(tick, 500);
 })();

@@ -164,7 +164,7 @@ const LS_KEY = 'satzbuch.v1';
 const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
 function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
-function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } }
+function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } accChanged(); } // accChanged: Abgleich mit dem Konto (account.js)
 let saveTimer = null;
 function save() { clearTimeout(saveTimer); lsWrite(); }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(lsWrite, 600); }

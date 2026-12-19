@@ -15,7 +15,9 @@ const PAGES = {
   uebung: { title: 'Entwicklung', nav: 'fortschritt', up: 'fortschritt' },
   muskeln: { title: 'Sätze pro Muskel', nav: 'fortschritt', up: 'fortschritt' },
   erholung: { title: 'Erholung', nav: 'fortschritt', up: 'fortschritt' },
-  profil: { title: 'Profil', nav: '', up: 'start' }
+  profil: { title: 'Profil', nav: '', up: 'start' },
+  konto: { title: 'Konto', nav: '', up: 'profil' },
+  datenschutz: { title: 'Datenschutz', nav: '', up: 'profil' }
 };
 function backTarget() {
   const pg = PAGES[S.view], from = (S.ui.back || {})[S.view];
@@ -83,7 +85,7 @@ function viewStart() {
   if (!p && !S.workouts.length && !S.active) return viewWelcome();
   const wc = p ? weekCount(p) : null, g = goals(), tot = daySum(dayKey(Date.now())), left = g.kcal - tot.kcal;
   const body = bodyLatest('weight'), n = S.workouts.length, last = S.workouts[0];
-  return `${flash()}${weekStrip()}
+  return `${flash()}${accNotice()}${weekStrip()}
   <div class="duo">
     <button class="sq" type="button" data-act="go" data-to="training"><span><strong>Training</strong><small class="num">${wc ? `${wc.n} von ${wc.of} diese Woche` : 'Plan auswählen'}</small></span>
       <span class="sq-foot">${ring(96, wc ? wc.n / wc.of : 0, 9, '', svgI('dumb', 38))}${svgI('chev', 18)}</span></button>

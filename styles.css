@@ -831,7 +831,7 @@ body.ob-on main.wrap { padding-block: 0; }
 .ob-hero { flex: 1; display: grid; justify-items: center; align-content: center; gap: 10px; text-align: center; padding-block: 8px; }
 .ob-hero h2 { font-size: 2.2rem; outline: none; }
 .ob-hero p { max-width: 34ch; }
-.ob-hero > svg { height: min(34vh, 300px); width: auto; }
+.ob-hero > svg { height: min(30vh, 270px); width: auto; }
 .ob-foot { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 8px; margin-inline: -2px; padding: 10px 2px 12px; background: var(--bg); }
 .ob-foot .btn.ghost { min-height: 44px; }
 .ob-cards { display: grid; gap: 8px; }
@@ -871,3 +871,17 @@ body.ob-on main.wrap { padding-block: 0; }
 .ob-home { margin: 0; padding-left: 34px; }
 .ob-home li { padding-left: 4px; }
 @media (max-width: 350px) { .ob-cards.two .ob-card { padding-inline: 11px; } .ob-cards.two .ob-card i { display: none; } }
+
+/* Konto */
+.acc-form { gap: 14px; padding: 18px 16px; }
+.acc-form h2 { font-size: 1.7rem; }
+.acc-form .link { min-height: 44px; text-align: left; }
+.acc-pass { position: relative; }
+.acc-pass input { padding-right: 96px; }
+.acc-pass .link { position: absolute; right: 12px; bottom: 0; }
+.acc-check { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; font-size: 0.88rem; line-height: 1.45; }
+.acc-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.acc-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.acc-mail { font-size: 1.25rem; overflow-wrap: anywhere; }
+.acc-note { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.acc-note .btn { align-self: flex-start; }

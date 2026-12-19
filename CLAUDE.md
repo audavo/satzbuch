@@ -3,7 +3,7 @@
 Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorschlägen, Auswertung und Ernährung mit Barcode-Scanner. Sie ist eine reine Web-App (PWA) und läuft vom Home-Bildschirm im Vollbild, auch offline.
 
 - Live: https://audavo.github.io/satzbuch/
-- Kein Server, keine Konten, kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts.
+- Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Ein Konto mit Abgleich über Supabase ist freiwillig und erst sichtbar, wenn `SERVER` in `js/account.js` ausgefüllt ist.
 - GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
 
 ## Zusammenarbeit
@@ -16,7 +16,7 @@ Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorsc
 
 1. **Bei jeder Änderung an ausgelieferten Dateien zwei Werte gemeinsam hochzählen:** `APP_VERSION` in `js/main.js` und `CACHE` in `sw.js` (`satzbuch-vN` → `vN+1`). Bleibt `sw.js` unverändert, bemerken installierte Apps das Update nicht und laufen mit den alten Dateien weiter. Reine Doku-Änderungen wie diese Datei brauchen das nicht.
 2. **Neue Datei = zwei Einträge:** `<script>` in `index.html` (Reihenfolge beachten) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
-3. **Nutzerdaten nie gefährden.** Es gibt keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
+3. **Nutzerdaten nie gefährden.** Ohne Konto gibt es keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
 4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Commits mit der GitHub-noreply-Adresse machen (Einrichtung unter „Arbeiten an mehreren Rechnern“).
 5. **Nur nach ausdrücklicher Freigabe pushen**, weil jeder Push sofort live ist.
 6. **Ziel ist das iPhone.** Bei 375 bis 390 px Breite testen, hell und dunkel. Alle Texte in der App sind Deutsch, per Du, kurz und ohne Fachjargon.
@@ -52,6 +52,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/figure.js` | Muskelbild: welche Muskeln ein Tag trifft (`dayMuscles`), gezeichnete Figur (`muscleFigure`) |
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
 | `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`) |
+| `js/account.js` | Konto: Anmelden, Abgleich mit dem Server (`syncLoop`), Datenschutzseite. Regeln auf dem Server: `server/schema.sql`, Einrichten: `server/ANLEITUNG.md` |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
@@ -98,6 +99,17 @@ Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen*
   - `strecke`: `{dist, sec, rpe}`, `dist` in Metern
 
 Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` rechnet nur die Anzeige um: RIR = 10 − RPE („Wiederholungen im Tank“).
+
+### Konto und Abgleich
+
+- **Das Handy ist der Hauptspeicher.** Auf dem Server liegt pro Konto ein Datensatz mit dem Inhalt von `dataPayload()`, ohne `active`. Jede Speicherung läuft über `lsWrite()` und stößt dort mit `accChanged()` den Abgleich an, 4 Sekunden später.
+- `satzbuch.konto` enthält Anmeldung, `rev` (letzter bekannter Stand des Servers) und `hash` (Daten beim letzten gemeinsamen Stand). Weicht der Hash ab, gibt es Änderungen auf dem Handy. Der Server nimmt nur an, was auf seinem aktuellen `rev` aufbaut.
+- Haben beide Seiten Änderungen, führt `syncMerge()` sie zusammen. Dabei geht nichts verloren, Gelöschtes kann aber wieder auftauchen. **Ein neues Feld auf oberster Ebene braucht dort eine Regel**, sonst gilt der Wert vom Handy.
+- Liegen beim ersten Anmelden auf beiden Seiten Daten, entscheidet der Nutzer (`choice`). Nie ohne Frage überschreiben.
+- `syncHeld()` verhindert, dass fremde Daten ankommen, während jemand tippt oder ein Formular offen hat. Neue Formulare in `S.ui` dort eintragen.
+- Abmelden entfernt die Daten vom Handy und geht deshalb nur, wenn alles gesichert ist.
+- In die App gehört nur der öffentliche Schlüssel (`sb_publishable_…`), nie `sb_secret_…` oder `service_role`. Mehr als Anmelden und die Funktionen aus `schema.sql` darf er nicht erlauben.
+- Testen ohne echten Server: `tools/testserver.py`. `localhost:8765` und `127.0.0.1:8765` haben getrennten Speicher und verhalten sich wie zwei Handys.
 
 ### Service Worker
 
@@ -199,6 +211,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.11.1 | v20 | Körperwerte im Profil direkt änderbar, mit Gewicht und Umfängen |
 | 2.12.0 | v21 | Symbole neu gezeichnet, feine Linie mit zarter Fläche |
 | 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
+| 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten (noch nicht live) |
 
 ## Offene Punkte
 
@@ -224,7 +237,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. Konten und Abgleich zwischen Geräten (angedacht: Supabase).
+1. Konten live schalten: Supabase-Projekt anlegen, `server/schema.sql` dort prüfen (bisher nur mit nachgebautem Server getestet), `SERVER` ausfüllen.
 2. Claude direkt in der App über einen eigenen Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 
