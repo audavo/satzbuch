@@ -12,7 +12,7 @@ const obEmpty = () => !S.plans.length && !S.workouts.length && !S.active && !S.p
 const inSafariTab = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
 function obNew(test) {
-  return { step: 0, test: !!test, note: '', error: null, safari: !test && inSafariTab(),
+  return { step: 0, test: !!test, gate: !!test && ACC_ON, note: '', error: null, safari: !test && inSafariTab(),
     f: { type: 'bodybuilding', goal: 'muskel', level: 'anfaenger', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '' },
     b: { name: '', weight: '', height: '', age: '', sex: '', activity: '1.375', target: '' }, plan: null, planKey: '' };
 }
@@ -65,7 +65,12 @@ function obCommit() {
 
 function obAct(a, ds) {
   if (a === 'ob-test') { S.ui.data = null; renderData(); S.ui.exs = null; S.ui.ob = obNew(true); render(); window.scrollTo(0, 0); return; }
-  const o = S.ui.ob; if (!o) return;
+  const o = S.ui.ob;
+  if (a === 'ob-account') {
+    if (o && o.test) { o.gate = false; o.note = 'Hier legt man sein Konto an. Im Test geht es gleich weiter.'; render(); window.scrollTo(0, 0); return; }
+    S.ui.ob = null; accMode(ds.val); go('konto'); return;
+  }
+  if (!o) return;
   o.note = ''; o.error = null;
   const show = () => { obKeep(); render(); window.scrollTo(0, 0); const h = app.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
   switch (a) {
@@ -88,9 +93,6 @@ function obAct(a, ds) {
       break;
     case 'ob-skip-body': Object.assign(o.b, { weight: '', height: '', age: '', sex: '' }); o.step++; show(); break;
     case 'ob-later': obEnd('start'); break;
-    case 'ob-login':
-      if (o.test) { o.note = 'Das geht nur im echten Einstieg. Im Test bleibt deine App unverändert.'; render(); break; }
-      S.ui.ob = null; accMode('login'); go('konto'); break;
     case 'ob-import': case 'ob-backup':
       if (o.test) { o.note = 'Das geht nur im echten Einstieg. Im Test bleibt deine App unverändert.'; render(); break; }
       if (a === 'ob-import') { S.ui.tab = 'import'; obEnd('erstellen'); } else { S.ui.data = { msg: null, err: false, pending: null }; renderData(); }
@@ -100,7 +102,6 @@ function obAct(a, ds) {
       const p = obCommit(), d = p && p.days[0];
       obEnd('start');
       if (ds.val === 'start' && d) startWorkout(p.id, d.id);
-      else if (ds.val === 'konto') { accMode('signup'); go('konto'); }
       break;
     }
   }
@@ -128,8 +129,8 @@ function obPreview() {
 }
 const OB_PAGES = [
   () => `<section class="ob-hero">${figure({ brust: 'hi', schultern: 'hi', bizeps: 'mid', core: 'mid', quads: 'hi' }, false)}
-      <h2>In einer Minute zu deinem Plan</h2><p class="muted">Drei kurze Fragen, dann steht dein Trainingsplan. ${ACC ? 'Er wird gleich in deinem Konto gesichert.' : 'Ohne Anmeldung, alles bleibt auf deinem Gerät.'}</p></section>
-    <section class="panel links">${ACC_ON && !ACC ? `<button class="row-link" type="button" data-act="ob-login">${svgI('user', 24)}<strong>Ich habe schon ein Konto</strong>${svgI('chev', 16)}</button>` : ''}<button class="row-link" type="button" data-act="ob-import">${svgI('plan', 24)}<strong>Ich habe schon einen Plan</strong>${svgI('chev', 16)}</button>
+      <h2>In einer Minute zu deinem Plan</h2><p class="muted">${ACC ? 'Dein Konto steht. ' : ''}Drei kurze Fragen, dann ist dein Trainingsplan fertig.${ACC_ON ? '' : ' Alles bleibt auf deinem Gerät.'}</p></section>
+    <section class="panel links"><button class="row-link" type="button" data-act="ob-import">${svgI('plan', 24)}<strong>Ich habe schon einen Plan</strong>${svgI('chev', 16)}</button>
       <button class="row-link" type="button" data-act="ob-backup">${svgI('set', 24)}<strong>Backup laden</strong>${svgI('chev', 16)}</button></section>`,
   (o) => `${obTitle('Was willst du trainieren?')}${obCards('type', TYPES, o.f.type, 'two')}
     <h3>Und dein Ziel?</h3>${obCards('goal', typeOf(o.f.type).goals, o.f.goal)}`,
@@ -165,13 +166,21 @@ const OB_PAGES = [
       <section class="panel ob-sum">${p ? `<div>${svgI('plan', 24)}<span><strong>${esc(p.name)}</strong><small>${p.days.length} ${p.days.length === 1 ? 'Trainingstag' : 'Trainingstage'}</small></span></div>` : ''}
         ${d ? `<div>${svgI('dumb', 24)}<span><strong>${esc(d.name)}</strong><small class="num">Dein erstes Training, ca. ${obDayMin(d)} min</small></span></div>` : ''}
         <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, obTarget()) : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
-      <p class="small muted">Im ersten Training trägst du deine Gewichte ein. Ab dann schlägt dir die App vor, was du als Nächstes anpeilen kannst.</p>
-      ${ACC_ON && !ACC ? `<section class="panel links"><button class="row-link" type="button" data-act="ob-finish" data-val="konto">${svgI('user', 24)}<strong>Konto erstellen und alles sichern</strong>${svgI('chev', 16)}</button></section>` : ''}`;
+      <p class="small muted">Im ersten Training trägst du deine Gewichte ein. Ab dann schlägt dir die App vor, was du als Nächstes anpeilen kannst.</p>`;
   }
 ];
 const OB_STEPS_HOME = ['Tipp in Safari auf das Teilen-Symbol, bei manchen iPhones erst auf die drei Punkte.', 'Wähle „Zum Home-Bildschirm“ und dann „Hinzufügen“.', 'Öffne Satzbuch über das neue Symbol. Dort geht es weiter.'];
+/* Begrüßung auf einem neuen Handy: ohne Konto geht es nicht weiter */
+function viewGate() {
+  const o = S.ui.ob; if (o && o.safari) return viewOnboard();
+  return `<div class="ob">${o && o.test ? '<div class="ob-top"><span></span><span></span><button class="link" type="button" data-act="ob-finish">Test beenden</button></div>' : ''}
+    <div class="ob-body"><section class="ob-hero">${figure({ brust: 'hi', schultern: 'hi', bizeps: 'mid', core: 'mid', quads: 'hi' }, false)}
+      <h2>Willkommen bei Satzbuch</h2><p class="muted">Dein Trainingsplan, deine Gewichte und deine Ernährung in einer App. Zum Start brauchst du ein Konto und deinen Einladungscode.</p></section></div>
+    <div class="ob-foot"><button class="btn primary big" type="button" data-act="ob-account" data-val="signup">Konto erstellen</button><button class="btn big" type="button" data-act="ob-account" data-val="login">Ich habe schon ein Konto</button></div></div>`;
+}
 function viewOnboard() {
-  const o = S.ui.ob, s = o.step, big = (act, label, val) => `<button class="btn primary big" type="button" data-act="${act}"${val ? ` data-val="${val}"` : ''}>${label}</button>`;
+  const o = S.ui.ob; if (o.gate) return viewGate();
+  const s = o.step, big = (act, label, val) => `<button class="btn primary big" type="button" data-act="${act}"${val ? ` data-val="${val}"` : ''}>${label}</button>`;
   if (o.safari) return `<div class="ob"><div class="ob-body">${obTitle('Hol dir die App auf den Home-Bildschirm', 'Mach das bitte zuerst. Was du hier in Safari einträgst, ist sonst in der App nicht da.')}
       <ol class="panel ob-home">${OB_STEPS_HOME.map((t) => `<li>${t}</li>`).join('')}</ol></div>
     <div class="ob-foot"><button class="btn big" type="button" data-act="ob-here">Trotzdem hier weitermachen</button></div></div>`;

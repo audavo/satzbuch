@@ -3,7 +3,7 @@
 Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorschlägen, Auswertung und Ernährung mit Barcode-Scanner. Sie ist eine reine Web-App (PWA) und läuft vom Home-Bildschirm im Vollbild, auch offline.
 
 - Live: https://audavo.github.io/satzbuch/
-- Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Ein Konto mit Abgleich über Supabase ist freiwillig und erst sichtbar, wenn in `SERVER` in `js/account.js` auch der Betreiber steht.
+- Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Dazu kommt ein Konto mit Abgleich über Supabase. Neue Nutzer legen es zuerst an, wer schon Daten auf dem Handy hat, kann ohne weitermachen. Angezeigt wird es nur, wenn in `SERVER` in `js/account.js` auch der Betreiber steht.
 - GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
 
 ## Zusammenarbeit
@@ -105,6 +105,7 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 - **Das Handy ist der Hauptspeicher.** Auf dem Server liegt pro Konto ein Datensatz mit dem Inhalt von `dataPayload()`, ohne `active`. Jede Speicherung läuft über `lsWrite()` und stößt dort mit `accChanged()` den Abgleich an, 4 Sekunden später.
 - `satzbuch.konto` enthält Anmeldung, `rev` (letzter bekannter Stand des Servers) und `hash` (Daten beim letzten gemeinsamen Stand). Weicht der Hash ab, gibt es Änderungen auf dem Handy. Der Server nimmt nur an, was auf seinem aktuellen `rev` aufbaut.
 - Haben beide Seiten Änderungen, führt `syncMerge()` sie zusammen. Dabei geht nichts verloren, Gelöschtes kann aber wieder auftauchen. **Ein neues Feld auf oberster Ebene braucht dort eine Regel**, sonst gilt der Wert vom Handy.
+- **Konto zuerst (`accGate`):** Auf einem Handy ohne Konto und ohne Daten zeigt die App nur Begrüßung (`viewGate`), Anmeldung und Datenschutz, danach folgt der Einstieg. Sobald irgendwelche Daten da sind, sperrt nichts. Das ist nur eine Sperre in der Oberfläche, geschützt werden die Daten auf dem Server.
 - Liegen beim ersten Anmelden auf beiden Seiten Daten, entscheidet der Nutzer (`choice`). Nie ohne Frage überschreiben.
 - `syncHeld()` verhindert, dass fremde Daten ankommen, während jemand tippt oder ein Formular offen hat. Neue Formulare in `S.ui` dort eintragen.
 - Abmelden entfernt die Daten vom Handy und geht deshalb nur, wenn alles gesichert ist.
@@ -212,6 +213,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.12.0 | v21 | Symbole neu gezeichnet, feine Linie mit zarter Fläche |
 | 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
 | 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten |
+| 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg |
 
 ## Offene Punkte
 
@@ -237,7 +239,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. Konten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Seit 2.14.0 live. Es fehlt noch der Test auf echten iPhones.
+1. Konten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Seit 2.14.0 live, Anmelden auf dem iPhone klappt.
 2. Claude direkt in der App über einen eigenen Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 

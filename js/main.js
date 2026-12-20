@@ -1,11 +1,14 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.14.0';
+const APP_VERSION = '2.15.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
-  const fn = S.ui.ob ? viewOnboard : VIEWS[S.view] || viewStart;
-  document.body.classList.toggle('ob-on', !!S.ui.ob);
+  // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
+  const gate = accGate(), form = gate && GATE_VIEWS.includes(S.view);
+  const fn = gate && !form ? viewGate : S.ui.ob && !form ? viewOnboard : VIEWS[S.view] || viewStart;
+  document.body.classList.toggle('ob-on', (gate || !!S.ui.ob) && !form);
+  document.body.classList.toggle('gate-on', form);
   app.innerHTML = fn();
   const chip = app.querySelector('.day-chips [aria-pressed="true"]'); // gewählten Tag bei vielen Tagen ins Bild holen
   if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
@@ -70,7 +73,7 @@ document.addEventListener('click', (ev) => {
   const p = curPlan();
   switch (a) {
     case 'go': go(ds.to); break;
-    case 'back': go(backTarget(), true); accBack(); break;
+    case 'back': go(backTarget(), true); break;
     case 'nut-open': S.ui.nutDate = dayKey(Date.now()); S.ui.nutView = 'tag'; go('ernaehrung'); break;
     case 'day-sel': S.ui.trainDay = ds.id; render(); { const c = document.querySelector('.day-chips [aria-pressed="true"]'); if (c) c.focus({ preventScroll: true }); } break;
     case 'quick-scan': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); S.ui.nutAdd = { meal: ds.meal, step: 'menu' }; render(); startLiveScan(); break;

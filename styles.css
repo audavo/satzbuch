@@ -818,6 +818,7 @@ body.sheet-open { overflow: hidden; }
 body.ob-on { padding-bottom: 0; }
 body.ob-on :is(.appbar, .tabbar, .restbar) { display: none; }
 body.ob-on main.wrap { padding-block: 0; }
+body.gate-on :is(.tabbar, #head-me) { display: none; }
 .ob { min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; }
 .ob-top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; min-height: 58px; padding-block: 7px; background: var(--bg); display: flex; align-items: center; gap: 14px; }
 .ob-top .icon-btn { width: 44px; height: 44px; border-radius: 50%; border-color: var(--card-line); background: var(--surface); color: var(--fg); flex: none; }

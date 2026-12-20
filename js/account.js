@@ -193,21 +193,26 @@ function accBoot() {
 
 /* ---------- Aktionen ---------- */
 function accForm() { if (!S.ui.acc) S.ui.acc = { mode: ACC ? 'home' : 'login', f: { email: (ACC && ACC.email) || '', password: '', invite: '', code: '', consent: false }, busy: false, error: '', note: '', show: false }; return S.ui.acc; }
+/* Neues Handy: erst das Konto, dann der Einstieg. Wer schon Daten auf dem Handy hat, wird nie ausgesperrt. */
+const GATE_VIEWS = ['konto', 'datenschutz'];
+const accGate = () => ACC_ON && !ACC && obEmpty();
 function accMode(mode) { const a = accForm(); a.mode = mode; a.error = ''; a.note = ''; a.busy = false; a.f.code = ''; }
 async function accEnter(s) {
-  const old = ACC || accRead(), same = old && old.uid === s.user.id;
+  const gate = accGate(), old = ACC || accRead(), same = old && old.uid === s.user.id;
   ACC = Object.assign({ uid: s.user.id, email: s.user.email || '', last: 0 }, accTokens(s), same ? { rev: old.rev, hash: old.hash, last: old.last, fresh: old.fresh, foreign: old.foreign } : { rev: 0, hash: '', fresh: true, foreign: !!old && !old.fresh });
   accSave(); S.ui.acc = null; accForm().busy = true;
-  return accAfter(await syncNow());
+  return accAfter(await syncNow(), gate);
 }
-function accAfter(r) {
+function accAfter(r, gate) {
   const a = accForm(); a.busy = false; a.mode = 'home';
   if (r === 'choice') { a.mode = 'choice'; render(); return; }
   if (!accEmpty()) obWrite('fertig');
   if (r === 'error') { a.error = syncErr; render(); return; }
   if (accEmpty()) { // neues Konto, noch nichts eingetragen: weiter mit dem Einstieg
+    if (gate && obRead() === 'fertig') obWrite('');
     obBoot(); if (S.ui.ob) { S.ui.ob.safari = false; S.ui.acc = null; go('start'); return; }
   }
+  if (gate) { S.ui.ob = null; S.ui.acc = null; S.ui.flash = 'Du bist angemeldet. Deine Daten sind da.'; go('start'); return; }
   a.note = 'Du bist angemeldet. Deine Daten sind im Konto gesichert.'; S.ui.confirm = null; window.scrollTo(0, 0); go('konto');
 }
 async function accSubmit() {
@@ -274,8 +279,6 @@ function accAct(act, ds) {
     case 'acc-merge': case 'acc-take': S.ui.confirm = null; a.busy = true; render(); syncNow(act === 'acc-take' ? 'take' : 'merge').then(accAfter); break;
   }
 }
-/* Zurück aus der Anmeldung: wer noch im Einstieg war, landet wieder dort */
-function accBack() { if (ACC_ON && S.view === 'start' && !S.ui.ob && obRead() !== 'fertig' && obEmpty()) { obBoot(); if (S.ui.ob) { S.ui.ob.safari = false; render(); } } }
 
 /* ---------- Seiten ---------- */
 const accWhen = (t) => (!t ? 'noch nie' : dayKey(t) === dayKey(Date.now()) ? `heute um ${new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : `am ${dateShort(t)}`);
@@ -335,7 +338,7 @@ function viewAccount() {
   return `<form class="panel acc-form" data-acc="1" novalidate><h2>${title}</h2>${sub ? `<p class="small muted">${sub}</p>` : ''}${msg}${fields}
     ${button ? `<button class="btn primary big" type="submit"${off}>${a.busy ? 'Einen Moment …' : button}</button>` : ''}<div class="acc-links">${links}</div>
     ${ACC && ACC.expired ? '<p class="small muted">Deine Daten auf diesem Handy sind noch da.</p>' : ''}</form>
-  ${a.mode === 'login' && !ACC ? '<p class="small muted">Die App geht auch ohne Konto. Dann liegen deine Daten nur auf diesem Handy.</p>' : ''}`;
+  ${a.mode === 'login' && !ACC && !obEmpty() ? '<p class="small muted">Ohne Anmeldung liegen deine Daten nur auf diesem Handy.</p>' : ''}`;
 }
 function viewPrivacy() {
   const p = (h, t) => `<section class="panel"><h3>${h}</h3>${t.map((x) => `<p class="small">${x}</p>`).join('')}</section>`;
