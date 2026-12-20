@@ -5,7 +5,7 @@ const APP_VERSION = '2.15.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
-  const gate = accGate(), form = gate && GATE_VIEWS.includes(S.view);
+  const gate = accGate() && !(S.ui.ob && S.ui.ob.test), form = gate && GATE_VIEWS.includes(S.view);
   const fn = gate && !form ? viewGate : S.ui.ob && !form ? viewOnboard : VIEWS[S.view] || viewStart;
   document.body.classList.toggle('ob-on', (gate || !!S.ui.ob) && !form);
   document.body.classList.toggle('gate-on', form);

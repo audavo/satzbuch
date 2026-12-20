@@ -142,11 +142,12 @@ const OB_PAGES = [
   },
   (o) => `${obTitle('Wie oft in der Woche?', 'Feste Wochentage brauchst du nicht. Es ist immer das nächste Training dran, auch wenn du mal einen Tag auslässt.')}${obPills('days', ['1', '2', '3', '4', '5', '6'], o.f.days, 'Tage pro Woche')}
     <h3>Wie viele Minuten pro Training?</h3>${obPills('minutes', ['20', '30', '45', '60', '75', '90'], o.f.minutes, 'Minuten pro Training')}`,
-  () => {
+  (o) => {
     const p = obPlan(); if (!p) return `${obTitle('Das hat nicht geklappt', 'Geh einen Schritt zurück und ändere eine Angabe.')}`;
     return `${obTitle('Dein Plan steht', esc(`${p.name}, ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'}. Tipp auf einen Tag für die Übungen.`))}
       ${p.days.map((d, i) => `<details class="panel ob-day"${i ? '' : ' open'}><summary><span><strong>${esc(d.name)}</strong><small class="num">${d.exercises.length} Übungen · ca. ${obDayMin(d)} min</small></span>${svgI('chev', 18)}</summary>
         <div class="ob-day-in"><ul>${d.exercises.map((ex) => `<li><span>${esc(ex.name)}</span><small class="num">${ex.sets} × ${esc(ex.reps)}</small></li>`).join('')}</ul>${muscleFigure(d)}</div></details>`).join('')}
+      ${Number(o.f.minutes) - Math.max(...p.days.map(obDayMin)) >= 15 ? `<p class="small muted">Die Einheiten sind kürzer als ${esc(o.f.minutes)} Minuten. Für deinen Stand reicht das.</p>` : ''}
       <p class="small muted">Jede Übung kannst du später tauschen, zum Beispiel bei Beschwerden.</p>`;
   },
   (o) => {
@@ -173,7 +174,7 @@ const OB_STEPS_HOME = ['Tipp in Safari auf das Teilen-Symbol, bei manchen iPhone
 /* Begrüßung auf einem neuen Handy: ohne Konto geht es nicht weiter */
 function viewGate() {
   const o = S.ui.ob; if (o && o.safari) return viewOnboard();
-  return `<div class="ob">${o && o.test ? '<div class="ob-top"><span></span><span></span><button class="link" type="button" data-act="ob-finish">Test beenden</button></div>' : ''}
+  return `<div class="ob">${o && o.test ? '<div class="ob-top"><span class="grow"></span><button class="link" type="button" data-act="ob-finish">Test beenden</button></div>' : ''}
     <div class="ob-body"><section class="ob-hero">${figure({ brust: 'hi', schultern: 'hi', bizeps: 'mid', core: 'mid', quads: 'hi' }, false)}
       <h2>Willkommen bei Satzbuch</h2><p class="muted">Dein Trainingsplan, deine Gewichte und deine Ernährung in einer App. Zum Start brauchst du ein Konto und deinen Einladungscode.</p></section></div>
     <div class="ob-foot"><button class="btn primary big" type="button" data-act="ob-account" data-val="signup">Konto erstellen</button><button class="btn big" type="button" data-act="ob-account" data-val="login">Ich habe schon ein Konto</button></div></div>`;

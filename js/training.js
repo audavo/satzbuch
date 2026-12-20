@@ -692,8 +692,7 @@ function dayPreview(p, day) {
 function dayMinutes(rows, lastW, deload) {
   const real = !deload && lastW && !lastW.deload && lastW.duration ? lastW.duration / 60 : 0;
   if (real >= 15 && real <= 180) return Math.round(real / 5) * 5;
-  const sec = rows.reduce((a, r) => a + r.sets * ((parseDist(r.ex.reps) && modeOf(r.ex) === 'strecke' ? parseDist(r.ex.reps) * 0.36 : 45) + (r.ex.rest || 60)), 300);
-  return Math.max(5, Math.round(sec / 300) * 5);
+  return Math.max(5, Math.round(planSec(rows) / 300) * 5);
 }
 function planHead(p) {
   const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk);

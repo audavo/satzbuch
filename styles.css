@@ -822,7 +822,7 @@ body.gate-on :is(.tabbar, #head-me) { display: none; }
 .ob { min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; }
 .ob-top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; min-height: 58px; padding-block: 7px; background: var(--bg); display: flex; align-items: center; gap: 14px; }
 .ob-top .icon-btn { width: 44px; height: 44px; border-radius: 50%; border-color: var(--card-line); background: var(--surface); color: var(--fg); flex: none; }
-.ob-top .link { min-height: 44px; flex: none; }
+.ob-top .link { min-height: 44px; flex: none; } .ob-top .grow { flex: 1; }
 .ob-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .ob-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.25s; }
 .ob-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding-block: 14px 20px; }

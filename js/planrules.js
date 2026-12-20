@@ -48,12 +48,13 @@ const DAY_T = {
   fC: ['Zirkel', ['hinge', 'brust', 'rudern', 'beine', 'wallballs', 'cardio', 'core', 'carry']]
 };
 const SPLITS = {
-  bodybuilding: (n, lvl) => ({ 1: ['gkA'], 2: ['gkA', 'gkB'], 3: lvl === 'anfaenger' ? ['gkA', 'gkB', 'gkC'] : ['push', 'pull', 'beine'], 4: ['ok', 'uk', 'ok', 'uk'], 5: ['push', 'pull', 'beine', 'ok', 'uk'], 6: ['push', 'pull', 'beine', 'push', 'pull', 'beine'] })[n],
+  // Ohne Geräte fehlen Zugübungen für eigene Rückentage, deshalb immer Ganzkörper.
+  bodybuilding: (n, lvl, eq) => eq === 'bodyweight' ? ['gkA', 'gkB', 'gkC', 'gkA', 'gkB', 'gkC'].slice(0, n) : ({ 1: ['gkA'], 2: ['gkA', 'gkB'], 3: lvl === 'anfaenger' ? ['gkA', 'gkB', 'gkC'] : ['push', 'pull', 'beine'], 4: ['ok', 'uk', 'ok', 'uk'], 5: ['push', 'pull', 'beine', 'ok', 'uk'], 6: ['push', 'pull', 'beine', 'push', 'pull', 'beine'] })[n],
   kraft: (n) => ({ 1: ['kA'], 2: ['kA', 'kB'], 3: ['kA', 'kB', 'kC'], 4: ['kSq', 'kBp', 'kDl', 'kOhp'], 5: ['kSq', 'kBp', 'kDl', 'kOhp', 'kA'], 6: ['kSq', 'kBp', 'kDl', 'kOhp', 'kA', 'kB'] })[n],
   functional: (n) => ['fA', 'fB', 'fC', 'fA', 'fB', 'fC'].slice(0, n)
 };
 const SPLIT_NAME = {
-  bodybuilding: (n, lvl) => ({ 1: 'Ganzkörper', 2: 'Ganzkörper A/B', 3: lvl === 'anfaenger' ? 'Ganzkörper A/B/C' : 'Push/Pull/Beine', 4: 'Oberkörper/Unterkörper', 5: 'Push/Pull/Beine + Ober/Unter', 6: 'Push/Pull/Beine 2×' })[n],
+  bodybuilding: (n, lvl, eq) => eq === 'bodyweight' && n > 3 ? 'Ganzkörper ohne Geräte' : ({ 1: 'Ganzkörper', 2: 'Ganzkörper A/B', 3: lvl === 'anfaenger' || eq === 'bodyweight' ? 'Ganzkörper A/B/C' : 'Push/Pull/Beine', 4: 'Oberkörper/Unterkörper', 5: 'Push/Pull/Beine + Ober/Unter', 6: 'Push/Pull/Beine 2×' })[n],
   kraft: (n) => (n <= 3 ? 'Kraft Ganzkörper' : 'Kraft nach Grundübungen'),
   functional: () => 'Functional Zirkel'
 };
@@ -65,7 +66,9 @@ function slotList(group, want, ctx) {
   if (!want && ISO_DEFAULT.includes(group)) want = 'iso';
   if (want === 'iso') { const iso = list.filter((e) => e.i); if (iso.length) list = iso; }
   else if (group !== 'core') { const comp = list.filter((e) => !e.i); if (comp.length) list = comp; }
-  if (ctx.level === 'anfaenger' || (ctx.level === 'leicht' && want !== 'main')) { const easy = list.filter((e) => !e.d); if (easy.length) list = easy; }
+  // Anfänger bekommen nie eine anspruchsvolle Übung: Bleibt nichts übrig, nimmt pickSlot die Ersatzgruppe.
+  if (ctx.level === 'anfaenger') list = list.filter((e) => !e.d);
+  else if (ctx.level === 'leicht' && want !== 'main') { const easy = list.filter((e) => !e.d); if (easy.length) list = easy; }
   const pref = ctx.pref;
   if (pref) list = list.map((e, i) => ({ e, i })).sort((a, b) => (pref.indexOf(a.e.e) - pref.indexOf(b.e.e)) || (a.i - b.i)).map((x) => x.e);
   if (want === 'main') {
@@ -108,7 +111,44 @@ function dose(type, level, role, e, mode) {
   if (role === 'iso') return { sets: L ? 3 : 2, reps: L ? '10-15' : '12-15', rpe: L ? 8.5 : 8, rest: 75 };
   return { sets: L === 2 ? 4 : 3, reps: L ? '6-10' : '10-12', rpe: L ? 8 : 7.5, rest: heavyFree ? 150 : 120 };
 }
-// Die erste Grundübung des Tages bekommt bei Fortgeschrittenen 4 Sätze, die übrigen 3.
+/* ---------- Dauer: der Tag soll in die gewählte Zeit passen ---------- */
+// Sekunden pro Meter: Laufen und Geräte etwa 6 Minuten pro km, Rad, Rudern und Schwimmen eigenes Tempo.
+const secPerM = (n) => (/radfahren|rollen|bike/i.test(n) ? 0.15 : /schwimm/i.test(n) ? 1.7 : /ruder|skierg/i.test(n) ? 0.28 : 0.36);
+// Geschätzte Sekunden: 5 Minuten Aufwärmen, je Satz 45 s (oder die Strecke) plus Pause.
+function planSec(rows) { return rows.reduce((a, r) => { const m = modeOf(r.ex) === 'strecke' ? parseDist(r.ex.reps) : 0; return a + r.sets * ((m ? m * secPerM(r.ex.name) : 45) + (r.ex.rest || 60)); }, 300); }
+const exsSec = (exs) => planSec(exs.map((ex) => ({ ex, sets: ex.sets })));
+const TIME_SLACK = 140; // so viel darf ein Tag drüber liegen, angezeigt wird auf 5 Minuten gerundet
+const halfDist = (x) => { const m = Math.round(parseDist(x.reps) / 200) * 100; x.reps = m >= 1000 ? String(m / 1000).replace('.', ',') + ' km' : m + ' m'; };
+/* Intervalle und Hyrox-Einheiten: erst Ein- und Auslaufen halbieren, dann weniger Runden, zuletzt kürzere Strecken */
+function fitCardio(exs, minutes, minSets) {
+  const max = minutes * 60 + TIME_SLACK;
+  if (exsSec(exs) > max) exs.forEach((x) => { if (x.rpe === 5 && x.sets === 1) halfDist(x); });
+  for (let i = 0; i < 60 && exsSec(exs) > max; i++) {
+    const most = exs.reduce((a, x) => (x.sets > minSets && (!a || x.sets >= a.sets) ? x : a), null);
+    if (most) { most.sets--; continue; }
+    const far = exs.reduce((a, x) => (x.mode === 'strecke' && parseDist(x.reps) >= 400 && (!a || parseDist(x.reps) * secPerM(x.name) > parseDist(a.reps) * secPerM(a.name)) ? x : a), null);
+    if (!far) break;
+    halfDist(far);
+  }
+  return exs;
+}
+// An diesen Tagen kommt Bauch dazu, wenn die Vorlage ihn wegen der Zeit nicht erreicht.
+const CORE_DAYS = ['gkA', 'gkB', 'beine', 'uk', 'kA', 'kB', 'kC', 'kSq', 'kDl'];
+/* Zu lang: erst Zusatzsätze, dann Pausen, dann Sätze, zuletzt Übungen kürzen. Immer von hinten, die erste Übung ist die wichtigste. */
+function fitTime(exs, minutes) {
+  const max = minutes * 60 + TIME_SLACK, fits = () => exsSec(exs) <= max;
+  const cap = (key, limit) => { for (let i = exs.length - 1; i >= 0 && !fits(); i--) { const l = limit(exs[i].role, i); if (l && exs[i][key] > l) exs[i][key] = l; } };
+  const small = (r) => r === 'iso' || r === 'core';
+  cap('sets', (r) => (r === 'main' ? 0 : 3));
+  cap('rest', (r) => (r === 'comp' ? 120 : 0));
+  cap('sets', (r) => (small(r) ? 2 : 0));
+  cap('rest', (r) => (r === 'main' ? 150 : small(r) ? 60 : 90));
+  cap('sets', (r) => (r === 'main' ? 4 : 0));
+  cap('sets', (r, i) => (r === 'main' ? 3 : i ? 2 : 0));
+  while (!fits() && exs.length > 3) exs.pop();
+  cap('rest', (r) => (r === 'main' ? 120 : 0));
+  cap('sets', () => 2);
+}
 function cycleFor(type, level) {
   if (type === 'bodybuilding' || type === 'kraft') {
     if (level === 'anfaenger') return { weeks: 6, scale: 'rir', rir: [3, 3, 2, 2, 2, 'D'], repeat: true };
@@ -125,7 +165,7 @@ const WARM = { Laufen: ['Einlaufen', 'Auslaufen'], Radfahren: ['Einrollen', 'Aus
 const SPORT_INT = { Laufen: ['Intervall-Läufe', [[6, '400 m'], [6, '800 m'], [8, '800 m']]], Radfahren: ['Radfahren', [[5, '2 km'], [6, '3 km'], [6, '4 km']]], Rudern: ['Rudergerät', [[5, '250 m'], [6, '500 m'], [8, '500 m']]], Schwimmen: ['Schwimmen', [[6, '50 m'], [8, '50 m'], [8, '100 m']]] };
 function easyDist(sport, minutes, level, factor) {
   const m = minutes * 0.85 * (factor || 1);
-  if (sport === 'Radfahren') return Math.max(10, Math.round(m * (level === 'anfaenger' ? 0.35 : 0.42))) + ' km';
+  if (sport === 'Radfahren') return Math.max(5, Math.round(m * (level === 'anfaenger' ? 0.35 : 0.42))) + ' km';
   if (sport === 'Rudern') return (Math.max(2, Math.round((m * (level === 'anfaenger' ? 200 : 230)) / 500) * 500) / 1000).toString().replace('.', ',') + ' km';
   if (sport === 'Schwimmen') return Math.max(400, Math.round((m * (level === 'anfaenger' ? 30 : 40)) / 100) * 100) + ' m';
   const km = m / PACE[level || 'leicht'];
@@ -141,7 +181,7 @@ function enduranceDay(kind, sport, f, lvlIdx) {
   if (kind === 'tempo') return { name: 'Tempo' + (sport !== 'Laufen' ? ' · ' + sport : ''), focus: 'Zügig und gleichmäßig', exercises: [ex(wIn, 1, wu, 5, 0, ''), ex(sport === 'Laufen' ? 'Tempolauf' : SPORT_EX[sport], 1, easyDist(sport, min * 0.6, lvl), 7.5, 0, 'Zügig, aber gleichmäßig (Zone 3–4).'), ex(wOut, 1, wu, 5, 0, '')] };
   if (kind === 'intervall') { const [n, d] = SPORT_INT[sport][1][lvlIdx]; return { name: 'Intervalle' + (sport !== 'Laufen' ? ' · ' + sport : ''), focus: 'Tempo und Herz-Kreislauf', exercises: [ex(wIn, 1, wu, 5, 0, ''), ex(SPORT_INT[sport][0], n, d, 8.5, 90, 'Schnelle Abschnitte, dazwischen locker traben bzw. rollen.'), ex(wOut, 1, wu, 5, 0, '')] }; }
   // stabi
-  return { name: 'Locker + Stabi', focus: 'Grundlage und Rumpf', exercises: [ex(SPORT_EX[sport], 1, easyDist(sport, min * 0.7, lvl), 6, 0, 'Zone 2.'), { slot: 'core' }, { slot: 'po' }, { slot: 'hinge' }] };
+  return { name: 'Locker + Stabi', focus: 'Grundlage und Rumpf', exercises: [ex(SPORT_EX[sport], 1, easyDist(sport, Math.max(12, min - 20), lvl), 6, 0, 'Zone 2.'), { slot: 'core' }, { slot: 'po' }, { slot: 'hinge' }] };
 }
 const ENDURANCE_SPLIT = { 1: ['locker'], 2: ['locker', 'intervall'], 3: ['locker', 'intervall', 'lang'], 4: ['locker', 'intervall', 'stabi', 'lang'], 5: ['locker', 'intervall', 'stabi', 'tempo', 'lang'], 6: ['locker', 'intervall', 'locker', 'tempo', 'stabi', 'lang'] };
 
@@ -184,9 +224,9 @@ function buildSkeleton(f) {
     const role = p.want === 'main' ? 'main' : e.g === 'core' ? 'core' : e.i || p.want === 'iso' ? 'iso' : 'comp';
     const d = Object.assign(dose(type, level, role0 || role, e, mode), over || {});
     if (mode === 'strecke' && !/\d\s*(m|km)/.test(String(d.reps))) { d.reps = DIST_DEFAULT[e.g] || '500 m'; d.rest = 90; }
-    return { name: e.n, mode, sets: d.sets, reps: d.reps, rpe: d.rpe, rest: d.rest, ss: false, notes: d.notes || '', alt: p.alts };
+    return { name: e.n, mode, sets: d.sets, reps: d.reps, rpe: d.rpe, rest: d.rest, ss: false, notes: d.notes || '', alt: p.alts, role };
   };
-  const strengthDay = (name, focus, slots, week) => {
+  const strengthDay = (name, focus, slots, week, core) => {
     ctx.dayUsed = new Set();
     let list = slots.slice();
     (f.focus || []).forEach((fo) => {
@@ -194,8 +234,32 @@ function buildSkeleton(f) {
       if (list.some((s) => fg.includes(s.split(':')[0]))) list.splice(2, 0, fg[0]);
     });
     const exs = [];
-    for (const s of list) { if (exs.length >= count) break; const x = fromSlot(s); if (x) exs.push(x); }
-    if (L === 2 && exs[0] && type === 'bodybuilding' && !(catEntry(exs[0].name) || {}).i) exs[0].sets = 4;
+    let at = 0;
+    for (; at < list.length && exs.length < (type === 'functional' ? 8 : count); at++) { const x = fromSlot(list[at]); if (x) exs.push(x); }
+    if (type === 'functional') { // Zirkel: alle Übungen gleich viele Runden. Erst mehr Übungen, dann mehr Runden
+      const rounds = (n) => exs.forEach((x) => { x.sets = n; }), over = () => exsSec(exs) > minutes * 60 + TIME_SLACK;
+      let n = 3; rounds(n);
+      while (exs.length > 3 && over()) exs.pop();
+      while (n < (L === 2 ? 5 : 4)) { rounds(n + 1); if (over()) { rounds(n); break; } n++; }
+      exs[0].notes = `Als Zirkel: alle Übungen nacheinander, dann 90 s Pause. ${n} Runden.`;
+    } else {
+      const hasCore = () => exs.some((x) => x.role === 'core');
+      if (core && !hasCore()) {
+        if (minutes < 45 || exs.length >= 8) exs.pop();
+        const x = fromSlot('core'); if (x) exs.push(x);
+      }
+      // Noch Zeit übrig: weitere Übungen aus der Vorlage, Bauch bleibt am Ende
+      const most = L ? 8 : minutes > 60 ? 8 : 7;
+      for (; at < list.length && exs.length < most; at++) {
+        if (list[at] === 'core' && hasCore()) continue;
+        const before = new Set(ctx.used), x = fromSlot(list[at]); if (!x) continue;
+        if (exsSec(exs.concat(x)) > minutes * 60) { ctx.used = before; ctx.dayUsed.delete(x.name); break; }
+        const last = exs[exs.length - 1];
+        if (last && last.role === 'core') exs.splice(-1, 0, x); else exs.push(x);
+      }
+      fitTime(exs, minutes);
+    }
+    exs.forEach((x) => { delete x.role; });
     return { name, week: week || '', focus, exercises: exs };
   };
   const nameDays = (keys, labelOf) => {
@@ -207,12 +271,13 @@ function buildSkeleton(f) {
   let planName = '';
 
   if (type === 'bodybuilding' || type === 'kraft' || type === 'functional') {
-    const keys = SPLITS[type](nDays, level);
+    const keys = SPLITS[type](nDays, level, equipment);
     const names = nameDays(keys, (k) => DAY_T[k][0]);
-    planName = SPLIT_NAME[type](nDays, level);
+    planName = SPLIT_NAME[type](nDays, level, equipment);
     const weeks = f.ab && type !== 'functional' ? ['A', 'B'] : [''];
-    weeks.forEach((w) => keys.forEach((k, i) => days.push(strengthDay(names[i] + (w ? ' ' + w : ''), FOCUS_TXT[k], DAY_T[k][1], w))));
-    if (type === 'functional') days.forEach((d) => d.exercises.forEach((x, i) => { if (i === 0) x.notes = 'Als Zirkel: alle Übungen nacheinander, dann 90 s Pause. 3 Runden.'; }));
+    // Unter 45 Minuten reicht die Zeit nur für einen Tag mit Bauch pro Woche, bei 20 Minuten gar nicht.
+    const coreKeys = keys.map((k, i) => CORE_DAYS.includes(k) && type !== 'functional' && minutes >= 30 && (minutes >= 45 || i === keys.findIndex((x) => CORE_DAYS.includes(x))));
+    weeks.forEach((w) => keys.forEach((k, i) => days.push(strengthDay(names[i] + (w ? ' ' + w : ''), FOCUS_TXT[k], DAY_T[k][1], w, coreKeys[i]))));
   } else if (type === 'ausdauer') {
     const sports = (f.sports && f.sports.length ? f.sports : ['Laufen']).filter((s) => SPORT_EX[s]);
     const main = sports[0] || 'Laufen';
@@ -223,6 +288,7 @@ function buildSkeleton(f) {
       const d = enduranceDay(k, sport, f, L);
       ctx.dayUsed = new Set();
       const exs = d.exercises.map((x) => (x.slot ? fromSlot(x.slot, null, null) : Object.assign(x, { mode: detectMode(x.name, x.reps), ss: false, alt: [] }))).filter(Boolean);
+      if (k === 'intervall' || k === 'tempo' || k === 'stabi') fitCardio(exs, minutes, k === 'intervall' ? 4 : 2);
       days.push({ name: d.name, week: '', focus: d.focus, exercises: exs });
     });
     const dn = nameDays(days.map((d) => d.name), (n) => n); days.forEach((d, i) => { d.name = dn[i]; });
@@ -242,6 +308,7 @@ function buildSkeleton(f) {
         const reps = mode === 'strecke' ? x.reps : mode === 'zeit' ? '30-45 s' : (/\d\s*(m|km)/.test(x.repsK) ? '12' : x.repsK);
         return { name: p.e.n, mode, sets: x.sets, reps, rpe: 8, rest: 0, ss: false, notes: x.notes, alt: p.alts };
       }).filter(Boolean);
+      if (!d.strength && k !== 'locker') fitCardio(exs, minutes, k === 'intervall' ? 4 : 2);
       days.push({ name: d.name, week: '', focus: d.focus, exercises: exs });
     });
     planName = 'Hyrox · ' + nDays + ' Einheiten';
@@ -250,9 +317,9 @@ function buildSkeleton(f) {
     const core = slotList('core', '', { equipment: 'bodyweight', level, pref: null });
     for (let i = 0; i < nDays; i++) {
       const [nm, fo, off] = MOBIL_DAYS[i % 3];
-      const n = Math.min(count, mobil.length + 1);
+      const n = Math.min(count, mobil.length + 1), rounds = Math.max(2, Math.min(4, Math.round((minutes - 5) / n))); // je Runde etwa 1 Minute
       const exs = [];
-      for (let j = 0; j < n - 1; j++) { const e = mobil[(off + j) % mobil.length]; exs.push({ name: e.n, mode: 'zeit', sets: 2, reps: '45 s', rpe: 5, rest: 15, ss: false, notes: '', alt: [] }); }
+      for (let j = 0; j < n - 1; j++) { const e = mobil[(off + j) % mobil.length]; exs.push({ name: e.n, mode: 'zeit', sets: rounds, reps: '45 s', rpe: 5, rest: 15, ss: false, notes: '', alt: [] }); }
       const c = core[i % core.length];
       if (c) exs.push({ name: c.n, mode: detectMode(c.n, ''), sets: 2, reps: detectMode(c.n, '') === 'zeit' ? '30 s' : '10', rpe: 6, rest: 30, ss: false, notes: '', alt: [] });
       days.push({ name: nDays > 3 ? nm + ' ' + (Math.floor(i / 3) + 1) : nm, week: '', focus: fo, exercises: exs });
