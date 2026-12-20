@@ -1,13 +1,13 @@
 # Konto-Server einrichten
 
-Damit die App Konten anbietet, braucht sie ein Supabase-Projekt. Solange in `js/account.js` nichts eingetragen ist, sieht man in der App nichts davon.
+Damit die App Konten anbietet, braucht sie ein Supabase-Projekt. Solange in `js/account.js` Adresse, Schlüssel oder Betreiber fehlen, sieht man in der App nichts davon.
 
 Die Namen der Menüpunkte bei Supabase ändern sich manchmal leicht.
 
 ## 1. Projekt anlegen
 
 1. Auf supabase.com ein Konto erstellen und ein neues Projekt anlegen.
-2. Als Region **Frankfurt (eu-central-1)** wählen. Das lässt sich später nicht mehr ändern.
+2. Eine Region in der EU wählen, zum Beispiel **Frankfurt (eu-central-1)** oder Irland (eu-west-1). Das lässt sich später nicht mehr ändern.
 3. Das Datenbank-Passwort im eigenen Passwortspeicher ablegen. Es kommt nirgends in die App.
 
 ## 2. Regeln einspielen
@@ -19,7 +19,7 @@ Links **SQL Editor** öffnen, den ganzen Inhalt von `schema.sql` einfügen und a
 Unter **Authentication → Sign In / Providers → Email**:
 
 - Email eingeschaltet, neue Registrierungen erlaubt (wer keinen Einladungscode hat, kommt trotzdem nicht rein)
-- **Confirm email: aus**, solange kein eigener Mailversand eingerichtet ist
+- **Confirm email: aus** (steht weiter oben auf der Seite unter „User Signups“), solange kein eigener Mailversand eingerichtet ist
 - Mindestlänge für Passwörter: 8
 
 ## 4. In der App eintragen

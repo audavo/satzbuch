@@ -6,8 +6,8 @@
 /* url und key sind öffentlich und dürfen hier stehen: Was jemand lesen darf, entscheiden die Regeln auf dem Server.
    Nie den geheimen Schlüssel (sb_secret_…, service_role) eintragen. Solange url, key oder operator fehlen, gibt es kein Konto in der App. */
 const SERVER = {
-  url: '', // https://….supabase.co
-  key: '', // sb_publishable_…
+  url: 'https://vdxwnwswvbtmbwfofpsd.supabase.co',
+  key: 'sb_publishable_kUHykvG9FPb8Dcs8FpR-Kw_cjAkGqFA', // öffentlicher Schlüssel
   mail: false, // true, sobald der eigene Mailversand eingerichtet ist („Passwort vergessen“)
   operator: '', address: '', contact: '' // Betreiber, Anschrift und E-Mail für die Datenschutzseite
 };

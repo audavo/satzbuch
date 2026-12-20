@@ -3,7 +3,7 @@
 Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorschlägen, Auswertung und Ernährung mit Barcode-Scanner. Sie ist eine reine Web-App (PWA) und läuft vom Home-Bildschirm im Vollbild, auch offline.
 
 - Live: https://audavo.github.io/satzbuch/
-- Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Ein Konto mit Abgleich über Supabase ist freiwillig und erst sichtbar, wenn `SERVER` in `js/account.js` ausgefüllt ist.
+- Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Ein Konto mit Abgleich über Supabase ist freiwillig und erst sichtbar, wenn in `SERVER` in `js/account.js` auch der Betreiber steht.
 - GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
 
 ## Zusammenarbeit
@@ -237,7 +237,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. Konten live schalten: Supabase-Projekt anlegen, `server/schema.sql` dort prüfen (bisher nur mit nachgebautem Server getestet), `SERVER` ausfüllen.
+1. Konten live schalten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Es fehlen noch `operator`, `address` und `contact` in `SERVER`, ein Test auf dem iPhone und die Einladungscodes.
 2. Claude direkt in der App über einen eigenen Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 
