@@ -26,8 +26,13 @@ function bodyOpen(id) {
   BODY_FIELDS.forEach((f) => { draft[f.id] = e && e[f.id] != null ? fmt(e[f.id], 1) : ''; });
   S.ui.bodyEdit = draft;
 }
+function sizeProblem(v) {
+  const f = BODY_FIELDS.slice(1).find((x) => str(v[x.id]) !== '' && !(num(v[x.id]) >= 10 && num(v[x.id]) <= 300));
+  return f ? `Prüf bitte den Wert bei „${f.label}“ in Zentimetern.` : '';
+}
 function bodySave() {
   const d = S.ui.bodyEdit; if (!d) return false;
+  d.error = bodyProblem(num(d.weight)) || sizeProblem(d) || null; if (d.error) return false;
   const vals = {};
   BODY_FIELDS.forEach((f) => { const n = num(d[f.id]); if (n != null && n > 0 && n < 1000) vals[f.id] = Math.round(n * 10) / 10; });
   if (!Object.keys(vals).length) { d.error = 'Trag mindestens einen Wert ein.'; return false; }

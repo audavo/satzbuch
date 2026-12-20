@@ -188,7 +188,7 @@ main.wrap { padding-block: 14px 8px; display: flex; flex-direction: column; gap:
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--muted); font-weight: 500; min-width: 0; }
 .field input, .field select, .field textarea, .inp {
   width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);
-  padding: 9px 10px; font-size: 0.95rem; color: var(--fg);
+  padding: 9px 10px; font-size: 1rem; color: var(--fg);
 }
 /* iPhone: Datumsfelder haben sonst eine eigene Mindestbreite und ragen aus der Spalte */
 .field input[type="date"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; min-height: calc(1.5em + 20px); text-align: left; }
@@ -903,3 +903,22 @@ body.gate-on :is(.tabbar, #head-me) { display: none; }
 .intro .btn { justify-self: start; align-self: flex-start; }
 .w-ask { font-size: 0.88rem; margin: 0; border-radius: var(--r-sm); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
 a.row-link { color: inherit; text-decoration: none; }
+
+/* ---------- Tippflächen: mindestens 44 px hoch, Eingaben mindestens 16 px (sonst zoomt das iPhone beim Antippen) ---------- */
+.btn, .chip, .pchip, .ss-btn, .seg button, .step-seg button { min-height: 44px; }
+.icon-btn, .more-btn { width: 44px; height: 44px; }
+.more-btn { margin: -5px -8px -5px 0; }
+.icon-btn.sm { width: 44px; height: 44px; margin: -6px -8px -6px 0; border-color: transparent; }
+.set-row input, .set-row select, .tick { height: 44px; }
+.field select { min-height: 44px; }
+.set-row.head span:first-child { letter-spacing: 0; }
+button.link, a.link { position: relative; }
+button.link::after, a.link::after { content: ''; position: absolute; inset: -11px -4px; }
+.term-h { position: relative; }
+.term-h::after { content: ''; position: absolute; inset: -8px -6px -2px; }
+.calc summary, .plan-more summary { min-height: 44px; align-content: center; }
+.link-row { min-height: 44px; align-items: center; }
+.savewarn { position: sticky; top: calc(59px + env(safe-area-inset-top, 0px)); z-index: 8; background: var(--signal); color: var(--signal-fg); padding: 10px 0; font-size: 0.9rem; }
+.savewarn p { margin: 0 0 8px; }
+.savewarn .btn { background: transparent; color: inherit; border-color: currentColor; }
+.stale-note { border-color: var(--signal); }

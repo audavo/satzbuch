@@ -43,19 +43,20 @@ function obGoals() {
   const b = S.ui.ob.b, w = num(b.weight), h = num(b.height), age = num(b.age);
   return w && h && age && b.sex && !obBodyError() ? calcGoals(w, h, age, b.sex, b.activity, obTarget()) : null;
 }
+function obNote() {
+  const b = S.ui.ob.b, w = num(b.weight), h = num(b.height), age = num(b.age);
+  return w && h && age && b.sex && !obBodyError() ? goalNote(w, h, age, b.sex, b.activity, obTarget()) : '';
+}
 function obBodyError() {
   const b = S.ui.ob.b, w = num(b.weight), h = num(b.height), age = num(b.age);
-  if (w != null && (w < 25 || w > 400)) return 'Prüf bitte dein Gewicht in Kilogramm.';
-  if (h != null && (h < 100 || h > 250)) return 'Trag deine Größe in Zentimetern ein, zum Beispiel 180.';
-  if (age != null && (age < 10 || age > 110)) return 'Prüf bitte dein Alter.';
-  return '';
+  return bodyProblem(w, h, age);
 }
 /* Am Ende alles auf einmal speichern */
 function obCommit() {
   const o = S.ui.ob, p = obPlan(), b = o.b, g = obGoals(), w = num(b.weight), age = num(b.age), height = num(b.height);
   Object.assign(S.form, clone(o.f));
   S.profile = clone(Object.assign({}, S.form, { importText: undefined, updatedAt: Date.now() }));
-  if (g) S.nut.goals = Object.assign(g, { body: { weight: w, height, age: Math.round(age), sex: b.sex, activity: b.activity, target: obTarget() } });
+  if (g) S.nut.goals = Object.assign(g, { body: { weight: w, height, age: Math.round(age), sex: b.sex, activity: b.activity, target: safeTarget(w, height, obTarget()) } });
   setMe({ name: str(b.name).slice(0, 40), sex: b.sex || '', age: age == null ? null : Math.round(age), height });
   if (w) { S.body.push({ id: uid(), at: new Date().setHours(12, 0, 0, 0), weight: Math.round(w * 10) / 10 }); sortBody(); }
   if (p) { p.createdAt = Date.now(); addPlan(p); }
@@ -125,8 +126,8 @@ function obThin(p) {
   return ['brust', 'ruecken', 'quads'].some((m) => (sets[m] || 0) < 4);
 }
 function obKcal() {
-  const g = obGoals();
-  return g ? `<strong class="num">${fmt(g.kcal, 0)} kcal am Tag</strong><small class="num">Eiweiß ${fmt(g.protein, 0)} g · KH ${fmt(g.carbs, 0)} g · Fett ${fmt(g.fat, 0)} g</small>`
+  const g = obGoals(), note = obNote();
+  return note ? `<strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Dein Kalorienziel'}</strong><small>${esc(note)}</small>` : g ? `<strong class="num">${fmt(g.kcal, 0)} kcal am Tag</strong><small class="num">Eiweiß ${fmt(g.protein, 0)} g · KH ${fmt(g.carbs, 0)} g · Fett ${fmt(g.fat, 0)} g</small>`
     : '<strong>Dein Kalorienziel</strong><small>Erscheint hier, sobald Gewicht, Größe, Alter und Geschlecht drinstehen.</small>';
 }
 /* Der Plan wächst mit: kleine Vorschau über dem Weiter-Knopf */
@@ -173,7 +174,7 @@ const OB_PAGES = [
     return `${obTitle(n ? `Alles bereit, ${esc(n)}` : 'Alles bereit')}
       <section class="panel ob-sum">${p ? `<div>${svgI('plan', 24)}<span><strong>${esc(p.name)}</strong><small>${p.days.length} ${p.days.length === 1 ? 'Trainingstag' : 'Trainingstage'}</small></span></div>` : ''}
         ${d ? `<div>${svgI('dumb', 24)}<span><strong>${esc(d.name)}</strong><small class="num">Dein erstes Training, ca. ${obDayMin(d)} min</small></span></div>` : ''}
-        <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, obTarget()) : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
+        <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, safeTarget(num(o.b.weight), num(o.b.height), obTarget())) : num(o.b.age) < 18 && o.b.age ? 'Berechnet die App erst ab 18' : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
       <p class="small muted">Im ersten Training trägst du deine Gewichte ein. Ab dann schlägt dir die App vor, was du als Nächstes anpeilen kannst.</p>`;
   }
 ];

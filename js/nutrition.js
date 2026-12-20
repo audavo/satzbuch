@@ -153,15 +153,15 @@ function handleEan(code) {
 const OFF_FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,nutriments,serving_quantity,product_quantity_unit';
 function offProductToFood(prod, code) {
   const n = prod.nutriments || {};
-  let kcal = num(n['energy-kcal_100g']);
-  if (kcal == null && num(n.energy_100g) != null) kcal = num(n.energy_100g) / 4.184;
+  let kcal = numApi(n['energy-kcal_100g']);
+  if (kcal == null && numApi(n.energy_100g) != null) kcal = numApi(n.energy_100g) / 4.184;
   if (kcal == null) return null;
   const name = str(prod.product_name_de) || str(prod.product_name) || str(prod.generic_name_de);
   if (!name && !code) return null;
   return {
     id: code, ean: code, name: name || 'Produkt ' + code, brand: str(prod.brands).split(',')[0].trim(), quantity: str(prod.quantity),
-    unit: /^(ml|cl|l)$/i.test(str(prod.product_quantity_unit)) ? 'ml' : 'g', portion: num(prod.serving_quantity) || null, source: 'off',
-    per100: { kcal: Math.round(kcal), protein: num(n.proteins_100g) || 0, carbs: num(n.carbohydrates_100g) || 0, sugar: num(n.sugars_100g), fat: num(n.fat_100g) || 0, fiber: num(n.fiber_100g), salt: num(n.salt_100g) },
+    unit: /^(ml|cl|l)$/i.test(str(prod.product_quantity_unit)) ? 'ml' : 'g', portion: numApi(prod.serving_quantity) || null, source: 'off',
+    per100: { kcal: Math.round(kcal), protein: numApi(n.proteins_100g) || 0, carbs: numApi(n.carbohydrates_100g) || 0, sugar: numApi(n.sugars_100g), fat: numApi(n.fat_100g) || 0, fiber: numApi(n.fiber_100g), salt: numApi(n.salt_100g) },
     lastAmount: null, usedAt: Date.now(), uses: 0
   };
 }
@@ -440,18 +440,54 @@ function mealSection(m, day) {
   </section>`;
 }
 /* Kalorien und Nährwerte aus den Körperdaten (Mifflin-St. Jeor), genutzt von Zielrechner und Einstieg */
-function calcGoals(w, h, age, sex, activity, target) {
+/* Grenzen: nur für Erwachsene, kein Abnehmen bei Untergewicht (BMI unter 18,5), nie unter KCAL_MIN */
+const KCAL_MIN = { w: 1200, m: 1500 }, AMOUNT_MAX = 10000, AGE_MIN = 16;
+const bmiOf = (w, h) => w / Math.pow(h / 100, 2);
+const safeTarget = (w, h, target) => (target === 'abnehmen' && bmiOf(w, h) < 18.5 ? 'halten' : target);
+function rawKcal(w, h, age, sex, activity, target) {
   const bmr = 10 * w + 6.25 * h - 5 * age + (sex === 'w' ? -161 : 5);
-  const kcal = Math.round((bmr * Number(activity) + (target === 'abnehmen' ? -450 : target === 'aufbauen' ? 250 : 0)) / 10) * 10;
-  const protein = Math.round(w * (target === 'abnehmen' ? 2.2 : target === 'aufbauen' ? 2.0 : 1.8)), fat = Math.round(w * 0.9);
-  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), water: Math.max(2000, Math.round((w * 35) / 250) * 250) };
+  return Math.round((bmr * Number(activity) + (target === 'abnehmen' ? -450 : target === 'aufbauen' ? 250 : 0)) / 10) * 10;
+}
+function calcGoals(w, h, age, sex, activity, target) {
+  if (age < 18) return null;
+  target = safeTarget(w, h, target);
+  const kcal = Math.max(KCAL_MIN[sex] || KCAL_MIN.m, rawKcal(w, h, age, sex, activity, target));
+  // Bei starkem Übergewicht (BMI über 30) zählt das Gewicht darüber nur zu einem Viertel, sonst werden Eiweiß, Fett und Wasser viel zu hoch
+  const top = 30 * Math.pow(h / 100, 2), ref = w > top ? top + (w - top) / 4 : w;
+  const protein = Math.round(ref * (target === 'abnehmen' ? 2.2 : target === 'aufbauen' ? 2.0 : 1.8)), fat = Math.round(ref * 0.9);
+  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), water: Math.max(2000, Math.round((ref * 35) / 250) * 250) };
+}
+/* Warum das Ziel anders ausfällt als gewünscht, sonst leer */
+function goalNote(w, h, age, sex, activity, target) {
+  if (age < 18) return 'Unter 18 rechnet die App kein Kalorienziel aus, denn die Formel gilt nur für Erwachsene.';
+  if (target !== safeTarget(w, h, target)) return 'Für deine Größe ist dein Gewicht schon niedrig. Die App rechnet deshalb mit „Gewicht halten“. Wenn du trotzdem abnehmen willst, sprich vorher mit deiner Ärztin oder deinem Arzt.';
+  const min = KCAL_MIN[sex] || KCAL_MIN.m;
+  return rawKcal(w, h, age, sex, activity, target) < min ? `Weniger als ${fmt(min, 0)} kcal am Tag schlägt die App nicht vor. Das geht nur mit ärztlicher Begleitung.` : '';
+}
+/* Körperdaten prüfen, gilt für Einstieg, Profil und Zielrechner. Leere Werte sind erlaubt. */
+function bodyProblem(w, h, age) {
+  if (w != null && (w < 25 || w > 400)) return 'Prüf bitte dein Gewicht in Kilogramm.';
+  if (h != null && (h < 100 || h > 250)) return 'Trag deine Größe in Zentimetern ein, zum Beispiel 180.';
+  if (age != null && age >= 0 && age < AGE_MIN) return `Satzbuch ist für Menschen ab ${AGE_MIN} Jahren.`;
+  if (age != null && (age < 0 || age > 110)) return 'Prüf bitte dein Alter.';
+  return '';
+}
+/* Tippfehler bei Nährwerten. amount = Gramm, auf die sich die Werte beziehen, leer = unbekannt */
+function nutProblem(o, amount, kcal) {
+  const keys = NUTRIENTS.map(([k]) => k);
+  if (keys.some((k) => str(o[k]) !== '' && (num(o[k]) == null || num(o[k]) < 0))) return 'Prüf bitte die Nährwerte. Erlaubt sind nur Zahlen ab 0.';
+  if (amount != null && (amount <= 0 || amount > AMOUNT_MAX)) return 'Prüf bitte die Menge.';
+  const sum = ['protein', 'carbs', 'fat'].reduce((a, k) => a + (num(o[k]) || 0), 0);
+  if (amount && sum > amount * 1.05 + 1) return `Eiweiß, Kohlenhydrate und Fett sind zusammen mehr als ${fmt(amount, 0)} g. Prüf bitte die Werte und die Menge.`;
+  if (kcal > (amount ? amount * 9.3 + 5 : 10000)) return 'So viele Kalorien passen nicht zur Menge. Prüf bitte die Werte.';
+  return '';
 }
 function initGoalDraft() {
   const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {}, me = about(); // Grunddaten aus dem Profil, Gewicht aus der letzten Messung
   return {
     own: false, kcal: String(g.kcal), protein: String(g.protein), carbs: String(g.carbs), fat: String(g.fat), water: String(g.water),
     weight: me.weight ? fmt(me.weight) : '', height: me.height ? fmt(me.height) : '', age: me.age ? String(me.age) : '',
-    sex: me.sex || 'm', activity: b.activity || '1.55', target: b.target || 'halten', open: !S.nut.goals, error: null
+    sex: me.sex || '', activity: b.activity || '1.55', target: b.target || 'halten', open: !S.nut.goals, error: null
   };
 }
 function viewGoals() {
@@ -462,6 +498,7 @@ function viewGoals() {
     ${d.error ? `<p class="err">${esc(d.error)}</p>` : ''}
     <div class="edit-grid">${[['protein', 'Eiweiß (g)'], ['carbs', 'Kohlenh. (g)'], ['fat', 'Fett (g)'], ['kcal', 'kcal']].map(([k, l]) => `<label class="field">${l}<input id="gd-${k}" inputmode="numeric" value="${esc(d[k])}" data-bind="goal" data-f="${k}"></label>`).join('')}</div>
     ${kcalHintP(d, 'gd')}
+    ${d.note ? `<p class="w-ask" role="status">${esc(d.note)}</p>` : ''}
     <label class="field" style="max-width:12rem">Wasser (ml)<input id="gd-water" inputmode="numeric" value="${esc(d.water)}" data-bind="goal" data-f="water"></label>
     <details class="calc" ${d.open ? 'open' : ''}><summary>Aus Körperdaten berechnen</summary>
       <div class="stack" style="padding-top:10px">
@@ -469,7 +506,7 @@ function viewGoals() {
           <label class="field">Gewicht (kg)<input id="gd-weight" inputmode="decimal" value="${esc(d.weight)}" data-bind="goal" data-f="weight"></label>
           <label class="field">Größe (cm)<input id="gd-height" inputmode="numeric" value="${esc(d.height)}" data-bind="goal" data-f="height"></label>
           <label class="field">Alter<input id="gd-age" inputmode="numeric" value="${esc(d.age)}" data-bind="goal" data-f="age"></label>
-          <label class="field">Geschlecht${sel('sex', [['m', 'männlich'], ['w', 'weiblich']])}</label>
+          <label class="field">Geschlecht${sel('sex', [['', 'Auswählen'], ['m', 'männlich'], ['w', 'weiblich']])}</label>
         </div>
         <div class="row2">
           <label class="field">Alltag & Training${sel('activity', [['1.375', 'wenig aktiv, 2–3× Training'], ['1.55', 'aktiv, 4–5× Training'], ['1.725', 'sehr aktiv, 6× Training'], ['1.9', 'körperlicher Job + Training']])}</label>

@@ -299,8 +299,11 @@ function suggestion(ex, p, at) {
     const best = Math.max(0, ...last.sets.map((s) => s.sec || 0)), rg = parseRangeSec(ex.reps);
     const wt = Math.max(0, ...last.sets.map((s) => s.weight || 0)) || null;
     if (info && info.deload) return { sec: rg ? rg.lo : best, weight: wt, reason: 'Deload: halbe Sätze, ruhiger.', lastText, date };
+    // Über das Ziel hinaus wird nicht verlängert: Beim Dehnen bringt mehr Zeit kaum etwas, beim Halten ist eine schwerere Variante besser
+    const top = rg ? rg.hi : 60, mob = ['mobil', 'mobility'].includes(exGroup(ex.name)) || (p && p.type === 'mobility');
+    if (best >= top) return { sec: top, weight: wt, reason: mob ? 'Ziel geschafft. Länger bringt kaum mehr, geh lieber etwas weiter in die Dehnung.' : `Ziel geschafft. Statt länger lieber ${wt ? 'etwas mehr Gewicht' : 'etwas Gewicht oder eine schwerere Variante'}.`, lastText, date };
     if (rg && best < rg.lo) return { sec: rg.lo, weight: wt, reason: `Ziel sind mindestens ${fmtDur(rg.lo)}.`, lastText, date };
-    return { sec: best + 5, weight: wt, reason: rg && best >= rg.hi ? 'Ziel geschafft: 5 Sekunden länger oder etwas mehr Gewicht.' : '5 Sekunden länger als letztes Mal anpeilen.', lastText, date };
+    return { sec: Math.min(top, best + 5), weight: wt, reason: 'Etwas länger als letztes Mal anpeilen.', lastText, date };
   }
   if (mode === 'strecke') {
     const dist = parseDist(ex.reps), same = last.sets.filter((s) => s.sec && (!dist || s.dist === dist)), ref = same.length ? same : last.sets.filter((s) => s.sec);
@@ -442,7 +445,11 @@ function skipNote(p, nd) {
   </section>`;
 }
 let wakeLock = null;
-function requestWake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {}); } catch (e) { /* not allowed */ } }
+/* Das iPhone gibt die Sperre frei, sobald die App in den Hintergrund geht. Deshalb bei Rückkehr und bei jedem Satz prüfen. */
+function requestWake() {
+  if (wakeLock && !wakeLock.released) return;
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (!S.active || (wakeLock && !wakeLock.released)) l.release(); else wakeLock = l; }).catch(() => {}); } catch (e) { /* not allowed */ }
+}
 function releaseWake() { try { if (wakeLock) wakeLock.release(); } catch (e) { /* ignore */ } wakeLock = null; }
 function startWorkout(planId, dayId) {
   const p = planById(planId); if (!p) return;
@@ -481,18 +488,53 @@ function addToPlan(a) {
 function finishWorkout(toPlan) {
   const a = S.active; if (!a) return;
   const taken = toPlan ? addToPlan(a) : [];
+  // Vergessen abzuschließen: das Training endete mit dem letzten Haken
+  const end = isStale(a) ? a.lastAt || a.startedAt : Date.now(), sec = Math.round((end - a.startedAt) / 1000);
   const w = {
-    id: a.id, planId: a.planId, dayId: a.dayId, dayName: a.dayName, startedAt: a.startedAt, finishedAt: Date.now(),
+    id: a.id, planId: a.planId, dayId: a.dayId, dayName: a.dayName, startedAt: a.startedAt, finishedAt: end,
     cycle: a.cycle || 1, week: a.week || null, deload: !!a.deload,
-    duration: Math.round((Date.now() - a.startedAt) / 1000),
+    duration: sec > 0 && sec <= WORKOUT_MAX ? sec : null,
     exercises: a.exercises.map((e) => ({ name: e.name, mode: e.mode || 'kraft', target: e.target, sets: e.sets.filter((s) => s.done).map((s) => savedSet(s, e.mode || 'kraft', targetKm(e.target.reps))) })).filter((e) => e.sets.length)
   };
   S.workouts.unshift(w); sortWorkouts();
-  S.active = null; restT = null; S.ui.confirm = null;
+  S.active = null; restT = null; S.ui.confirm = null; S.ui.setAsk = null;
   save(); releaseWake();
   S.ui.openHist = w.id; S.ui.feedbackId = w.id;
   if (taken.length) S.ui.flash = `${taken.join(', ')} ${taken.length === 1 ? 'ist' : 'sind'} jetzt fest in „${w.dayName}“.`;
   go('auswertung');
+}
+/* Längste Dauer, die noch als echtes Training gilt. Darüber wurde das Abschließen vergessen. */
+const WORKOUT_MAX = 5 * 3600, STALE_MS = 3 * 3600e3;
+const minutesOf = (w) => (w.duration > 0 && w.duration <= WORKOUT_MAX ? Math.round(w.duration / 60) : null);
+const isStale = (a) => !!a && Date.now() - (a.lastAt || a.startedAt) > STALE_MS;
+/* Zeitpunkt des letzten Hakens. Nach langer Lücke wird nur nachgetragen, dann bleibt der alte Zeitpunkt. */
+function markSetAt() { const a = S.active; if (a && !isStale(a)) a.lastAt = Date.now(); }
+/* Sätze mit eingetragenem Ergebnis, aber ohne Haken. Das Gewicht allein zählt nicht, das füllt die App selbst vor. */
+function openSets(a) {
+  const out = [];
+  if (a) a.exercises.forEach((e) => e.sets.forEach((s, i) => {
+    if (s.done || !str((e.mode || 'kraft') === 'kraft' ? s.r : s.t)) return;
+    const x = Object.assign({}, e, { sets: e.sets.map((y) => Object.assign({}, y)) }); // Kopie, weil completeSet() Felder füllt
+    const bad = completeSet(x, i) ? { soft: false } : setProblem(x.sets[i], e);
+    if (!bad || bad.soft) out.push({ e, s, i });
+  }));
+  return out;
+}
+/* Tippfehler in einem Satz: {f: Feld, text, soft}. soft = nur einmal nachfragen. */
+function setProblem(s, e) {
+  const mode = e.mode || 'kraft', w = num(s.w);
+  if (mode !== 'strecke' && str(s.w) !== '' && (w == null || w < 0 || w > 700)) return { f: 'w', text: 'Prüf bitte das Gewicht. Erlaubt sind Zahlen von 0 bis 700 kg.' };
+  if (mode === 'zeit') { const t = parseDur(s.t); return t > 0 && t <= 7200 ? null : { f: 't', text: 'Prüf bitte die Zeit, zum Beispiel 45 oder 1:30.' }; }
+  if (mode === 'strecke') {
+    const d = parseDist(s.d, targetKm(e.target.reps)), t = parseDur(s.t, 'min');
+    if (!(d > 0 && d <= 400000)) return { f: 'd', text: 'Prüf bitte die Strecke.' };
+    return t > 0 && t <= 86400 ? null : { f: 't', text: 'Prüf bitte die Zeit, zum Beispiel 25:30.' };
+  }
+  const r = num(s.r);
+  if (!(r >= 1 && r <= 300) || r % 1) return { f: 'r', text: 'Trag ganze Wiederholungen ein, mindestens 1. Hast du keine geschafft, lass den Satz offen.' };
+  const last = w > 0 && !ASSISTED.test(e.name) ? lastPerformance(e.name, null, mode) : null, top = last ? Math.max(0, ...last.sets.map((x) => x.weight || 0)) : 0;
+  if (top && w > top * 2 && w > top + 15) return { f: 'w', soft: true, text: `${fmt(w, 2)} kg ist viel mehr als zuletzt (${fmt(top, 2)} kg). Stimmt das, hak einfach noch einmal ab.` };
+  return null;
 }
 const findEx = (id) => S.active && S.active.exercises.find((e) => e.id === id);
 function findPlanEx(planId, dayId, exId) { const p = planById(planId), d = p && p.days.find((x) => x.id === dayId); return d ? { p, d, ex: d.exercises.find((e) => e.id === exId) } : {}; }
@@ -740,7 +782,7 @@ function dayPreview(p, day) {
 }
 // Dauer: wie beim letzten Mal an diesem Tag, sonst grob aus Sätzen und Pausen. Auf 5 Minuten gerundet.
 function dayMinutes(rows, lastW, deload) {
-  const real = !deload && lastW && !lastW.deload && lastW.duration ? lastW.duration / 60 : 0;
+  const real = !deload && lastW && !lastW.deload && minutesOf(lastW) || 0;
   if (real >= 15 && real <= 180) return Math.round(real / 5) * 5;
   return Math.max(5, Math.round(planSec(rows) / 300) * 5);
 }
@@ -819,10 +861,12 @@ function viewSession() {
   const ci = a.exercises.findIndex(open), cg = ci >= 0 ? ssGroups[ci] : null;
   const isCur = (ei) => ci >= 0 && (ei === ci || (cg && ei >= cg.start && ei <= cg.end && open(a.exercises[ei])));
   const openDone = S.ui.openDone || {};
+  const stale = isStale(a);
   return `${flash()}
+  ${stale ? `<section class="panel stale-note"><strong>Dieses Training ist noch offen</strong><p class="small muted">Es ist vom ${esc(new Date(a.startedAt).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}. ${done ? 'Schließ es ab, dann zählt es für diesen Tag.' : 'Du hast noch keinen Satz abgehakt.'}</p><div class="btn-row"><button class="btn" type="button" data-act="${done || openSets(a).length ? 'finish-ask' : 'discard-ask'}">${done || openSets(a).length ? 'Training abschließen' : 'Training verwerfen'}</button></div></section>` : ''}
   <section class="session-head">
-    <div><p class="eyebrow">Training läuft${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h2 class="big-h">${esc(a.dayName)}</h2></div>
-    <div style="text-align:right"><span class="clock" id="elapsed">${fmtTime((Date.now() - a.startedAt) / 1000)}</span><p class="small muted num">${done}/${total} Sätze</p></div>
+    <div><p class="eyebrow">${stale ? 'Offenes Training' : 'Training läuft'}${p && S.plans.length > 1 ? ' · ' + esc(p.name) : ''}</p><h2 class="big-h">${esc(a.dayName)}</h2></div>
+    <div style="text-align:right">${stale ? '' : `<span class="clock" id="elapsed">${fmtTime((Date.now() - a.startedAt) / 1000)}</span>`}<p class="small muted num">${done}/${total} Sätze</p></div>
   </section>
   <div class="progress-line" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
   ${sph ? `<p class="phase-note"><strong>${esc(sph.name)}:</strong> ${esc(sph.text)}</p>` : a.deload ? '<p class="phase-note"><strong>Deload:</strong> halbe Sätze, etwas leichter.</p>' : ''}
@@ -859,7 +903,9 @@ function viewSession() {
           <button class="tick" type="button" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
         </div>`).join('')}
       </div>
+      ${S.ui.setAsk && S.ui.setAsk.ex === e.id ? `<p class="w-ask" role="alert">${esc(S.ui.setAsk.text)}</p>` : ''}
       ${firstWeight(e, cur, mode)}
+      ${c && c.kind === 'set-del' && c.id === e.id ? `<div class="confirm"><strong>Letzten Satz löschen?</strong><p class="small">Er ist schon abgehakt, seine Werte gehen verloren.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="remove-set" data-ex="${e.id}">Satz löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>` : ''}
       <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}${dropOk(e, p) ? `<button class="btn sm drop-btn" type="button" data-act="add-drop" data-ex="${e.id}">+ Dropsatz</button>` : ''}</div>
       ${dropOk(e, p) ? '<p class="small muted">Harte Woche: Direkt nach dem letzten Satz etwa 25 % leichter und bis kurz vors Versagen weiter.</p>' : ''}
     </article>
@@ -871,12 +917,19 @@ function viewSession() {
   </div>
   ${c && c.kind === 'finish' ? (() => {
     const add = done && p && p.days.some((d) => d.id === a.dayId) ? addedExercises(a) : [];
-    return `${add.length ? '<div class="pop-backdrop" data-act="confirm-cancel"></div>' : ''}<div class="confirm ok${add.length ? ' pop' : ''}" role="dialog" aria-modal="${!!add.length}" aria-label="Training abschließen"><strong>Training abschließen?</strong><p class="small">${done ? `${done} Sätze werden gespeichert. Nicht abgehakte Sätze fallen weg.` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p>
+    return `${add.length ? '<div class="pop-backdrop" data-act="confirm-cancel"></div>' : ''}<div class="confirm ok${add.length ? ' pop' : ''}" role="dialog" aria-modal="${!!add.length}" aria-label="Training abschließen"><strong>Training abschließen?</strong><p class="small">${done ? `${done === 1 ? '1 Satz wird' : `${done} Sätze werden`} gespeichert.${total > done ? ` ${total - done === 1 ? '1 Satz ist' : `${total - done} Sätze sind`} noch offen und ${total - done === 1 ? 'zählt' : 'zählen'} nicht.` : ''}` : 'Du hast noch keinen Satz abgehakt. Es wird nichts gespeichert.'}</p>
     ${add.length ? `<div class="add-plan"><p><strong>Neue ${add.length === 1 ? 'Übung' : 'Übungen'} fest in deinen Plan übernehmen?</strong></p><ul>${add.map((e) => `<li>${esc(e.name)} <span class="muted">· ${(n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`)(e.sets.filter((s) => s.done && !s.drop).length)}</span></li>`).join('')}</ul><p class="small muted">Dann ${add.length === 1 ? 'ist sie' : 'sind sie'} beim nächsten „${esc(a.dayName)}“ automatisch dabei.</p></div>
       <div class="btn-row"><button class="btn primary" type="button" data-act="finish-confirm" data-plan="1">Ja, in den Plan</button><button class="btn" type="button" data-act="finish-confirm">Nur heute</button></div>
       <button class="btn ghost" type="button" data-act="confirm-cancel" style="align-self:center">Weiter trainieren</button>`
     : `<div class="btn-row">${done ? '<button class="btn primary" type="button" data-act="finish-confirm">Speichern</button>' : ''}<button class="btn" type="button" data-act="confirm-cancel">Weiter trainieren</button></div>`}</div>`;
   })()
+    : c && c.kind === 'finish-open' ? (() => {
+      const os = openSets(a), n = os.length, ex = [...new Set(os.map((x) => x.e.name))];
+      return `<div class="pop-backdrop" data-act="confirm-cancel"></div><div class="confirm ok pop" role="dialog" aria-modal="true" aria-label="Sätze ohne Haken"><strong>${n === 1 ? 'Ein Satz ist' : `${n} Sätze sind`} eingetragen, aber nicht abgehakt</strong>
+        <p class="small">${esc(ex.slice(0, 3).join(', '))}${ex.length > 3 ? ` und ${ex.length - 3} weitere` : ''}. ${n === 1 ? 'Soll er' : 'Sollen sie'} mitzählen?</p>
+        <div class="btn-row"><button class="btn primary" type="button" data-act="finish-open" data-take="1">Ja, mitspeichern</button><button class="btn" type="button" data-act="finish-open">Weglassen</button></div>
+        <button class="btn ghost" type="button" data-act="confirm-cancel" style="align-self:center">Weiter trainieren</button></div>`;
+    })()
     : c && c.kind === 'discard' ? `<div class="confirm"><strong>Training verwerfen?</strong><p class="small">Alle Einträge dieser Einheit gehen verloren.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="discard-confirm">Verwerfen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>`
     : `<button class="btn primary big" type="button" data-act="finish-ask">Training abschließen</button>
        <button class="btn ghost" type="button" data-act="discard-ask" style="align-self:center">Training verwerfen</button>`}`;
@@ -901,8 +954,9 @@ function planDayEdit(p, d) {
     <ol class="ed-list">${d.exercises.map((ex, i) => (S.ui.editEx === ex.id ? exEditor(p, d, ex, i, info[i]) : exEditRow(p, d, ex, i, info[i]))).join('')}</ol>
     <div class="day-foot">
       <button class="btn sm" type="button" data-act="ex-add" data-day="${d.id}">+ Übung</button>
-      ${p.days.length > 1 ? `<button class="btn sm danger" type="button" data-act="day-del" data-day="${d.id}">Tag entfernen</button>` : ''}
+      ${p.days.length > 1 ? `<button class="btn sm danger" type="button" data-act="day-del-ask" data-day="${d.id}">Tag entfernen</button>` : ''}
     </div>
+    ${S.ui.confirm && S.ui.confirm.kind === 'day-del' && S.ui.confirm.id === d.id ? `<div class="confirm"><strong>„${esc(d.name)}“ löschen?</strong><p class="small">Der Tag mit ${d.exercises.length === 1 ? 'einer Übung' : `${d.exercises.length} Übungen`} verschwindet aus dem Plan. Deine bisherigen Trainings bleiben erhalten.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="day-del" data-day="${d.id}">Tag löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>` : ''}
   </article>`;
 }
 function exEditRow(p, d, ex, i, g) {
@@ -930,8 +984,9 @@ function exEditor(p, d, ex, i, g) {
       <button class="btn sm" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-tab="swap" data-ctx="${esc(JSON.stringify({ kind: 'plan', planId: p.id, dayId: d.id, exId: ex.id }))}">${svgI('swap', 15)} Tauschen</button>
       <button class="icon-btn" type="button" aria-label="Nach oben" data-act="ex-move" data-dir="-1" data-day="${d.id}" data-ex="${ex.id}" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
       <button class="icon-btn" type="button" aria-label="Nach unten" data-act="ex-move" data-dir="1" data-day="${d.id}" data-ex="${ex.id}" ${i === d.exercises.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
-      <button class="icon-btn" type="button" aria-label="Übung entfernen" data-act="ex-del" data-day="${d.id}" data-ex="${ex.id}">${ICON.trash}</button>
+      <button class="icon-btn" type="button" aria-label="Übung entfernen" data-act="ex-del-ask" data-ex="${ex.id}">${ICON.trash}</button>
     </div>
+    ${S.ui.confirm && S.ui.confirm.kind === 'ex-del' && S.ui.confirm.id === ex.id ? `<div class="confirm"><strong>${esc(ex.name)} aus dem Plan löschen?</strong><p class="small">Deine bisherigen Trainings bleiben erhalten.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="ex-del" data-day="${d.id}" data-ex="${ex.id}">Übung löschen</button><button class="btn" type="button" data-act="confirm-cancel">Abbrechen</button></div></div>` : ''}
   </li>`;
 }
 function planDayCard(p, d) {
@@ -1063,11 +1118,11 @@ function viewHistory() {
         <button class="hist-head" type="button" aria-expanded="${open}" data-act="hist-toggle" data-id="${w.id}">
           <span class="hist-date">${esc(weekday(w.startedAt))}<small>${dateShort(w.startedAt)}</small></span>
           <span class="hist-name">${p && multi ? `<i class="tdot t-${esc(p.type)}"></i>` : ''}${esc(w.dayName)}</span>
-          <span class="hist-meta">${w.duration ? Math.round(w.duration / 60) + ' min' : 'nachgetragen'} · ${st.sets} Sätze</span>
+          <span class="hist-meta">${minutesOf(w) ? minutesOf(w) + ' min' : 'Dauer offen'} · ${st.sets} Sätze</span>
         </button>
         ${open && S.ui.hed && S.ui.hed.id === w.id ? `<div class="hist-body">${histEditForm(rir)}</div>` : open ? `<div class="hist-body">
           ${p && multi ? `<p class="small muted">${esc(p.name)}</p>` : ''}
-          ${st.sets ? `<p class="small muted num">${w.duration ? 'Dauer ' + fmtTime(w.duration) : ''}${st.vol ? ' · Volumen ' + fmt(st.vol, 0) + ' kg' : ''}${st.dist ? ' · ' + fmtDist(st.dist) : ''}</p>` : ''}
+          ${st.sets ? `<p class="small muted num">${minutesOf(w) ? 'Dauer ' + fmtTime(w.duration) : 'Dauer offen'}${st.vol ? ' · Volumen ' + fmt(st.vol, 0) + ' kg' : ''}${st.dist ? ' · ' + fmtDist(st.dist) : ''}</p>` : ''}
           ${w.exercises.map((e) => { const mode = e.mode || 'kraft'; return `<div class="hist-ex"><strong>${esc(e.name)}</strong><span class="hist-sets">${e.sets.map((s) => `${setText(s, mode)}${s.rpe != null ? (rir && mode === 'kraft' ? ' · RIR ' + fmt(10 - s.rpe) : ' @' + fmt(s.rpe)) : ''}`).join('  ·  ')}</span></div>`; }).join('')}
           <div class="btn-row"><button class="btn sm" type="button" data-act="hed-open" data-id="${w.id}">${svgI('pen', 14)} Bearbeiten</button>${w.exercises.length ? `<button class="btn sm" type="button" data-act="feedback-open" data-id="${w.id}">Auswertung</button>` : ''}
           ${c && c.kind === 'hist-del' && c.id === w.id ? '' : `<button class="btn sm danger" type="button" data-act="hist-del-ask" data-id="${w.id}">Löschen</button>`}</div>
@@ -1092,7 +1147,14 @@ function histDraft(w) {
 }
 const blankSet = (prev) => ({ w: prev ? prev.w || '' : '', r: '', t: '', d: prev ? prev.d || '' : '', rpe: '' });
 function histSave() {
-  const h = S.ui.hed, w = h && S.workouts.find((x) => x.id === h.id); if (!w) return;
+  const h = S.ui.hed, w = h && S.workouts.find((x) => x.id === h.id); if (!w) return true;
+  h.error = null;
+  h.exercises.forEach((e) => e.sets.forEach((s, i) => {
+    const old = w.exercises.find((x) => x.name === e.name), was = old && old.sets[i], now = savedSet(s, e.mode, targetKm(e.target.reps));
+    if (h.error || !['w', 'r', 't', 'd'].some((f) => str(s[f])) || (was && ['weight', 'reps', 'sec', 'dist'].every((k) => (was[k] || 0) === (now[k] || 0)))) return; // alte Werte bleiben, wie sie sind
+    const bad = setProblem(s, e); if (bad && !bad.soft) h.error = `${str(e.name) || 'Übung'}, Satz ${i + 1}: ${bad.text}`;
+  }));
+  if (h.error) return false;
   w.exercises = h.exercises.map((e) => ({ name: str(e.name) || 'Übung', mode: e.mode, target: e.target,
     sets: e.sets.filter((s) => ['w', 'r', 't', 'd'].some((f) => str(s[f]))).map((s) => savedSet(s, e.mode, targetKm(e.target.reps))) })).filter((e) => e.sets.length);
   if (/^\d{4}-\d{2}-\d{2}$/.test(h.date) && h.date !== dayKey(w.startedAt)) {
@@ -1100,10 +1162,12 @@ function histSave() {
     const shift = d.getTime() - w.startedAt; w.startedAt += shift; if (w.finishedAt) w.finishedAt += shift; sortWorkouts();
   }
   w.editedAt = Date.now();
+  return true;
 }
 function histEditForm(rir) {
   const h = S.ui.hed;
   return `<div class="hed">
+    ${h.error ? `<p class="err" role="alert">${esc(h.error)}</p>` : ''}
     <label class="field">Datum<input type="date" id="hed-date" value="${h.date}" max="${dayKey(Date.now())}" data-bind="hed" data-f="date"></label>
     ${h.exercises.map((e) => {
       const cols = setCols(e), useRir = rir && e.mode === 'kraft';
@@ -1145,6 +1209,14 @@ function analyzeWorkout(w) {
       else if (lb) status = v < pv * 0.99 ? 'up' : v > pv * 1.02 ? 'down' : 'same';
       else status = v > pv * 1.005 ? 'up' : v < pv * 0.97 ? 'down' : 'same';
     }
+    // Diese Woche war mehr im Tank geplant (z. B. Start eines Zyklus): weniger ist dann kein Rückschritt, solange die geschätzte Kraft stimmt
+    const goal = e.target && e.target.rpe, was = pm && pm.target && pm.target.rpe;
+    if (status === 'down' && mode === 'kraft' && goal != null && was != null && goal < was) {
+      const kraft = (x) => effortOf(x, 0), now = kraft({ sets: e.sets, target: e.target }), old = kraft(pm);
+      if (now.w && old.w ? now.e1 >= old.e1 * 0.95 : now.can >= old.can - 2) status = 'plan';
+    }
+    const zr = mode === 'zeit' && parseRangeSec(e.target && e.target.reps);
+    if (status === 'down' && zr && v >= zr.hi) status = 'same'; // Zeitziel erreicht, länger ist nicht nötig
     if (w.deload) status = 'deload'; // leichter ist hier gewollt, also kein Vergleich
     const pr = !w.deload && v > 0 && best > 0 && (lb ? v < best * 0.995 : v > best + 0.05);
     const range = mode === 'kraft' ? parseRange(e.target && e.target.reps) : null;
@@ -1161,13 +1233,14 @@ function analyzeWorkout(w) {
   });
   const prevSame = S.workouts.find((x) => earlier(x) && x.dayId && x.dayId === w.dayId && !x.deload && (x.exercises || []).length);
   const vol = workoutStats(w).vol, pvol = prevSame ? workoutStats(prevSame).vol : 0;
-  const ups = rows.filter((r) => r.status === 'up').length, downs = rows.filter((r) => r.status === 'down').length;
+  const ups = rows.filter((r) => r.status === 'up').length, downs = rows.filter((r) => r.status === 'down').length, light = rows.filter((r) => r.status === 'plan').length;
   const prs = rows.filter((r) => r.pr).length, compared = rows.filter((r) => r.status !== 'new').length;
   let headline;
   if (w.deload) headline = 'Deload-Training erledigt. Nach dieser Woche trainierst du wieder normal.';
   else if (!compared) headline = 'Einheit gespeichert. Ab dem nächsten Mal siehst du hier den Vergleich.';
   else if (prs) headline = prs === 1 ? 'Stark: ein neuer Bestwert!' : `Stark: ${prs} neue Bestwerte!`;
   else if (ups >= Math.ceil(compared / 2)) headline = `Gute Einheit: bei ${ups} von ${compared} Übungen besser.`;
+  else if (light >= 2 && light >= downs) headline = 'Genau nach Plan: Diese Woche ist absichtlich etwas leichter.';
   else if (downs >= 2 && downs > ups) headline = 'Heute lief es zäher. Achte auf Schlaf, Essen und genug Pause.';
   else headline = 'Solide Einheit: Leistung gehalten.';
   const tips = [];
@@ -1179,9 +1252,9 @@ function analyzeWorkout(w) {
     if (r.sets.length < r.planned) tips.push(`${r.name}: ${r.sets.length} von ${r.planned} Sätzen gemacht.`);
   });
   if (!rows.some((r) => r.avgRpe != null) && rows.length && !w.deload) tips.push(`Trag pro Satz ${rir ? 'die Wiederholungen im Tank (RIR) bzw. die RPE' : 'die Intensität (RPE)'} ein, dann werden Auswertung und Vorschläge genauer.`);
-  return { rows, vol, pvol, headline, tips, p, nextDeload };
+  return { rows, vol, pvol, headline, tips, p, nextDeload, light };
 }
-const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], new: ['new', 'Neu'], deload: ['same', 'Deload'] };
+const TREND = { up: ['up', '↑ Besser'], same: ['same', '= Gehalten'], down: ['down', '↓ Schwächer'], plan: ['same', 'Geplant leichter'], new: ['new', 'Neu'], deload: ['same', 'Deload'] };
 const metricText = (r) => !r.v ? '' : r.mode === 'strecke' ? `Ø ${fmtPace(r.v)}` : r.mode === 'zeit' ? '' : Math.min(...r.sets.map((s) => s.reps || 99)) <= 12 ? `≈ ${fmt(r.v)} kg 1RM` : '';
 function viewFeedback() {
   const w = S.workouts.find((x) => x.id === S.ui.feedbackId);
@@ -1190,12 +1263,12 @@ function viewFeedback() {
   const dv = A.pvol ? Math.round(((A.vol - A.pvol) / A.pvol) * 100) : null;
   const cw = S.ui.coach && S.ui.coach.id === w.id ? S.ui.coach : null;
   const endurance = A.p && ['hyrox', 'ausdauer'].includes(A.p.type);
-  const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${w.deload ? '<span class="muted" style="display:block">Deload: weniger ist gewollt</span>' : dv != null ? `<span class="${dv >= 0 ? 'pos' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
+  const third = st.vol && !(endurance && st.dist) ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${w.deload ? '<span class="muted" style="display:block">Deload: weniger ist gewollt</span>' : dv != null ? `<span class="${dv >= 0 ? 'pos' : A.light ? 'muted' : 'neg'}" style="display:block">${dv > 0 ? '+' : ''}${dv} % zu letztem Mal</span>` : ''}</div>`
     : `<div class="tile"><b>${st.dist ? fmt(st.dist / 1000, 1) : fmt(st.sec / 60, 0)}</b><span>${st.dist ? 'Kilometer' : 'Minuten aktiv'}</span></div>`;
   return `${flash()}
   <section class="hero"><p class="eyebrow">${esc(w.dayName)} · ${esc(weekday(w.startedAt))}, ${dateShort(w.startedAt)}</p><h2>${esc(A.headline)}</h2></section>
   <div class="tiles">
-    <div class="tile"><b>${w.duration ? Math.round(w.duration / 60) : '–'}</b><span>Minuten</span></div>
+    <div class="tile"><b>${minutesOf(w) || '–'}</b><span>Minuten</span></div>
     <div class="tile"><b>${st.sets}</b><span>Sätze</span></div>
     ${third}
   </div>
@@ -1227,7 +1300,7 @@ async function runCoach(id) {
   const lines = A.rows.map((row) => `- ${row.name} (Ziel ${row.planned} × ${tgt(row.name)}${row.tr != null ? ', ' + lab(row.tr, row.mode) : ''}): heute ${setsText(row.sets, row.mode)}${row.avgRpe != null ? ' (Ø ' + lab(row.avgRpe, row.mode) + ')' : ''}; letztes Mal ${row.prev ? setsText(row.prev.sets, row.prev.mode) : 'keine Daten'}`);
   const prompt = [
     `Du bist mein Coach (${p ? typeOf(p.type).label : 'Training'}). Gib mir ein kurzes, ehrliches Feedback zu meiner heutigen Einheit. Ich bin ${labelOf(LEVELS, (S.profile && S.profile.level) || 'leicht')}.`,
-    `Einheit: ${w.dayName}, ${w.duration ? Math.round(w.duration / 60) + ' Minuten' : 'Dauer unbekannt'}.` + (w.week ? ` Zyklus ${w.cycle || 1}, Woche ${w.week}` + (ph ? ` (${ph.name})` : '') + (r ? (r.deload ? ', Deload-Woche' : `, Ziel ${r.label} Wiederholungen im Tank`) : '') + '.' : ''),
+    `Einheit: ${w.dayName}, ${minutesOf(w) ? minutesOf(w) + ' Minuten' : 'Dauer unbekannt'}.` + (w.week ? ` Zyklus ${w.cycle || 1}, Woche ${w.week}` + (ph ? ` (${ph.name})` : '') + (r ? (r.deload ? ', Deload-Woche' : `, Ziel ${r.label} Wiederholungen im Tank`) : '') + '.' : ''),
     ...(w.deload ? ['Das war eine geplante Deload-Einheit: weniger Gewicht, Sätze und Wiederholungen sind gewollt und kein Leistungsverlust. Bewerte sie nicht als Rückschritt. Die Tipps sollen für Erholung und die Woche danach sein.'] : []),
     'Format: Gewicht in kg × Wiederholungen, Zeiten in m:ss, Strecken in m oder km.',
     ...lines,

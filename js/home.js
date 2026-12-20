@@ -69,7 +69,7 @@ function homeNext(p) {
   const a = S.active;
   if (a) {
     const sets = a.exercises.flatMap((e) => e.sets);
-    return `<section class="panel home-next"><div><p class="next-tag">Training läuft</p><h2>${esc(a.dayName)}</h2><p class="small muted num">${sets.filter((s) => s.done).length} von ${sets.length} Sätzen</p></div>
+    return `<section class="panel home-next"><div><p class="next-tag">${isStale(a) ? `Noch offen vom ${dateShort(a.startedAt)}` : 'Training läuft'}</p><h2>${esc(a.dayName)}</h2><p class="small muted num">${sets.filter((s) => s.done).length} von ${sets.length} Sätzen</p></div>
       <button class="play-btn" type="button" data-act="go" data-to="training" aria-label="Training ${esc(a.dayName)} fortsetzen">${svgI('play', 26)}</button></section>`;
   }
   if (!p) return `<section class="panel home-next"><div><p class="next-tag">Training</p><h2>Noch kein Plan</h2><p class="small muted">In einer Minute erstellt</p></div>

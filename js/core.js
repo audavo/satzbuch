@@ -8,7 +8,10 @@ const app = $('#app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
-const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+/* "1.250" ist in deutschen Eingaben ein Tausenderpunkt, so schreibt auch fmt() die Werte in die Felder */
+const THOUSANDS = /^\s*-?[1-9]\d{0,2}(\.\d{3})+(?!\d)/;
+const num = (v) => { if (v === '' || v == null) return null; if (typeof v === 'string' && THOUSANDS.test(v)) v = v.replace(/\./g, ''); const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+const numApi = (v) => num(typeof v === 'string' && isFinite(Number(v)) && v.trim() ? Number(v) : v); // fremde Daten: Punkt ist immer ein Komma
 const fmt = (n, d = 1) => (n == null || !isFinite(n) ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }));
 const fmtTime = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
 const str = (v) => (v == null ? '' : String(v).trim());
@@ -158,14 +161,17 @@ const S = {
 };
 const curPlan = () => S.plans.find((p) => p.id === S.sel) || S.plans[0] || null;
 const planById = (id) => S.plans.find((p) => p.id === id) || null;
-let restT = null; // {end, total, label}
+let restT = null; // {end, total, label}, steht auch in S.active.rest, damit die Pause ein Neuladen übersteht
+function setRest(v) { restT = v; if (!S.active) return; if (v) S.active.rest = v; else delete S.active.rest; }
 
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
 const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
 function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me }; }
 function lsRead() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; } }
-function lsWrite() { try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { /* storage blocked */ } accChanged(); } // accChanged: Abgleich mit dem Konto (account.js)
+function lsWrite() { let ok = true; try { localStorage.setItem(LS_KEY, JSON.stringify(dataPayload())); } catch (e) { ok = false; } saveWarn(!ok); accChanged(); } // accChanged: Abgleich mit dem Konto (account.js)
+/* Speicher voll oder gesperrt: sichtbar melden, bis das Speichern wieder klappt */
+function saveWarn(on) { const el = $('#savewarn'); if (el && el.hidden === on) el.hidden = !on; }
 let saveTimer = null;
 function save() { clearTimeout(saveTimer); lsWrite(); }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(lsWrite, 600); }

@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.17.0';
+const APP_VERSION = '2.18.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
@@ -42,7 +42,7 @@ function tick() {
   if (restT) {
     const now = Date.now();
     if (!restT.over && now >= restT.end) { restT.over = true; beep(); }
-    else if (restT.over && now >= restT.end + REST_SHOW_OVER) restT = null;
+    else if (restT.over && now >= restT.end + REST_SHOW_OVER) setRest(null);
     renderRest();
   }
 }
@@ -55,9 +55,9 @@ function setRestAfter(e, idx) {
     const grp = a.exercises.slice(g.start, g.end + 1), after = grp.slice(exIdx - g.start + 1).find(open);
     if (after) { rest = false; nextEx = after; } else nextEx = grp.find(open) || a.exercises.slice(g.end + 1).find(open);
   } else nextEx = open(e) ? e : a.exercises.slice(exIdx + 1).find(open);
-  if (!rest) restT = null;
-  else if (nextEx && e.target.rest) restT = { end: Date.now() + e.target.rest * 1000, total: e.target.rest, label: nextEx === e ? `${e.name}, Satz ${e.sets.findIndex((x) => !x.done) + 1}` : nextEx.name };
-  else restT = null;
+  if (!rest) setRest(null);
+  else if (nextEx && e.target.rest) setRest({ end: Date.now() + e.target.rest * 1000, total: e.target.rest, label: nextEx === e ? `${e.name}, Satz ${e.sets.findIndex((x) => !x.done) + 1}` : nextEx.name });
+  else setRest(null);
   const nx = e.sets[idx + 1];
   if (nx && !nx.done) ['w', 'd'].forEach((f) => { if (nx[f] === '' && e.sets[idx][f] !== '') nx[f] = e.sets[idx][f]; });
 }
@@ -107,7 +107,7 @@ document.addEventListener('click', (ev) => {
       addPlan(np); S.ui.edit = true; go('plan'); break;
     }
     case 'plan-sel': S.sel = ds.id; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
-    case 'start-day': S.ui.skipped = null; S.ui.trainDay = null; startWorkout(ds.plan, ds.day); break;
+    case 'start-day': if (S.active) { S.ui.flash = 'Hier läuft noch ein Training. Schließ es zuerst ab oder verwirf es.'; go('training'); window.scrollTo(0, 0); break; } S.ui.skipped = null; S.ui.trainDay = null; startWorkout(ds.plan, ds.day); break;
     case 'week-open': S.ui.openHist = ds.id; S.ui.hed = null; go('verlauf'); scrollToOpen('.hist-head[aria-expanded="true"]'); break;
     case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); S.ui.trainDay = null; save(); render(); window.scrollTo(0, 0); break; }
     case 'skip-undo': undoSkip(); S.ui.trainDay = null; save(); render(); break;
@@ -127,7 +127,7 @@ document.addEventListener('click', (ev) => {
     case 'mus-week': S.ui.musWeek = ds.val === '1'; render(); break;
     case 'day-toggle': S.ui.openDays[ds.day] = !S.ui.openDays[ds.day]; render(); break;
     case 'set-done': {
-      ensureAudio();
+      ensureAudio(); requestWake();
       const e = findEx(ds.ex); if (!e) break;
       const i = +ds.i, s = e.sets[i];
       if (!s.done) {
@@ -137,7 +137,13 @@ document.addEventListener('click', (ev) => {
         }
         const missing = completeSet(e, i);
         if (missing) { render(); const inp = document.getElementById(missing); if (inp) inp.focus(); break; }
-        s.done = true; setRestAfter(e, i);
+        const bad = setProblem(s, e), ask = S.ui.setAsk;
+        if (bad && !(bad.soft && ask && ask.ex === e.id && ask.text === bad.text)) {
+          S.ui.setAsk = { ex: e.id, text: bad.text }; render();
+          const inp = document.getElementById(`${bad.f}-${e.id}-${i}`); if (inp) inp.focus(); break;
+        }
+        S.ui.setAsk = null;
+        markSetAt(); s.done = true; setRestAfter(e, i);
         // Übung fertig: zur nächsten scrollen
         if (e.sets.every((x) => x.done)) { save(); render(); requestAnimationFrame(() => { const el = document.querySelector('.ex-card.current'); if (el) window.scrollBy({ top: el.getBoundingClientRect().top - 72, behavior: 'smooth' }); }); break; }
       } else { s.done = false; if (S.ui.openDone) delete S.ui.openDone[e.id]; }
@@ -147,13 +153,13 @@ document.addEventListener('click', (ev) => {
     case 'ex-unfold': S.ui.openDone = Object.assign({}, S.ui.openDone, { [ds.ex]: true }); render(); break;
     case 'ex-fold': if (S.ui.openDone) delete S.ui.openDone[ds.ex]; render(); break;
     case 'add-set': { const e = findEx(ds.ex); if (!e) break; const last = e.sets[e.sets.length - 1]; e.sets.push({ w: last ? last.w : '', r: '', t: '', d: last ? last.d : '', rpe: '', done: false }); save(); render(); break; }
-    case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } e.sets.splice(i, 1); save(); render(); break; }
+    case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } const c = S.ui.confirm; if (e.sets[i].done && !(c && c.kind === 'set-del' && c.id === e.id)) { S.ui.confirm = { kind: 'set-del', id: e.id }; render(); break; } S.ui.confirm = null; e.sets.splice(i, 1); save(); render(); break; }
     case 'add-drop': {
       const e = findEx(ds.ex); if (!e) break;
       const lastW = num(e.sets[e.sets.length - 1].w) || 0, stp = stepFor(e.name);
       let w = roundStep(lastW * 0.75, stp); if (w >= lastW) w = Math.max(0, lastW - stp);
       e.sets.push({ w: w ? fmt(w) : '', r: '', t: '', d: '', rpe: '', done: false, drop: true });
-      restT = null; renderRest(); save(); render();
+      setRest(null); renderRest(); save(); render();
       const inp = document.getElementById(`r-${e.id}-${e.sets.length - 1}`); if (inp) inp.focus();
       break;
     }
@@ -182,23 +188,31 @@ document.addEventListener('click', (ev) => {
       S.active.exercises.push(Object.assign(buildActiveEx({ name, mode, sets: mode === 'strecke' ? 1 : 3, reps, rpe: 8, rest: 90, notes: '' }, planById(S.active.planId)), { added: true }));
       S.ui.newEx = ''; save(); render(); break;
     }
-    case 'finish-ask': S.ui.confirm = { kind: 'finish' }; render(); break;
-    case 'discard-ask': S.ui.confirm = { kind: 'discard' }; render(); break;
+    case 'finish-ask': S.ui.confirm = { kind: openSets(S.active).length ? 'finish-open' : 'finish' }; render(); scrollToOpen('.confirm:not(.pop)'); break;
+    case 'finish-open': { // Sätze mit Werten, aber ohne Haken: mitnehmen oder weglassen
+      const a = S.active; if (!a) break;
+      if (ds.take === '1') { openSets(a).forEach(({ e, s, i }) => { completeSet(e, i); s.done = true; }); save(); }
+      if (a.exercises.some((e) => e.sets.some((s) => s.done)) && !(planById(a.planId) && addedExercises(a).length)) { finishWorkout(false); break; }
+      S.ui.confirm = { kind: 'finish' }; render(); scrollToOpen('.confirm:not(.pop)'); break;
+    }
+    case 'discard-ask': S.ui.confirm = { kind: 'discard' }; render(); scrollToOpen('.confirm'); break;
     case 'finish-confirm': finishWorkout(ds.plan === '1'); break;
     case 'discard-confirm': S.active = null; restT = null; S.ui.confirm = null; save(); releaseWake(); window.scrollTo(0, 0); render(); break;
     case 'confirm-cancel': S.ui.confirm = null; render(); break;
-    case 'rest-plus': if (restT) { if (restT.over) { restT.over = false; restT.end = Date.now() + 15000; restT.total = 15; } else { restT.end += 15000; restT.total += 15; } renderRest(); } break;
-    case 'rest-skip': restT = null; renderRest(); break;
+    case 'rest-plus': if (restT) { if (restT.over) { restT.over = false; restT.end = Date.now() + 15000; restT.total = 15; } else { restT.end += 15000; restT.total += 15; } save(); renderRest(); } break;
+    case 'rest-skip': setRest(null); save(); renderRest(); break;
     /* plan editing (selected plan) */
-    case 'ed-day': S.ui.editDay = S.ui.editDay === ds.day ? null : ds.day; S.ui.editEx = null; render(); scrollToOpen('.ed-day.open'); break;
-    case 'ed-ex': S.ui.editEx = S.ui.editEx === ds.ex ? null : ds.ex; render(); scrollToOpen(S.ui.editEx ? '.ed-open' : '.ed-day.open'); break;
+    case 'ed-day': S.ui.confirm = null; S.ui.editDay = S.ui.editDay === ds.day ? null : ds.day; S.ui.editEx = null; render(); scrollToOpen('.ed-day.open'); break;
+    case 'ed-ex': S.ui.confirm = null; S.ui.editEx = S.ui.editEx === ds.ex ? null : ds.ex; render(); scrollToOpen(S.ui.editEx ? '.ed-open' : '.ed-day.open'); break;
     case 'ed-meta': S.ui.editMeta = !S.ui.editMeta; render(); break;
     case 'edit-toggle': S.ui.edit = !S.ui.edit; S.ui.confirm = null; S.ui.editDay = null; S.ui.editEx = null; S.ui.editMeta = false; if (!S.ui.edit && p) { sortDays(p); save(); } render(); break;
     case 'ex-add': { const d = p && p.days.find((x) => x.id === ds.day); if (!d) break; d.exercises.push(normEx({ name: 'Neue Übung' })); S.ui.editDay = d.id; S.ui.editEx = d.exercises[d.exercises.length - 1].id; save(); render(); const inp = document.getElementById('en-' + d.exercises[d.exercises.length - 1].id); if (inp) { inp.focus(); inp.select(); } break; }
-    case 'ex-del': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; d.exercises = d.exercises.filter((e) => e.id !== ds.ex); save(); render(); break; }
+    case 'ex-del-ask': S.ui.confirm = { kind: 'ex-del', id: ds.ex }; render(); break;
+    case 'ex-del': { S.ui.confirm = null; const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; d.exercises = d.exercises.filter((e) => e.id !== ds.ex); save(); render(); break; }
     case 'ex-move': { const { d } = findPlanEx(p && p.id, ds.day, ds.ex); if (!d) break; const i = d.exercises.findIndex((e) => e.id === ds.ex), j = i + Number(ds.dir); if (j < 0 || j >= d.exercises.length) break; const [m] = d.exercises.splice(i, 1); d.exercises.splice(j, 0, m); save(); render(); scrollToOpen('.ed-open'); break; }
     case 'day-add': { if (!p) break; const lastDay = p.days[p.days.length - 1]; const nd = { id: uid(), name: 'Neuer Tag', week: lastDay ? lastDay.week || '' : '', focus: '', exercises: [normEx({ name: 'Neue Übung' })] }; p.days.push(nd); S.ui.editDay = nd.id; S.ui.editEx = null; save(); render(); scrollToOpen('.ed-day.open'); break; }
-    case 'day-del': if (p) { p.days = p.days.filter((d) => d.id !== ds.day); save(); render(); } break;
+    case 'day-del-ask': S.ui.confirm = { kind: 'day-del', id: ds.day }; render(); break;
+    case 'day-del': S.ui.confirm = null; if (p) { p.days = p.days.filter((d) => d.id !== ds.day); save(); render(); } break;
     case 'plan-del-ask': S.ui.confirm = { kind: 'plan-del' }; render(); break;
     case 'plan-del-confirm': if (p) { S.plans = S.plans.filter((x) => x.id !== p.id); S.sel = S.plans[0] ? S.plans[0].id : null; } S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
     /* exercise sheet */
@@ -244,6 +258,7 @@ document.addEventListener('click', (ev) => {
       const na = S.ui.nutAdd; if (!na || !na.draft) break;
       const d = na.draft, kcal = num(d.per100.kcal) ?? macroKcal(d.per100);
       if (kcal == null) { na.error = 'Trag die Nährwerte oder die Kalorien pro 100 ' + d.unit + ' ein.'; render(); break; }
+      const bad = nutProblem(d.per100, 100, kcal); if (bad) { na.error = bad; render(); break; }
       const id = d.id || d.ean || 'f' + uid(), old = S.nut.foods[id] || {};
       const per100 = {}; NUTRIENTS.forEach(([nk]) => { per100[nk] = num(d.per100[nk]); }); per100.kcal = kcal;
       ['protein', 'carbs', 'fat'].forEach((nk) => { if (per100[nk] == null) per100[nk] = 0; });
@@ -253,7 +268,7 @@ document.addEventListener('click', (ev) => {
     case 'amount-quick': { const na = S.ui.nutAdd; if (!na) break; na.amount = fmt(Number(ds.val)); render(); break; }
     case 'amount-add': {
       const na = S.ui.nutAdd; if (!na || !na.food) break;
-      const amt = num(na.amount); if (!amt || amt <= 0) { na.error = 'Gib eine Menge größer als 0 ein.'; render(); break; }
+      const amt = num(na.amount); if (!amt || amt <= 0 || amt > AMOUNT_MAX) { na.error = amt > AMOUNT_MAX ? 'So viel auf einmal? Prüf bitte die Menge.' : 'Gib eine Menge größer als 0 ein.'; render(); break; }
       const f = na.food, v = scaleFood(f, amt), day = ensureDay(S.ui.nutDate);
       day.entries.push(Object.assign({ id: uid(), meal: na.meal, name: f.name, amount: amt, unit: f.unit || 'g', foodId: f.id, ts: Date.now() }, v));
       f.lastAmount = amt; f.usedAt = Date.now(); f.uses = (f.uses || 0) + 1;
@@ -271,6 +286,7 @@ document.addEventListener('click', (ev) => {
       const na = S.ui.nutAdd; if (!na || !na.manual) break;
       const m = na.manual, kcal = num(m.kcal) ?? macroKcal(m);
       if (!str(m.name) || kcal == null) { na.error = 'Trag einen Namen und die Nährwerte oder Kalorien ein.'; render(); break; }
+      const bad = nutProblem(m, num(m.amount), kcal); if (bad) { na.error = bad; render(); break; }
       ensureDay(S.ui.nutDate).entries.push({ id: uid(), meal: na.meal, name: str(m.name), amount: num(m.amount), unit: 'g', kcal: Math.round(kcal), protein: r1(num(m.protein) || 0), carbs: r1(num(m.carbs) || 0), fat: r1(num(m.fat) || 0), ts: Date.now() });
       save(); S.ui.nutAdd = null; render(); break;
     }
@@ -280,7 +296,7 @@ document.addEventListener('click', (ev) => {
     case 'entry-save': {
       const u = S.ui.entry, e = u && findEntry(u.id); if (!e) break;
       const food = e.foodId ? S.nut.foods[e.foodId] : null, amt = num(u.amount);
-      if ((food || e.amount) && (!amt || amt <= 0)) break;
+      if ((food || e.amount) && (!amt || amt <= 0 || amt > AMOUNT_MAX)) { const inp = document.querySelector('#entrysheet [data-f="amount"]'); if (inp) { inp.focus(); inp.select(); } break; }
       if (amt && amt !== e.amount) {
         if (food) Object.assign(e, scaleFood(food, amt)); else if (e.amount) Object.assign(e, scaleEntry(e, amt));
         e.amount = amt; if (food) food.lastAmount = amt;
@@ -311,15 +327,22 @@ document.addEventListener('click', (ev) => {
       const d = S.ui.goalDraft; if (!d) break;
       const w = num(d.weight), h = num(d.height), age = num(d.age);
       d.open = true;
-      if (!w || !h || !age) { d.error = 'Für die Berechnung brauche ich Gewicht, Größe und Alter.'; render(); break; }
+      d.note = '';
+      if (!w || !h || !age || !d.sex) { d.error = 'Für die Berechnung brauche ich Gewicht, Größe, Alter und Geschlecht.'; render(); break; }
+      d.error = bodyProblem(w, h, age) || null; if (d.error) { render(); break; }
       const c = calcGoals(w, h, age, d.sex, d.activity, d.target);
+      d.note = goalNote(w, h, age, d.sex, d.activity, d.target);
+      if (!c) { render(); break; }
+      d.target = safeTarget(w, h, d.target);
       Object.keys(c).forEach((k) => { d[k] = String(c[k]); });
-      d.own = false; d.error = null; render(); break;
+      d.own = false; render(); break;
     }
     case 'goal-save': {
       const d = S.ui.goalDraft; if (!d) break;
       const vals = { kcal: num(d.kcal) ?? macroKcal(d), protein: num(d.protein), carbs: num(d.carbs), fat: num(d.fat), water: num(d.water) };
-      if (!vals.kcal || vals.kcal < 800) { d.error = 'Trag ein Kalorienziel von mindestens 800 kcal ein.'; render(); break; }
+      if (!vals.kcal || vals.kcal < KCAL_MIN.w) { d.error = `Trag ein Kalorienziel von mindestens ${fmt(KCAL_MIN.w, 0)} kcal ein. Weniger nur mit ärztlicher Begleitung.`; render(); break; }
+      if (vals.kcal > 10000 || ['protein', 'carbs', 'fat'].some((nk) => vals[nk] > 1500) || vals.water > 15000) { d.error = 'Prüf bitte deine Ziele, ein Wert ist zu hoch.'; render(); break; }
+      d.error = bodyProblem(num(d.weight), num(d.height), num(d.age)) || null; if (d.error) { render(); break; }
       ['protein', 'carbs', 'fat'].forEach((nk) => { vals[nk] = Math.max(0, Math.round(vals[nk] || 0)); });
       vals.water = Math.max(500, Math.round(vals.water || 3000)); vals.kcal = Math.round(vals.kcal);
       vals.body = { weight: num(d.weight), height: num(d.height), age: num(d.age), sex: d.sex, activity: d.activity, target: d.target };
@@ -331,7 +354,7 @@ document.addEventListener('click', (ev) => {
     case 'hist-toggle': S.ui.openHist = S.ui.openHist === ds.id ? null : ds.id; S.ui.confirm = null; S.ui.hed = null; render(); break;
     case 'hed-open': { const w = S.workouts.find((x) => x.id === ds.id); if (!w) break; S.ui.hed = histDraft(w); S.ui.confirm = null; render(); break; }
     case 'hed-cancel': S.ui.hed = null; render(); break;
-    case 'hed-save': histSave(); S.ui.hed = null; S.ui.flash = 'Training gespeichert.'; save(); render(); window.scrollTo(0, 0); break;
+    case 'hed-save': if (!histSave()) { render(); scrollToOpen('.hed .err'); break; } S.ui.hed = null; S.ui.flash = 'Training gespeichert.'; save(); render(); window.scrollTo(0, 0); break;
     case 'hed-add-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e) break; e.sets.push(blankSet(e.sets[e.sets.length - 1])); render(); break; }
     case 'hed-del-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e || e.sets.length < 2) break; e.sets.pop(); render(); break; }
     case 'hed-del-ex': { const h = S.ui.hed; if (!h) break; h.exercises = h.exercises.filter((x) => x.id !== ds.ex); render(); break; }
@@ -594,7 +617,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 // Über Nacht offen gelassen: Wochenleiste und Datum auf den neuen Tag bringen
 let shownDay = dayKey(Date.now());
 document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { if (S.ui.nutDate === shownDay) S.ui.nutDate = k; shownDay = k; if (S.view === 'start' || (S.view === 'training' && !S.active)) render(); } });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active && !wakeLock) requestWake(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active) requestWake(); });
 /* Trainingsprofil als Vorgabe für neue Pläne */
 function formFromProfile() {
   if (S.profile) ['type', 'goal', 'level', 'days', 'minutes', 'equipment', 'focus', 'ab', 'limits', 'notes'].forEach((k) => { if (S.profile[k] != null) S.form[k] = clone(S.profile[k]); });
@@ -606,6 +629,11 @@ function formFromProfile() {
 (function boot() {
   applyData(lsRead());
   if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { ['w', 'r', 't', 'd', 'rpe'].forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
+  if (S.active && S.active.rest) { // laufende Pause nach einem Neuladen wieder aufnehmen
+    const r = S.active.rest, over = Date.now() >= r.end;
+    if (Date.now() < r.end + REST_SHOW_OVER) setRest(Object.assign(r, { over })); else setRest(null);
+  }
+  if (S.active) requestWake();
   formFromProfile();
   const h0 = (location.hash || '').slice(1);
   S.view = VIEWS[h0] && h0 !== 'erstellen' && h0 !== 'auswertung' ? h0 : S.active ? 'training' : 'start'; // laufendes Training geht vor

@@ -192,7 +192,7 @@ function accBoot() {
 }
 
 /* ---------- Aktionen ---------- */
-function accForm() { if (!S.ui.acc) S.ui.acc = { mode: ACC ? 'home' : 'login', f: { email: (ACC && ACC.email) || '', password: '', invite: '', code: '', consent: false }, busy: false, error: '', note: '', show: false }; return S.ui.acc; }
+function accForm() { if (!S.ui.acc) S.ui.acc = { mode: ACC ? 'home' : 'login', f: { email: (ACC && ACC.email) || '', password: '', invite: '', code: '', age16: false, consent: false }, busy: false, error: '', note: '', show: false }; return S.ui.acc; }
 /* Neues Handy: erst das Konto, dann der Einstieg. Wer schon Daten auf dem Handy hat, wird nie ausgesperrt. */
 const GATE_VIEWS = ['konto', 'datenschutz'];
 const accGate = () => ACC_ON && !ACC && obEmpty();
@@ -223,6 +223,7 @@ async function accSubmit() {
   if (a.mode === 'login' && !f.password) return fail('Trag dein Passwort ein.');
   if (['signup', 'reset', 'password'].includes(a.mode) && f.password.length < 8) return fail('Das Passwort braucht mindestens 8 Zeichen.');
   if (a.mode === 'signup' && !str(f.invite)) return fail('Trag deinen Einladungscode ein.');
+  if (a.mode === 'signup' && !f.age16) return fail(`Ein Konto geht erst ab ${AGE_MIN} Jahren. Setz den Haken, wenn du alt genug bist.`);
   if (a.mode === 'signup' && !f.consent) return fail('Bitte stimm der Speicherung deiner Daten zu.');
   if (['reset', 'confirm'].includes(a.mode) && !/^\d{6,10}$/.test(str(f.code).replace(/\s/g, ''))) return fail('Trag den Code aus der E-Mail ein.');
   const code = str(f.code).replace(/\s/g, '');
@@ -300,6 +301,7 @@ const accLink = (mode, label) => `<button class="link" type="button" data-act="a
 const ACC_FORMS = {
   login: () => ['Anmelden', ACC && ACC.expired ? 'Melde dich neu an, damit deine Daten wieder im Konto gesichert werden.' : 'Dann sind deine Pläne und Trainings auf jedem Handy da.', accMail() + accPass('Passwort'), 'Anmelden', accLink('forgot', 'Passwort vergessen?') + accLink('signup', 'Konto erstellen')],
   signup: () => ['Konto erstellen', 'Deine Daten werden gesichert und sind nach einem Handywechsel wieder da.', `${accInput('invite', 'Einladungscode', 'text', 'autocomplete="off" maxlength="20"')}${accMail()}${accPass('Passwort (mindestens 8 Zeichen)', true)}
+    <label class="acc-check"><input type="checkbox" id="acc-age16" ${S.ui.acc.f.age16 ? 'checked' : ''} data-bind="acc" data-f="age16"><span>Ich bin mindestens ${AGE_MIN} Jahre alt.</span></label>
     <label class="acc-check"><input type="checkbox" id="acc-consent" ${S.ui.acc.f.consent ? 'checked' : ''} data-bind="acc" data-f="consent"><span>Ich stimme zu, dass meine Trainings-, Ernährungs- und Körperdaten in meinem Konto gespeichert werden. Das kann ich jederzeit beenden, indem ich das Konto lösche.</span></label>
     <button class="link" type="button" data-act="go" data-to="datenschutz">Datenschutz lesen</button>`, 'Konto erstellen', accLink('login', 'Ich habe schon ein Konto')],
   confirm: () => ['E-Mail bestätigen', `Wir haben dir einen Code an ${esc(S.ui.acc.f.email)} geschickt. Schau auch im Spam-Ordner nach.`, accCode(), 'Bestätigen', accLink('login', 'Zurück zur Anmeldung')],
@@ -344,7 +346,7 @@ function viewPrivacy() {
   const p = (h, t) => `<section class="panel"><h3>${h}</h3>${t.map((x) => `<p class="small">${x}</p>`).join('')}</section>`;
   return p('Anbieter und Verantwortlicher', [[SERVER.operator, SERVER.address, SERVER.contact].filter(Boolean).map(esc).join('<br>') || 'Noch offen', ...(SERVER.imprint ? [`<a class="link" href="${esc(SERVER.imprint)}" target="_blank" rel="noopener">Vollständiges Impressum</a>`] : [])])
     + p('Ohne Konto', ['Deine Pläne, Trainings, Ernährung und Körperwerte liegen nur auf deinem Handy. Wir können sie nicht sehen.'])
-    + p('Mit Konto', ['Wir speichern deine E-Mail-Adresse, dein Passwort in verschlüsselter Form, den Zeitpunkt deiner Zustimmung und deine Daten aus der App: Pläne, Trainings, Ernährung, Gewicht, Umfänge, Größe, Alter, Geschlecht, Name, Notizen und Beschwerden, soweit du sie einträgst.',
+    + p('Mit Konto', [`Ein Konto geht erst ab ${AGE_MIN} Jahren.`, 'Wir speichern deine E-Mail-Adresse, dein Passwort in verschlüsselter Form, den Zeitpunkt deiner Zustimmung und deine Daten aus der App: Pläne, Trainings, Ernährung, Gewicht, Umfänge, Größe, Alter, Geschlecht, Name, Notizen und Beschwerden, soweit du sie einträgst.',
       'Ein Teil davon kann etwas über deine Gesundheit aussagen. Wir speichern ihn nur, weil du beim Erstellen des Kontos zugestimmt hast, und nur, um deine Daten zu sichern und auf deinen Geräten anzuzeigen. Keine Werbung, kein Verkauf, keine Auswertung.',
       'Die Daten liegen beim Dienst Supabase in einem Rechenzentrum in der EU. Andere Nutzer sehen sie nicht. Der Betreiber könnte sie technisch einsehen und tut das nur, wenn es für Hilfe oder Sicherheit nötig ist.'])
     + p('Löschen und mitnehmen', ['Unter „Konto“ löschst du dein Konto mit allen Daten sofort. Sicherungskopien beim Dienst verschwinden danach von selbst. Deine Zustimmung endet damit auch.', 'Unter „Einstellungen und Backup“ lädst du alle Daten als Datei herunter.'])

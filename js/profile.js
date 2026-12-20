@@ -29,9 +29,7 @@ function bodyProfSave() {
   const d = S.ui.bodyProf; if (!d) return false;
   const v = d.v, age = num(v.age), height = num(v.height), weight = num(v.weight);
   const bad = (t) => { d.error = t; return false; };
-  if (weight != null && (weight < 25 || weight > 400)) return bad('Prüf bitte dein Gewicht in Kilogramm.');
-  if (height != null && (height < 100 || height > 250)) return bad('Trag deine Größe in Zentimetern ein, zum Beispiel 180.');
-  if (age != null && (age < 10 || age > 110)) return bad('Prüf bitte dein Alter.');
+  const wrong = bodyProblem(weight, height, age) || sizeProblem(v); if (wrong) return bad(wrong);
   const vals = {};
   BODY_FIELDS.forEach((f) => { const n = num(v[f.id]); if (v[f.id] !== d.old[f.id] && n > 0 && n < 1000) vals[f.id] = Math.round(n * 10) / 10; });
   if (Object.keys(vals).length) {

@@ -85,7 +85,7 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 | `profile` | Angaben aus der Plan-Erstellung |
 | `plans`, `sel` | Pläne und Id des gewählten Plans |
 | `workouts` | Gespeicherte Einheiten, neueste zuerst |
-| `active` | Laufendes Training oder `null` |
+| `active` | Laufendes Training oder `null`. `rest` ist die laufende Pause (nur über `setRest()` ändern), `lastAt` der Zeitpunkt des letzten Hakens |
 | `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
 | `body` | Messungen `{id, at, weight, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck}`, neueste zuerst, alle Werte optional |
 | `me` | Grunddaten aus dem Profil `{name, sex, age, height}`, alle optional. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
@@ -119,7 +119,7 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 
 ### iPhone und fremde Dienste
 
-- **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
+- **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. iOS gibt die Sperre bei jedem App-Wechsel frei, deshalb wird sie bei der Rückkehr und bei jedem Satz neu angefordert. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
 - **Formulare:** Datumsfelder brauchen in Safari `appearance: none`, sonst ragen sie aus der Spalte. `.field` ist eine Spalte, Beschriftung und Einheit deshalb zusammen in ein `<span>`. Desktop-Browser zeigen den Datumsfehler nicht.
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
 - **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
@@ -160,6 +160,14 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung, letzte Woche Deload (Bodybuilding, Kraft, Functional). Ausdauer, Hyrox und Beweglichkeit haben keinen festen Deload. Kraft bleibt weiter weg vom Limit als Bodybuilding. Höchstens 11 Sätze pro Muskel und Training (`MUSCLE_MAX`, nicht bei Functional), ohne Geräte höchstens etwa 25 pro Woche (`MUSCLE_WEEK`). Die Übungszahl beginnt bei `COUNT_BY_MIN`, danach passt die App den Tag an die gewählte Zeit an (`planSec` schätzt die Dauer): Zu lang kürzt `fitTime` erst Zusatzsätze und Pausen, dann Sätze, zuletzt Übungen. Zu kurz kommen weitere Übungen aus der Vorlage dazu, höchstens 8. Anfänger bleiben bei etwa 60 bis 75 Minuten, auch wenn sie mehr Zeit haben. Bauch steht ab 45 Minuten an den Tagen aus `CORE_DAYS`, bei 30 Minuten an höchstens einem Tag. Anfänger bekommen nie eine Übung mit `d`. Ohne Geräte gibt es immer Ganzkörper-Tage, weil Zugübungen fehlen. Intervalle und Hyrox kürzt `fitCardio`. Nach Änderungen alle Kombinationen durchrechnen. Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Erstes Gewicht:** Das Feld bleibt beim ersten Mal leer, die App schätzt nichts (Wunsch des Betreibers). Sie erklärt stattdessen, wie man es findet. Wird der erste Satz ohne Gewicht abgehakt, fragt sie einmal nach (`weightMissing`), beim zweiten Tippen geht es auch ohne.
 - **Assistierte Übungen (`ASSISTED`):** Gewicht ist dort Hilfe, mehr davon macht es leichter. Vorschläge rechnen deshalb nur mit Wiederholungen. Auswertung und Verlauf behandeln ein trotzdem eingetragenes Gewicht noch wie Widerstand.
+- **Eingaben prüfen:** `setProblem()` prüft jeden Satz beim Abhaken, beim Nachtragen und im Verlauf, `nutProblem()` Nährwerte, `bodyProblem()` Gewicht, Größe und Alter. Ist ein Gewicht mehr als doppelt so hoch wie zuletzt, fragt die App einmal nach. Alte gespeicherte Werte werden nicht nachträglich geändert. `num()` liest „1.250“ als 1250, weil `fmt()` so in die Felder schreibt. Für fremde Daten (Open Food Facts) gilt `numApi()`.
+- **Training abschließen:** Sätze mit Ergebnis, aber ohne Haken (`openSets`) fragt die App vorher ab. Liegt der letzte Haken mehr als 3 Stunden zurück (`isStale`), endet das Training mit diesem Haken. Dauern über 5 Stunden zeigt `minutesOf()` nicht an.
+- **Löschen** im Plan und von abgehakten Sätzen immer mit Nachfrage (`S.ui.confirm`).
+- **Geplant leichter:** Ist diese Woche mehr im Tank geplant als beim Vergleichstraining (Start eines Zyklus) und die geschätzte Kraft höchstens 5 % niedriger, heißt es nicht „Schwächer“.
+- **Übungen auf Zeit:** steigen um 5 Sekunden bis zum oberen Ende des Ziels, ohne Ziel bis 60 Sekunden, danach nicht weiter.
+- **Kalorienziel (`calcGoals`):** nur ab 18, bei BMI unter 18,5 kein Abnehmen, nie unter 1.200 kcal (Frauen) oder 1.500 kcal (Männer). Ab BMI 30 zählt das Gewicht darüber für Eiweiß, Fett und Wasser nur zu einem Viertel. `goalNote()` erklärt dem Nutzer, warum.
+- **Mindestalter:** 16 (`AGE_MIN`), mit eigenem Haken beim Konto und im Datenschutz.
+- **Tippflächen:** mindestens 44 px, Schrift in Eingabefeldern mindestens 16 px, sonst zoomt das iPhone beim Antippen hinein.
 - **Anleitungen:** Jede Übung im Katalog hat eine Anleitung in `guides.js`. Eine neue Übung braucht auch dort einen Eintrag (Kurzform `add(…)`): Aufbau, 3 bis 5 Schritte, je 3 Punkte zum Beachten und Fehler, Atmung. Kurze Sätze, per Du.
 - **Begriffe:** Neue Fachwörter in der App brauchen einen Eintrag in `TERMS`, verlinkt mit `termBtn(id, text)`.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nie automatisch in den Plan gesetzt, gibt es nichts Leichteres, kommt die Ersatzgruppe aus `SLOT_FALLBACK`). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
@@ -186,6 +194,9 @@ Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die 
 | Wiederholungen zu Prozent der Maximalkraft | 10.1007/s40279-023-01937-7, große Unterschiede zwischen Personen | Schätzung |
 | 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
 | Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
+| Dehnen: mehr als etwa 4 Minuten pro Muskel und Training bringt nichts extra | Ingram 2025 (Sports Medicine 55, Heft 3), PubMed 39614059 | gut |
+| Mindestens 1.200 und 1.500 kcal ohne ärztliche Begleitung | verbreitete Empfehlung, keine Leitlinie geprüft | Praxis |
+| Ein Viertel des Gewichts über BMI 30, Obergrenze beim Halten | keine direkte Studie | Festlegung |
 
 Feste 6, 7 oder 8 Wochen sind eine Festlegung, keine Vorgabe der Forschung. Üblich sind alle 4 bis 8 Wochen.
 
@@ -251,6 +262,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg. Pläne passen besser zur Zeit, mit Bauch und leichteren Übungen für Anfänger. Hinweise zum Deload, Regeln mit Studien abgeglichen |
 | 2.16.0 | v25 | Vorschläge für Gewicht und Wiederholungen neu: alle Sätze zählen, größere Schritte bei viel Luft, schwache Tage und Pausen werden beachtet |
 | 2.17.0 | v26 | Anleitungen für alle 132 Übungen, Begriffe wie RIR einfach erklärt, Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
+| 2.18.0 | v27 | Sicheres Kalorienziel, Mindestalter 16, Pausenuhr und Bildschirm bleiben an, Nachfrage bei offenen Sätzen und beim Löschen, Schutz vor Tippfehlern, Warnung bei vollem Speicher, größere Knöpfe |
 
 ## Offene Punkte
 
@@ -263,7 +275,6 @@ git config user.email audavo@users.noreply.github.com
 ### Technische Schulden
 
 - Keine automatischen Tests. Am meisten lohnen sie sich für `suggestion()`, `cyclePos()`, `savedSet()` und die Parser in `core.js`.
-- `lsWrite()` verschluckt Fehler. Ist der Speicher voll, merkt der Nutzer nicht, dass nichts gesichert wird.
 - `genPromptFree()` in `training.js` wird nirgends aufgerufen.
 - Verlauf und Vorschläge finden Übungen über den Namen. Wird eine Übung umbenannt, beginnt ihr Verlauf neu.
 
