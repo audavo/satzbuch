@@ -50,11 +50,12 @@ function setMe(v) {
 function trainOpen() {
   const f = S.form;
   closeForms();
-  S.ui.trainEdit = { type: f.type, goal: f.goal, level: f.level, days: f.days, minutes: f.minutes, equipment: f.equipment, limits: f.limits };
+  S.ui.trainEdit = { type: f.type, goal: f.goal, level: f.level, did: f.did, pause: f.pause, tech: f.tech, days: f.days, minutes: f.minutes, equipment: f.equipment, limits: f.limits };
 }
 function trainSet(key, val) {
   const d = S.ui.trainEdit; if (!d) return;
   d[key] = val;
+  if (key === 'did') didDefaults(d);
   if (key !== 'type') return;
   const t = typeOf(val), eq = TYPE_EQUIP[t.id] || [];
   if (!t.goals.some((g) => g.id === d.goal)) d.goal = t.goals[0].id;
@@ -95,7 +96,9 @@ function trainCard() {
     const ids = (list) => list.map((x) => [x.id, x.label]);
     return `<section class="panel"><h3>Trainingsprofil</h3>
       <div class="row2">${sel('type', 'Trainingsart', ids(TYPES))}${sel('goal', 'Ziel', ids(t.goals))}</div>
-      ${sel('level', 'Erfahrung', ids(LEVELS))}
+      ${sel('did', `${DID_WHAT[t.id]} schon gemacht?`, (d.did ? [] : [['', 'Bitte wählen']]).concat(ids(DID)))}
+      ${!d.did || d.did === 'regel' ? sel('level', 'Erfahrung insgesamt', LEVELS.map((x) => [x.id, `${x.label} (${x.hint})`])) : ''}
+      ${d.did === 'regel' ? `${sel('pause', 'Zuletzt regelmäßig trainiert', ids(PAUSES))}${LIFTING.includes(t.id) ? sel('tech', 'Sicherheit bei freien Übungen', ids(TECHS)) : ''}` : ''}
       <div class="row2">${sel('days', 'Tage pro Woche', ['1', '2', '3', '4', '5', '6'].map((v) => [v, v]))}${sel('minutes', 'Minuten pro Einheit', ['20', '30', '45', '60', '75', '90', '120'].map((v) => [v, v]))}</div>
       ${eq.length ? sel('equipment', 'Ausrüstung', eq) : ''}
       <label class="field">Beschwerden oder Einschränkungen<input id="tp-limits" value="${esc(d.limits)}" placeholder="z. B. Knie links" data-bind="trainp" data-f="limits"></label>
@@ -104,7 +107,7 @@ function trainCard() {
   }
   const f = S.profile, t = f && typeOf(f.type);
   return `<section class="panel">${cardHead('dumb', 'Trainingsprofil', 'train-edit', f ? 'Ändern' : 'Ausfüllen')}
-    ${f ? facts([['Trainingsart', t.label], ['Ziel', labelOf(t.goals, f.goal)], ['Erfahrung', labelOf(LEVELS, f.level)], ['Tage pro Woche', f.days], ['Pro Einheit', `${f.minutes} min`], ['Ausrüstung', (TYPE_EQUIP[t.id] || []).length ? labelOf(EQUIP, f.equipment) : ''], ['Beschwerden', str(f.limits), true]])
+    ${f ? facts([['Trainingsart', t.label], ['Ziel', labelOf(t.goals, f.goal)], ['Erfahrung', labelOf(LEVELS, baseLevel(f))], ['Tage pro Woche', f.days], ['Pro Einheit', `${f.minutes} min`], ['Ausrüstung', (TYPE_EQUIP[t.id] || []).length ? labelOf(EQUIP, f.equipment) : ''], ['Beschwerden', str(f.limits), true]])
       : '<p class="small muted">Trag ein, was du erreichen willst und wie oft du trainierst. Neue Pläne sind dann schon passend voreingestellt.</p>'}
     ${p ? rowLink('plan', p.name, 'Aktiver Plan', 'plan') : `<button class="row-link" type="button" data-act="go-create" data-tab="new">${svgI('plus', 24)}<strong>Plan erstellen</strong>${svgI('chev', 16)}</button>`}</section>`;
 }

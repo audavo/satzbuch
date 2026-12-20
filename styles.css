@@ -922,3 +922,14 @@ button.link::after, a.link::after { content: ''; position: absolute; inset: -11p
 .savewarn p { margin: 0 0 8px; }
 .savewarn .btn { background: transparent; color: inherit; border-color: currentColor; }
 .stale-note { border-color: var(--signal); }
+
+/* Zyklus einstellen */
+.cyc-edit { display: grid; gap: 10px; padding-top: 4px; }
+.cyc-len { display: flex; align-items: center; gap: 10px; }
+.cyc-len span { flex: 1; }
+.cyc-len b { min-width: 6.5em; text-align: center; }
+.cyc-len .icon-btn { min-width: 44px; min-height: 44px; font-size: 1.3rem; background: var(--surface-2); border-radius: var(--r-sm); }
+.cyc-len .icon-btn:disabled { opacity: 0.4; }
+.cyc-pre { display: grid; gap: 8px; }
+.cyc-pre em { font-style: normal; font-weight: 600; font-size: 0.78rem; color: var(--accent-text); margin-left: 6px; }
+.rir-edit input { min-height: 44px; }

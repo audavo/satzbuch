@@ -87,6 +87,7 @@ document.addEventListener('click', (ev) => {
     case 'chip': {
       const g = ds.group;
       if (ds.multi) { const arr = S.form[g]; const i = arr.indexOf(ds.val); if (i >= 0) arr.splice(i, 1); else arr.push(ds.val); } else S.form[g] = ds.val;
+      if (g === 'did') didDefaults(S.form);
       render(); break;
     }
     case 'set-ab': S.form.ab = ds.val === '1'; render(); break;
@@ -123,6 +124,12 @@ document.addEventListener('click', (ev) => {
       setPlanWeek(p, +ds.cycle || 1, +ds.week || 1); p.gapAck = last ? last.id : null;
       S.ui.flash = `Alles klar: Diese Woche ist jetzt Woche ${planWeek(p)}.`; save(); render(); window.scrollTo(0, 0); break;
     }
+    case 'cyc-sel': S.ui.cycSel = ds.val; render(); break;
+    case 'cyc-len': { const p = curPlan(); if (!p) break; cycleLen(p, +ds.c || 1, +ds.val); save(); render(); break; }
+    case 'cyc-preset': { const p = curPlan(), x = p && (CYCLE_PRESETS[p.type] || [])[+ds.val]; if (!x) break; setCycle(p, +ds.c || 1, x.rir.slice()); p.scale = 'rir'; save(); render(); break; }
+    case 'cyc-take': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!o) break; setCycle(p, o.c, o.rir.slice()); S.ui.flash = `Zyklus ${o.c} ist angepasst. Ändern kannst du ihn unter Pläne, „Bearbeiten“.`; save(); render(); window.scrollTo(0, 0); break; }
+    case 'cyc-keep': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!o) break; p.cycAck = o.c; save(); render(); break; }
+    case 'cyc-edit': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!p) break; S.sel = p.id; S.ui.cycSel = o && o.c > cyclePos(p).cycle ? 'next' : 'now'; S.ui.edit = true; S.ui.editMeta = true; go('plan'); const el = document.querySelector('.cyc-edit'); if (el) el.scrollIntoView({ block: 'center' }); break; }
     case 'gap-ok': { const p = planById(ds.plan); if (!p) break; const last = S.workouts.find((w) => w.planId === p.id); p.gapAck = last ? last.id : null; save(); render(); break; }
     case 'mus-week': S.ui.musWeek = ds.val === '1'; render(); break;
     case 'day-toggle': S.ui.openDays[ds.day] = !S.ui.openDays[ds.day]; render(); break;
@@ -156,8 +163,8 @@ document.addEventListener('click', (ev) => {
     case 'remove-set': { const e = findEx(ds.ex); if (!e || e.sets.length < 2) break; let i = e.sets.length - 1; for (let j = e.sets.length - 1; j >= 0; j--) if (!e.sets[j].done) { i = j; break; } const c = S.ui.confirm; if (e.sets[i].done && !(c && c.kind === 'set-del' && c.id === e.id)) { S.ui.confirm = { kind: 'set-del', id: e.id }; render(); break; } S.ui.confirm = null; e.sets.splice(i, 1); save(); render(); break; }
     case 'add-drop': {
       const e = findEx(ds.ex); if (!e) break;
-      const lastW = num(e.sets[e.sets.length - 1].w) || 0, stp = stepFor(e.name);
-      let w = roundStep(lastW * 0.75, stp); if (w >= lastW) w = Math.max(0, lastW - stp);
+      const lastW = num(e.sets[e.sets.length - 1].w) || 0, lad = ladder(e.name);
+      let w = lad.round(lastW * 0.75); if (w >= lastW) w = lad.own ? lad.down(lastW) : Math.max(0, lastW - lad.step);
       e.sets.push({ w: w ? fmt(w) : '', r: '', t: '', d: '', rpe: '', done: false, drop: true });
       setRest(null); renderRest(); save(); render();
       const inp = document.getElementById(`r-${e.id}-${e.sets.length - 1}`); if (inp) inp.focus();
@@ -168,9 +175,13 @@ document.addEventListener('click', (ev) => {
       const k = exSlug(x.name), o = Object.assign({}, S.exset[k]);
       if (ds.val === 'auto') delete o.step; else o.step = +ds.val;
       if (Object.keys(o).length) S.exset[k] = o; else delete S.exset[k];
-      // laufendes Training: Vorschläge dieser Übung neu rechnen
-      if (S.active) { const ap = planById(S.active.planId); S.active.exercises.forEach((e) => { if (sameKey(e.name) === sameKey(x.name)) e.sug = suggestion({ name: e.name, mode: e.mode, sets: e.target.sets, reps: e.target.reps, rpe: e.target.rpe }, ap); }); }
-      save(); render(); break;
+      resuggest(x.name); save(); render(); break;
+    }
+    case 'ex-w-seen': { const x = S.ui.exs; if (!x) break; x.wtext = null; setWeights(x.name, loggedWeights(x.name)); save(); render(); break; }
+    case 'ex-w-clear': { const x = S.ui.exs; if (!x) break; x.wtext = null; setWeights(x.name, null); save(); render(); break; }
+    case 'ex-w-copy': {
+      const x = S.ui.exs, own = x && ownWeights(x.name); if (!own) break;
+      setWeights(ds.name, JSON.stringify(ownWeights(ds.name)) === JSON.stringify(own) ? null : own); save(); render(); break;
     }
     case 'ss-toggle': {
       const e = findEx(ds.ex); if (!e) break;
@@ -430,8 +441,15 @@ function onBind(ev) {
   else if (kind === 'acc') accForm().f[ds.f] = v;
   else if (kind === 'me') { if (S.ui.meEdit) S.ui.meEdit[ds.f] = v; }
   else if (kind === 'bodyp') { if (S.ui.bodyProf) S.ui.bodyProf.v[ds.f] = v; }
-  else if (kind === 'trainp') { trainSet(ds.f, v); if (ds.f === 'type' && ev.type === 'change') render(); }
+  else if (kind === 'trainp') { trainSet(ds.f, v); if ((ds.f === 'type' || ds.f === 'did') && ev.type === 'change') render(); }
   else if (kind === 'bodyf') { if (ev.type === 'change') { S.ui.bodyField = v; render(); } }
+  else if (kind === 'exw') {
+    const x = S.ui.exs; if (!x) return;
+    x.wtext = v; const r = parseWeights(v);
+    if (!r.error) { setWeights(x.name, r.list); saveSoon(); }
+    const out = document.getElementById('ex-weights-out'); if (out) out.innerHTML = weightsText(x);
+    if (ev.type === 'change' && !r.error) { x.wtext = null; render(); }
+  }
   else if (kind === 'exnote') {
     const x = S.ui.exs; if (!x) return;
     const k = exSlug(x.name), t = String(v);
@@ -452,19 +470,17 @@ function onBind(ev) {
   else if (kind === 'ui') S.ui[ds.f] = v;
   else if (kind === 'prog') { if (ev.type === 'change') { S.ui.progEx = v; render(); } }
   else if (kind === 'plan' && p) {
-    if (ds.f === 'weeks') { const n = parseInt(v, 10); if (n >= 1 && n <= 52) { p.weeks = n; if (ev.type === 'change') render(); } }
-    else if (ds.f === 'startDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) p.startDate = keyToDate(v).getTime(); }
+    if (ds.f === 'startDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) p.startDate = keyToDate(v).getTime(); }
     else if (ds.f === 'scale') { p.scale = v === 'rir' ? 'rir' : 'rpe'; if (ev.type === 'change') render(); }
     else if (ds.f === 'type') { if (TYPES.some((t) => t.id === v)) p.type = v; if (ev.type === 'change') render(); }
     else if (ds.f === 'repeat') p.repeat = !!v;
     else p[ds.f] = v;
     saveSoon();
   } else if (kind === 'rir' && p) {
-    if (!Array.isArray(p.rir)) p.rir = [];
-    const i = Number(ds.i), s = String(v).trim().replace(',', '.');
-    while (p.rir.length <= i) p.rir.push(null);
-    p.rir[i] = !parseRir(s) ? null : /^\d+(\.\d+)?$/.test(s) ? Number(s) : s.toUpperCase() === 'D' ? 'D' : s;
-    saveSoon();
+    const i = Number(ds.i), s = String(v).trim().replace(',', '.'), c = Number(ds.c) || 1, vals = cycleVals(p, c);
+    vals[i] = !parseRir(s) ? null : /^\d+(\.\d+)?$/.test(s) ? Number(s) : /^d/i.test(s) ? 'D' : s.replace('–', '-');
+    setCycle(p, c, vals); saveSoon();
+    if (ev.type === 'change') { const bad = String(v).trim() && !parseRir(s); if (bad) { S.ui.flash = `„${String(v).trim().slice(0, 12)}“ verstehe ich nicht. Nimm eine Zahl, einen Bereich wie 0-1 oder D.`; render(); } }
   } else if (kind === 'day' && p) { const d = p.days.find((x) => x.id === ds.day); if (d) { d[ds.f] = ds.f === 'week' ? String(v).trim().toUpperCase().slice(0, 3) : v; saveSoon(); } }
   else if (kind === 'ex' && p) {
     const { ex } = findPlanEx(p.id, ds.day, ds.ex); if (!ex) return;
@@ -620,8 +636,11 @@ document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now(
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active) requestWake(); });
 /* Trainingsprofil als Vorgabe für neue Pläne */
 function formFromProfile() {
-  if (S.profile) ['type', 'goal', 'level', 'days', 'minutes', 'equipment', 'focus', 'ab', 'limits', 'notes'].forEach((k) => { if (S.profile[k] != null) S.form[k] = clone(S.profile[k]); });
+  if (S.profile) ['type', 'goal', 'level', 'did', 'pause', 'tech', 'days', 'minutes', 'equipment', 'focus', 'ab', 'limits', 'notes'].forEach((k) => { if (S.profile[k] != null) S.form[k] = clone(S.profile[k]); });
   if (S.form.level === 'erfahren') S.form.level = 'fortgeschritten';
+  // Wer inzwischen regelmäßig trainiert, ist kein Neuling und hat auch keine Pause mehr
+  const lately = S.workouts.filter((w) => Date.now() - w.startedAt < 42 * DAY).length;
+  if (lately >= 8 && S.form.did) { if (S.form.did !== 'regel') S.form.level = 'anfaenger'; S.form.did = 'regel'; S.form.pause = 'keine'; S.form.tech = S.form.tech || 'geht'; }
   if (!TYPES.some((t) => t.id === S.form.type)) S.form.type = 'bodybuilding';
   if (!typeOf(S.form.type).goals.some((g) => g.id === S.form.goal)) S.form.goal = typeOf(S.form.type).goals[0].id;
   if (!Array.isArray(S.form.focus)) S.form.focus = [];

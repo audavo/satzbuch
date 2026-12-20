@@ -162,7 +162,7 @@ function normalizePlan(raw, source, type) {
     weeks: clampInt(raw.weeks, 1, 52, 6),
     scale: raw.scale === 'rir' ? 'rir' : 'rpe',
     rir: Array.isArray(raw.rir) && raw.rir.some((v) => parseRir(v)) ? raw.rir.slice(0, 52).map((v) => (parseRir(v) ? v : null)) : null,
-    repeat: !!raw.repeat,
+    repeat: !!raw.repeat, cycles: Array.isArray(raw.cycles) && raw.cycles.length ? raw.cycles.filter((x) => x && x.from > 1 && Array.isArray(x.rir) && x.rir.length).slice(0, 20).map((x) => ({ from: Math.round(x.from), rir: x.rir.slice(0, 52).map((v) => (parseRir(v) ? v : null)) })) : undefined,
     days: cleaned.slice(0, 14).map((d, i) => ({ id: uid(), name: str(d.name) || 'Tag ' + (i + 1), week: str(d.week).toUpperCase().slice(0, 3), focus: str(d.focus), exercises: d.exercises.slice(0, 16).map(normEx) }))
   };
   sortDays(plan);
@@ -185,6 +185,7 @@ async function runGen(kind) {
   try {
     const raw = await AI.json(kind === 'import' ? importPrompt(f.importText, f.type) : genPrompt(f), { signal: ctl.signal });
     if (S.gen !== g) return;
+    if (kind !== 'import') raw.cycles = buildSkeleton(f).cycles; // eigene Werte je Zyklus kennt der Entwurf nicht
     g.result = normalizePlan(raw, kind === 'import' ? 'import' : 'claude', f.type);
     g.status = 'done';
   } catch (e) {
@@ -203,9 +204,34 @@ function cyclePos(p, ts) {
   if (!p) return { cycle: 1, week: 1, abs: 1 };
   const t = ts ? new Date(ts) : new Date(); t.setHours(0, 0, 0, 0);
   const abs = Math.floor(Math.round((t.getTime() - planStart(p)) / DAY) / 7) + 1;
-  const n = p.weeks || 6;
   if (abs < 1 || !p.repeat) return { cycle: 1, week: abs, abs };
-  return { cycle: Math.floor((abs - 1) / n) + 1, week: ((abs - 1) % n) + 1, abs };
+  // Bis zum letzten eigenen Zyklus einzeln zählen, danach sind alle gleich lang
+  const last = Math.max(1, ...cycleOwn(p).map((x) => x.from));
+  let c = 1, week = abs;
+  while (c < last && week > cycleDef(p, c).weeks) week -= cycleDef(p, c++).weeks;
+  const n = cycleDef(p, c).weeks;
+  return c < last ? { cycle: c, week, abs } : { cycle: c + Math.floor((week - 1) / n), week: ((week - 1) % n) + 1, abs };
+}
+/* Nicht jeder Zyklus ist gleich: p.cycles = [{from, rir}] gilt ab Zyklus `from`, bis ein späterer Eintrag kommt.
+   Ohne Eintrag gelten p.weeks und p.rir. So verschiebt eine Änderung nie vergangene Wochen. */
+const cycleOwn = (p) => (p && p.repeat && Array.isArray(p.cycles) ? p.cycles : []);
+function cycleDef(p, c) {
+  const x = cycleOwn(p).filter((y) => y.from <= c).sort((a, b) => b.from - a.from)[0];
+  return x ? { from: x.from, weeks: x.rir.length, rir: x.rir } : { from: 1, weeks: (p && p.weeks) || 6, rir: p && Array.isArray(p.rir) ? p.rir : null };
+}
+const curCycle = (p) => cycleDef(p, cyclePos(p).cycle);
+/* Werte eines Zyklus ändern. Ab Zyklus 2 entsteht dafür ein eigener Eintrag, der auch für alle folgenden gilt. */
+function setCycle(p, c, rir) {
+  if (c <= 1) { p.weeks = rir.length; p.rir = rir.some((v) => v != null) ? rir : null; return; }
+  p.cycles = (Array.isArray(p.cycles) ? p.cycles : []).filter((x) => x.from !== c).concat({ from: c, rir }).sort((a, b) => a.from - b.from);
+}
+const cycleVals = (p, c) => { const d = cycleDef(p, c); return Array.from({ length: d.weeks }, (_, i) => (d.rir && d.rir[i] != null ? d.rir[i] : null)); };
+/* Eine Woche mehr oder weniger. Ein Deload am Ende bleibt am Ende. */
+function cycleLen(p, c, by) {
+  const v = cycleVals(p, c), end = (parseRir(v[v.length - 1]) || {}).deload ? v.pop() : undefined;
+  if (by > 0) v.push(v.length ? v[v.length - 1] : null); else if (v.length > 1) v.pop();
+  if (end !== undefined) v.push(end);
+  if (v.length <= 52) setCycle(p, c, v);
 }
 const planWeek = (p) => cyclePos(p).week;
 function parseRir(v) {
@@ -217,14 +243,13 @@ function parseRir(v) {
   const n = Number(s);
   return s !== '' && isFinite(n) && n >= 0 && n <= 10 ? { lo: n, hi: n, label: fmt(n) } : null;
 }
-function weekRir(p, wk) { const arr = p && Array.isArray(p.rir) ? p.rir : null; return arr ? parseRir(arr[wk - 1]) : null; }
-const curRir = (p) => weekRir(p, planWeek(p));
+function weekRir(p, wk, cycle) { const arr = p ? cycleDef(p, cycle || cyclePos(p).cycle).rir : null; return arr ? parseRir(arr[wk - 1]) : null; }
+const curRir = (p) => { const pos = cyclePos(p); return weekRir(p, pos.week, pos.cycle); };
 /* erste Woche nach dem laufenden Deload (ohne Deload: die aktuelle Woche) */
 function posAfterDeload(p) {
   let pos = cyclePos(p);
-  const n = (p && p.weeks) || 6;
-  for (let i = 0; i < n && (weekRir(p, pos.week) || {}).deload; i++) {
-    const roll = p.repeat && pos.week >= n;
+  for (let i = 0; i < 8 && (weekRir(p, pos.week, pos.cycle) || {}).deload; i++) {
+    const roll = p.repeat && pos.week >= cycleDef(p, pos.cycle).weeks;
     pos = { cycle: roll ? pos.cycle + 1 : pos.cycle, week: roll ? 1 : pos.week + 1, abs: pos.abs + 1 };
   }
   return pos;
@@ -238,7 +263,9 @@ function nextPosFor(p, w) {
   return cyclePos(p, Math.max(Date.now(), w.startedAt + gap * DAY));
 }
 const isRir = (p) => !!(p && p.scale === 'rir');
-function targetRpe(ex, p, wk) { const r = wk ? weekRir(p, wk) : curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - r.lo : ex.rpe; }
+/* Bei einem Bereich wie 0-1 gilt für kleine Übungen das untere Ende, für große (Kniebeuge, Bankdrücken …) das obere: Bis ans Limit kosten sie viel mehr Erholung */
+const isSmall = (ex) => { const e = catEntry(ex.name); return !!(e && (e.i || e.g === 'core')); };
+function targetRpe(ex, p, pos) { const r = pos ? weekRir(p, pos.week, pos.cycle) : curRir(p); return r && modeOf(ex) === 'kraft' ? 10 - (isSmall(ex) ? r.lo : r.hi) : ex.rpe; }
 function intensity(rpe, p, mode) { if (rpe == null) return ''; return isRir(p) && (mode || 'kraft') === 'kraft' ? 'RIR ' + fmt(10 - rpe) : 'RPE ' + fmt(rpe); }
 function targetLabel(ex, p) {
   const r = curRir(p), mode = modeOf(ex);
@@ -248,7 +275,7 @@ function targetLabel(ex, p) {
   return r.lo === r.hi ? 'RPE ' + fmt(10 - r.lo) : `RPE ${fmt(10 - r.hi)}–${fmt(10 - r.lo)}`;
 }
 const deloadSets = (n) => Math.max(1, Math.ceil(n / 2));
-function phaseOf(p, wk) { return p && Array.isArray(p.phases) ? p.phases.find((x) => wk >= x.from && wk <= x.to) || null : null; }
+function phaseOf(p, wk, cycle) { return p && Array.isArray(p.phases) && cycleDef(p, cycle || cyclePos(p).cycle).from === 1 ? p.phases.find((x) => wk >= x.from && wk <= x.to) || null : null; }
 
 /* ---------- sets per mode ---------- */
 const setText = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) + (s.weight ? ' · ' + fmt(s.weight) + ' kg' : '')
@@ -293,7 +320,7 @@ function suggestion(ex, p, at) {
   const mode = modeOf(ex), last = lastPerformance(ex.name, null, mode);
   if (!last) { const other = lastPerformance(ex.name); return other ? { lastText: setsText(other.sets, other.mode), date: other.date, reason: '' } : null; }
   const lastText = setsText(last.sets, last.mode), date = last.date;
-  const pos = at || cyclePos(p), info = weekRir(p, pos.week);
+  const pos = at || cyclePos(p), info = weekRir(p, pos.week, pos.cycle);
   const wann = at && at.abs !== cyclePos(p).abs ? 'nächste Woche' : 'diese Woche', Wann = wann[0].toUpperCase() + wann.slice(1);
   if (mode === 'zeit') {
     const best = Math.max(0, ...last.sets.map((s) => s.sec || 0)), rg = parseRangeSec(ex.reps);
@@ -313,7 +340,7 @@ function suggestion(ex, p, at) {
     return { sec: Math.round(avg), dist: ref[0].dist, reason: same.length && dist ? `Ziel: gleich schnell oder schneller als letztes Mal (Ø ${fmtTime(avg)}).` : `Letztes Mal im Schnitt ${fmtPace(paceOf(ref))}.`, lastText, date };
   }
   const range = parseRange(ex.reps);
-  const st = stepFor(ex.name), roundW = (x) => roundStep(x, st);
+  const lad = ladder(ex.name), st = lad.step, roundW = lad.round; // nur Gewichte, die es wirklich gibt
   const tRir = Math.max(0, 10 - (ex.rpe != null ? ex.rpe : 8)); // Wiederholungen im Tank, die diese Woche das Ziel sind
   // Nur mit Training im gleichen Wiederholungsbereich vergleichen (z. B. 5er-Tag nicht mit 12er-Tag)
   const near = (x) => { const r = x && x.target && parseRange(x.target.reps); return !range || !r || (r.lo <= range.hi + 2 && r.hi >= range.lo - 2); };
@@ -345,21 +372,29 @@ function suggestion(ex, p, at) {
   const srcText = src === last ? lastText : setsText(src.sets, src.mode), srcDate = src.date, out = (o) => Object.assign(o, { lastText: srcText, date: srcDate, prev: topW || null });
   const more = Math.floor(cur.can) + 1; // was bei diesem Wochenziel in jedem Satz drin ist, plus eine Wiederholung Fortschritt
   const inRange = (r) => (range ? Math.min(range.hi, Math.max(range.lo, r)) : r);
-  if (info && info.deload) return out({ weight: topW ? roundW(topW * 0.9) : null, reps: range ? range.lo : null, reason: 'Deload: halbe Sätze, etwa 10 % leichter. Locker bleiben.' });
+  if (info && info.deload) {
+    const w = topW ? roundW(topW * 0.9) : null;
+    return out({ weight: w, reps: range ? range.lo : null, reason: w && w >= topW ? 'Deload: halbe Sätze. Das nächst leichtere Gewicht wäre viel leichter, also bleib dabei und geh nicht ans Limit.' : `Deload: halbe Sätze, ${w && w < topW * 0.8 ? '' : 'etwa 10 % '}leichter. Locker bleiben.` });
+  }
   // Nach einer Pause nicht steigern: erst gleich viel, ab 6 Wochen 10 % leichter
   const seen = S.workouts.find((w) => (w.exercises || []).some((x) => sameKey(x.name) === sameKey(ex.name)));
   const away = Math.floor((Date.now() - (seen ? seen.startedAt : srcDate)) / DAY);
   if (away >= BREAK_DAYS) {
-    const long = away >= 2 * BREAK_DAYS && topW > st;
+    const long = away >= 2 * BREAK_DAYS && topW > lad.min;
     return out({ weight: topW ? (long ? Math.min(topW, roundW(topW * 0.9)) : topW) : null, reps: inRange(Math.floor(cur.reps)), reason: `${Math.floor(away / 7)} Wochen Pause bei dieser Übung: ${long ? 'etwas leichter wieder einsteigen' : 'erst wieder auf den alten Stand kommen'}, dann steigern.` });
   }
   const reach = (w) => 30 * (cur.e1 / w - 1) - tRir + 0.05; // geschätzte Wiederholungen mit Gewicht w bei diesem Wochenziel
   const repsAt = (w) => { const r = Math.floor(reach(w)); return r >= range.lo - 1 ? inRange(r) : r; };
   const slack = range && range.lo >= 10 ? 2 : 1; // so weit darf ein neues Gewicht anfangs unter dem Bereich liegen
+  if (range && topW && lad.own && !lad.own.some((v) => Math.abs(v - topW) < 0.01)) { // letztes Gewicht gibt es an diesem Gerät nicht
+    let w = roundW(topW);
+    while (lad.down(w) < w && reach(w) < range.lo) w = lad.down(w);
+    return out({ weight: w, reps: Math.max(1, repsAt(w)), reason: `${fmt(topW, 2)} kg gibt es in deiner Liste nicht, deshalb ${fmt(w, 2)} kg.` });
+  }
   if (range && topW && p && p.repeat && pos.cycle > 1 && src.cycle < pos.cycle) {
     const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft', near);
-    const rtop = ref ? Math.max(0, ...ref.sets.filter((s) => !s.drop).map((s) => s.weight || 0)) : 0, w = roundW(rtop + st);
-    if (rtop > 0 && w >= topW && reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).` });
+    const rtop = ref ? Math.max(0, ...ref.sets.filter((s) => !s.drop).map((s) => s.weight || 0)) : 0, w = lad.up(rtop);
+    if (rtop > 0 && w > rtop && w >= topW && reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).` });
   }
   const spare = !quick && cur.rir - (src.target && src.target.rpe != null ? Math.max(0, 10 - src.target.rpe) : tRir) >= 1; // mehr Luft als geplant
   const lessTank = !quick && cur.rir - tRir >= 1; // diese Woche weniger im Tank als letztes Mal
@@ -375,12 +410,15 @@ function suggestion(ex, p, at) {
   if (!range) return out({ weight: topW, reps: Math.max(1, more), reason: 'Gleiches Gewicht. ' + why(Math.max(1, more)) });
   if (full) {
     // Das schwerste Gewicht, mit dem der Bereich noch drin ist. Höchstens 10 %, war es klar zu leicht 20 %, oder zwei Schritte
-    const light = cur.can - range.hi >= 3, cap = Math.max(topW * (light ? 1.2 : 1.1), topW + 2 * st) + 1e-9;
-    let w = roundW(topW + st);
-    while (w + st <= cap && reach(w + st) >= range.lo) w = roundW(w + st);
-    if (reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: light && w >= topW + 2 * st - 1e-9 ? `${fmt(topW)} kg waren klar zu leicht, deshalb gleich ein größerer Schritt.` : `${fmt(topW)} kg schaffst du in allen Sätzen, also mehr Gewicht.` });
+    const light = cur.can - range.hi >= 3, two = lad.own ? lad.up(lad.up(topW)) : topW + 2 * st, cap = Math.max(topW * (light ? 1.2 : 1.1), two) + 1e-9;
+    let w = lad.up(topW);
+    if (w <= topW) return out({ weight: topW, reps: Math.min(30, Math.max(range.hi, more)), reason: `${fmt(topW, 2)} kg ist das schwerste Gewicht in deiner Liste. Steigere dich mit mehr Wiederholungen oder langsamerem Ablassen.` });
+    while (lad.up(w) > w && lad.up(w) <= cap && reach(lad.up(w)) >= range.lo) w = lad.up(w);
+    if (reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: light && w >= two - 1e-9 && w > lad.up(topW) - 1e-9 ? `${fmt(topW)} kg waren klar zu leicht, deshalb gleich ein größerer Schritt.` : `${fmt(topW)} kg schaffst du in allen Sätzen, also mehr Gewicht.` });
     const past = cur.can >= range.hi + OVER_REPS, next = `Der nächste Schritt (${fmt(w)} kg) ist groß`;
     if (past && reach(w) >= Math.max(4, range.lo - 4)) return out({ weight: w, reps: Math.floor(reach(w)), reason: `${next}: Fang mit ${Math.floor(reach(w))} Wiederholungen an und arbeite dich wieder hoch.` });
+    // Eigene Liste: dazwischen gibt es nichts. Bis etwa 30 Wiederholungen wächst der Muskel genauso, also so lange weiter sammeln
+    if (past && lad.own) return out({ weight: topW, reps: Math.min(30, more), reason: `${next}: Sammle bei ${fmt(topW, 2)} kg weiter Wiederholungen, bis du ihn schaffst.` });
     if (past) return out({ weight: topW, reps: range.hi + OVER_REPS, reason: `${next}. Nimm ein Gewicht dazwischen, wenn es eins gibt, oder mach die Wiederholungen langsamer.` });
     const r = Math.max(range.hi + 1, more);
     return out({ weight: topW, reps: r, reason: `${next}: Schaff bei ${fmt(topW)} kg erst ${r} Wiederholungen in jedem Satz.` });
@@ -392,8 +430,10 @@ function suggestion(ex, p, at) {
     if (old && old.w >= topW && old.reps >= range.lo) return out({ weight: topW, reps: range.lo, reason: 'Letztes Mal lief es schwächer als sonst. Ein Tag zählt noch nicht, also gleiches Gewicht noch einmal.' });
     if (old && old.w > 0 && old.w < topW && cur.can >= range.lo - 4) return out({ weight: topW, reps: again, reason: `${fmt(topW)} kg sind noch neu für dich. Bleib dabei und versuch ${again} Wiederholungen in jedem Satz.` });
     if (old && old.w === topW && cur.can > old.can + 0.3) return out({ weight: topW, reps: again, reason: `Es geht aufwärts. Versuch ${again} Wiederholungen in jedem Satz.` });
-    let w = roundW(topW - st);
-    while (w - st >= st && reach(w) < range.lo) w = roundW(w - st);
+    // Großer Sprung in der eigenen Liste: Wäre das leichtere Gewicht zu leicht, lohnt sich das Pendeln nicht
+    if (lad.own && cur.can >= Math.max(3, range.lo - 5) && reach(lad.down(topW)) > range.hi + 1) return out({ weight: topW, reps: again, reason: `${fmt(lad.down(topW), 2)} kg wären zu leicht. Bleib bei ${fmt(topW, 2)} kg und versuch ${again} Wiederholungen in jedem Satz.` });
+    let w = lad.down(topW);
+    while (lad.down(w) < w && reach(w) < range.lo) w = lad.down(w);
     if (w < topW) return out({ weight: w, reps: range.lo, reason: `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.` });
     return out({ weight: topW, reps: again, reason: why(again) });
   }
@@ -664,9 +704,9 @@ function renderSheet() {
     body = `<label class="field" for="ex-note">Deine Notiz zu dieser Übung<textarea id="ex-note" rows="4" placeholder="z. B. Sitz auf Stufe 4, Griff eng, linke Schulter zwickt bei tiefen Wiederholungen" data-bind="exnote">${esc(noteOf(x.name))}</textarea></label>
       <p class="small muted">Wird automatisch gespeichert und erscheint bei dieser Übung in allen Plänen und im Training.</p>
       ${x.hint ? `<p class="note">Hinweis aus dem Plan: ${esc(x.hint)}</p>` : ''}
-      ${detectMode(x.name, '') === 'kraft' ? (() => { const own = (S.exset[exSlug(x.name)] || {}).step; return `<section><h4>Gewichtsschritte</h4>
+      ${detectMode(x.name, '') === 'kraft' ? (() => { const own = (S.exset[exSlug(x.name)] || {}).step; return `${weightsForm(x)}${ownWeights(x.name) ? '' : `<section><h4>Oder gleichmäßige Schritte</h4>
         <div class="step-seg" role="group" aria-label="Gewichtsschritte">${[['auto', `Auto · ${fmt(stepAuto(x.name), 2)}`], ...STEPS.slice().reverse().map((v) => [String(v), fmt(v, 2)])].map(([v, l]) => `<button type="button" aria-pressed="${v === 'auto' ? !own : own === +v}" data-act="ex-step" data-val="${v}">${l}</button>`).join('')}</div>
-        <p class="small muted">In welchen kg-Schritten das Gewicht an diesem Gerät hochgeht. Die Vorschläge runden darauf. „Auto“ richtet sich nach dem Gerät und deinen bisherigen Einträgen.</p></section>`; })() : ''}`;
+        <p class="small muted">In welchen kg-Schritten das Gewicht an diesem Gerät hochgeht. Die Vorschläge runden darauf. „Auto“ richtet sich nach dem Gerät und deinen bisherigen Einträgen.</p></section>`}`; })() : ''}`;
   } else {
     const alts = catAlternatives(x.name);
     const sw = x.swap;
@@ -689,6 +729,36 @@ function renderSheet() {
       <div class="sheet-body">${g && x.tab === 'info' && g.muscles ? `<p class="small muted">${esc(g.muscles)}</p>` : ''}${body}</div>
     </div>`;
   const b = el.querySelector('.sheet-body'); if (b && scrollTop) b.scrollTop = scrollTop;
+}
+
+/* Eigene Gewichte eines Geräts eintragen, z. B. für einen Kabelturm mit ungleichen Stufen */
+function weightsText(x) {
+  const own = ownWeights(x.name), raw = x.wtext, r = raw == null ? { list: own || [], error: '' } : parseWeights(raw);
+  if (r.error) return `<span class="err">${esc(r.error)}</span>`;
+  return r.list.length ? `<strong class="num">${r.list.length} Gewichte:</strong> <span class="num">${r.list.map((v) => fmt(v, 2)).join(' · ')} kg</span>` : '<span class="muted">Schreib alle Gewichte auf, die am Gerät stehen. Die Vorschläge nehmen dann nur noch diese.</span>';
+}
+function weightsForm(x) {
+  const own = ownWeights(x.name), seen = own || x.wtext ? [] : loggedWeights(x.name), key = sameKey(x.name);
+  const others = own ? [...new Map(S.plans.flatMap((p) => p.days).flatMap((d) => d.exercises).filter((e) => sameKey(e.name) !== key && modeOf(e) === 'kraft' && ((catEntry(e.name) || {}).e || 'gym') === 'gym').map((e) => [sameKey(e.name), e.name])).values()] : [];
+  const same = (n) => JSON.stringify(ownWeights(n)) === JSON.stringify(own);
+  return `<section><h4>Gewichte an diesem Gerät</h4>
+    <label class="field">Vom leichtesten zum schwersten, in kg<input id="ex-weights" autocomplete="off" autocapitalize="off" placeholder="z. B. 5 7 9 14 18 23 30 36" value="${esc(x.wtext != null ? x.wtext : own ? own.map((v) => fmt(v, 2)).join('  ') : '')}" data-bind="exw"></label>
+    <p class="small" id="ex-weights-out" aria-live="polite">${weightsText(x)}</p>
+    ${seen.length > 2 ? `<button class="btn sm" type="button" data-act="ex-w-seen">Meine bisherigen übernehmen: ${esc(seen.slice(0, 6).map((v) => fmt(v, 2)).join(', '))}${seen.length > 6 ? ' …' : ''}</button>` : ''}
+    ${own ? '<button class="btn sm ghost" type="button" data-act="ex-w-clear">Liste entfernen</button>' : ''}
+    ${others.length ? `<div class="field"><span>Gilt auch für (gleiches Gerät antippen)</span><div class="chips">${others.map((n) => `<button class="chip" type="button" aria-pressed="${same(n)}" data-act="ex-w-copy" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}</section>`;
+}
+/* Neue Gewichte oder Schritte: Vorschläge im laufenden Training neu rechnen */
+function resuggest(name) {
+  if (!S.active) return;
+  const ap = planById(S.active.planId);
+  S.active.exercises.forEach((e) => { if (sameKey(e.name) === sameKey(name)) e.sug = suggestion({ name: e.name, mode: e.mode, sets: e.target.sets, reps: e.target.reps, rpe: e.target.rpe }, ap); });
+}
+function setWeights(name, list) {
+  const k = exSlug(name), o = Object.assign({}, S.exset[k]);
+  if (list && list.length > 1) o.weights = list.slice(); else delete o.weights;
+  if (Object.keys(o).length) S.exset[k] = o; else delete S.exset[k];
+  resuggest(name);
 }
 
 /* ---------- small view parts ---------- */
@@ -714,29 +784,59 @@ function planSwitch(withAdd) {
     ${withAdd ? `<button class="pchip add" type="button" data-act="go-create" data-tab="new">${svgI('plus', 14)} Neuer Plan</button>` : ''}</div>`;
 }
 function cycleBar(p) {
-  const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk), ph = phaseOf(p, wk);
+  const pos = cyclePos(p), wk = pos.week, n = cycleDef(p, pos.cycle).weeks, r = weekRir(p, wk, pos.cycle), ph = phaseOf(p, wk, pos.cycle);
   const cells = Array.from({ length: n }, (_, i) => `<span class="${i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''}"></span>`).join('');
   const label = wk < 1 ? `Start am ${dateShort(planStart(p))}`
     : wk <= n ? `${p.repeat ? `Zyklus ${pos.cycle} · ` : ''}Woche ${wk}/${n}${ph ? ' · ' + esc(ph.name) : ''}${r ? (r.deload ? ' · Deload' : ` · ${esc(r.label)} im Tank`) : ''}`
     : `Zyklus beendet (${n} Wochen)`;
   return `<div class="cycle"><span class="small muted num">${label}</span><div class="cycle-track" style="grid-template-columns:repeat(${n},1fr)">${cells}</div></div>`;
 }
+const rirCells = (rir, n, now) => `<div class="rir-row">${Array.from({ length: n }, (_, i) => { const v = parseRir(rir[i]); return `<span class="rir-cell ${i + 1 === now ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>`;
+const hasTank = (rir) => (rir || []).some((v) => { const r = parseRir(v); return r && !r.deload; });
 function rirRow(p) {
-  if (!Array.isArray(p.rir) || !p.rir.some((v) => v != null && v !== '')) return '';
-  const wk = planWeek(p);
-  return `<div class="stack" style="gap:6px"><p class="small"><strong>${p.rir.some((v) => { const r = parseRir(v); return r && !r.deload; }) ? 'Wiederholungen im Tank pro Woche' : 'Deload im Zyklus'}</strong></p><div class="rir-row">${Array.from({ length: p.weeks || 6 }, (_, i) => { const v = weekRir(p, i + 1); return `<span class="rir-cell ${i + 1 === wk ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>
-    ${Array.isArray(p.phases) && p.phases.length ? `<ul class="phase-list">${p.phases.map((ph) => `<li class="${wk >= ph.from && wk <= ph.to ? 'now' : ''}"><span class="num">W${ph.from}${ph.to !== ph.from ? '–' + ph.to : ''}</span><span><strong>${esc(ph.name)}.</strong> ${esc(ph.text)}</span></li>`).join('')}</ul>` : ''}
-    ${p.repeat ? '<p class="small muted">Danach beginnt der nächste Zyklus wieder bei Woche 1, mit höheren Gewichten als im letzten Zyklus.</p>' : ''}</div>`;
+  const pos = cyclePos(p), d = cycleDef(p, pos.cycle), wk = pos.week, nx = cycleDef(p, pos.cycle + 1), more = p.repeat && nx.from === pos.cycle + 1;
+  if (!(d.rir || []).some((v) => v != null && v !== '')) return '';
+  return `<div class="stack" style="gap:6px"><p class="small"><strong>${hasTank(d.rir) ? 'Wiederholungen im Tank pro Woche' : 'Deload im Zyklus'}${p.repeat && (pos.cycle > 1 || more) ? `, Zyklus ${pos.cycle}` : ''}</strong></p>${rirCells(d.rir, d.weeks, wk)}
+    ${more ? `<p class="small"><strong>Danach, Zyklus ${pos.cycle + 1}</strong></p>${rirCells(nx.rir, nx.weeks, 0)}` : ''}
+    ${d.from === 1 && Array.isArray(p.phases) && p.phases.length ? `<ul class="phase-list">${p.phases.map((ph) => `<li class="${wk >= ph.from && wk <= ph.to ? 'now' : ''}"><span class="num">W${ph.from}${ph.to !== ph.from ? '–' + ph.to : ''}</span><span><strong>${esc(ph.name)}.</strong> ${esc(ph.text)}</span></li>`).join('')}</ul>` : ''}
+    ${p.repeat && !more ? '<p class="small muted">Danach beginnt der nächste Zyklus wieder bei Woche 1, mit höheren Gewichten als im letzten Zyklus.</p>' : ''}</div>`;
+}
+/* Vorschlag für den nächsten Zyklus, für Pläne ohne eigene Werte je Zyklus. Geändert wird nur, wenn der Nutzer zustimmt. */
+function cycleOffer(p) {
+  if (!p || !p.repeat || cycleOwn(p).length || !hasTank(p.rir) || !['bodybuilding', 'kraft'].includes(p.type) || gapInfo(p)) return null;
+  const pos = cyclePos(p), d = cycleDef(p, pos.cycle), fresh = pos.cycle > 1 && pos.week === 1;
+  if (!fresh && (pos.week < d.weeks || pos.week < 1)) return null;
+  const c = fresh ? pos.cycle : pos.cycle + 1, rir = cycleRir(p.type, baseLevel(S.profile || {}), c);
+  return p.cycAck === c || JSON.stringify(rir) === JSON.stringify(cycleVals(p, c)) ? null : { c, rir };
+}
+function cycleOfferPanel(p) {
+  const o = cycleOffer(p); if (!o) return '';
+  return `<section class="panel"><h3>Zyklus ${o.c} an dein Level anpassen?</h3>
+    <p class="small">Du bist jetzt eingespielt und kannst näher ans Limit gehen als im ersten Zyklus. Vorschlag für „Im Tank“:</p>${rirCells(o.rir, o.rir.length, 0)}
+    <div class="btn-row"><button class="btn primary" type="button" data-act="cyc-take" data-plan="${esc(p.id)}">Übernehmen</button><button class="btn" type="button" data-act="cyc-edit" data-plan="${esc(p.id)}">Selbst einstellen</button><button class="btn ghost" type="button" data-act="cyc-keep" data-plan="${esc(p.id)}">So lassen</button></div></section>`;
+}
+/* Plan-Einstellungen: laufender und nächster Zyklus getrennt einstellbar */
+function cycleEdit(p) {
+  const pos = cyclePos(p), now = Math.max(1, pos.cycle), c = p.repeat && S.ui.cycSel === 'next' ? now + 1 : now, vals = cycleVals(p, c), inherit = c > now && cycleDef(p, c).from !== c;
+  const strength = ['bodybuilding', 'kraft'].includes(p.type), lvl = baseLevel(S.profile || {}), best = strength ? JSON.stringify(cycleRir(p.type, lvl, c)) : '';
+  return `<section class="cyc-edit"><h4>Wiederholungen im Tank pro Woche</h4>
+    ${p.repeat ? `<div class="seg" role="group" aria-label="Zyklus"><button type="button" aria-pressed="${c === now}" data-act="cyc-sel" data-val="now">Zyklus ${now} (jetzt)</button><button type="button" aria-pressed="${c !== now}" data-act="cyc-sel" data-val="next">Ab Zyklus ${now + 1}</button></div>` : ''}
+    ${inherit ? `<p class="small muted">Zurzeit wie Zyklus ${now}. Sobald du hier etwas änderst, hat er eigene Werte.</p>` : ''}
+    <div class="cyc-len"><span>Länge</span><button class="icon-btn" type="button" data-act="cyc-len" data-c="${c}" data-val="-1" aria-label="Eine Woche kürzer" ${vals.length < 2 ? 'disabled' : ''}>−</button><b class="num">${vals.length} ${vals.length === 1 ? 'Woche' : 'Wochen'}</b><button class="icon-btn" type="button" data-act="cyc-len" data-c="${c}" data-val="1" aria-label="Eine Woche länger">+</button></div>
+    <div class="rir-edit">${vals.map((v, i) => `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" autocapitalize="characters" value="${esc(v == null ? '' : String(v))}" data-bind="rir" data-i="${i}" data-c="${c}"></label>`).join('')}</div>
+    <p class="small muted">Zahl, Bereich wie 0-1 oder D für Deload. Leer = Wert der Übung. Bei 0-1 gilt für große Übungen wie Kniebeuge 1, für kleine wie Curls 0.</p>
+    ${strength ? `<div class="cyc-pre"><span class="small muted">Oder eine Vorlage nehmen:</span>${CYCLE_PRESETS[p.type].map((x, i) => `<button class="chip-card" type="button" aria-pressed="${JSON.stringify(x.rir) === JSON.stringify(vals)}" data-act="cyc-preset" data-c="${c}" data-val="${i}"><span>${esc(x.name)}${JSON.stringify(x.rir) === best ? ' <em>passt zu deinem Level</em>' : ''}</span><small class="num">${x.rir.map((v) => (v === 'D' ? 'Deload' : String(v).replace('-', '–'))).join(' · ')}</small></button>`).join('')}</div>` : ''}</section>`;
 }
 /* Hinweis zum Deload: Woche davor, Woche selbst und Start des neuen Zyklus. Nur versprechen, was belegt ist. */
 function deloadNote(p) {
   if (!p || gapInfo(p)) return '';
-  const pos = cyclePos(p), n = p.weeks || 6, dl = (w) => !!(weekRir(p, w) || {}).deload, box = (t, x, more) => `<section class="panel deload-note"><strong>${t}</strong><p class="small muted">${x}</p>${more ? `<p class="small">${termBtn('deload', 'Was ist ein Deload?')}</p>` : ''}</section>`;
+  const pos = cyclePos(p), n = cycleDef(p, pos.cycle).weeks, dl = (w) => !!(weekRir(p, w, pos.cycle) || {}).deload, box = (t, x, more) => `<section class="panel deload-note"><strong>${t}</strong><p class="small muted">${x}</p>${more ? `<p class="small">${termBtn('deload', 'Was ist ein Deload?')}</p>` : ''}</section>`;
   if (pos.week < 1 || pos.week > n) return '';
   if (dl(pos.week)) return box('Deload-Woche', 'Diese Woche trainierst du leichter: weniger Sätze, weniger Gewicht, nie bis ans Limit. Geh trotzdem hin, denn eine ganz freie Woche kann etwas Kraft kosten.', true);
   if (dl(pos.week + 1)) return box('Nächste Woche ist Deload', 'Dann wird es eine Woche leichter, damit du dich erholst. Diese Woche trainierst du normal nach Plan.', true);
   const start = planStart(p) + (pos.abs - 1) * 7 * DAY;
-  if (pos.cycle > 1 && pos.week === 1 && dl(n) && !S.workouts.some((w) => w.planId === p.id && w.startedAt >= start)) return box(`Zyklus ${pos.cycle} beginnt`, 'Der Deload ist vorbei. Ab jetzt trainierst du wieder normal und steigerst dich Woche für Woche.');
+  const before = pos.cycle > 1 ? cycleDef(p, pos.cycle - 1) : null;
+  if (before && pos.week === 1 && (weekRir(p, before.weeks, pos.cycle - 1) || {}).deload && !S.workouts.some((w) => w.planId === p.id && w.startedAt >= start)) return box(`Zyklus ${pos.cycle} beginnt`, 'Der Deload ist vorbei. Ab jetzt trainierst du wieder normal und steigerst dich Woche für Woche.');
   return '';
 }
 const flash = () => { const f = S.ui.flash; S.ui.flash = null; return f ? `<p class="flash" role="status">${esc(f)}</p>` : ''; };
@@ -787,7 +887,7 @@ function dayMinutes(rows, lastW, deload) {
   return Math.max(5, Math.round(planSec(rows) / 300) * 5);
 }
 function planHead(p) {
-  const pos = cyclePos(p), wk = pos.week, n = p.weeks || 6, r = weekRir(p, wk);
+  const pos = cyclePos(p), wk = pos.week, n = cycleDef(p, pos.cycle).weeks, r = weekRir(p, wk, pos.cycle);
   const label = wk < 1 ? `Start am ${dateShort(planStart(p))}` : wk > n ? 'Zyklus beendet' : `${p.repeat && pos.cycle > 1 ? `Zyklus ${pos.cycle} · ` : ''}Woche ${wk} von ${n}${r && r.deload ? ' · Deload' : ''}`;
   return `<button class="plan-line" type="button" data-act="go" data-to="plan" aria-label="${esc(p.name)}, ${label}. Plan ansehen"><strong>${esc(p.name)}</strong>${svgI('chev', 16)}<span class="small muted num">${label}</span></button>`;
 }
@@ -828,7 +928,7 @@ function viewTraining() {
   return `${flash()}${planSwitch(false)}${planHead(p)}
   ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
   ${skipNote(p, nd)}
-  ${gapPanel(p)}${deloadNote(p)}
+  ${gapPanel(p)}${deloadNote(p)}${cycleOfferPanel(p)}
   ${sel ? `${dayChips(p, nd, sel)}${recoveryHint(p, sel)}${dayCard(p, sel)}
   <div class="start-bar"><button class="btn primary big" type="button" data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(sel.id)}">${svgI('play', 18)} ${sel.id === nd.id ? 'Training' : sel.name.length > 18 ? 'Diesen Tag' : esc(sel.name)} starten</button></div>
   ${sel.id === nd.id ? `<button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${esc(p.id)}" data-day="${esc(nd.id)}">${esc(nd.name)} heute überspringen</button>` : ''}` : ''}`;
@@ -1020,10 +1120,9 @@ function viewPlan() {
             <article class="day ed-day${S.ui.editMeta ? ' open' : ''}"><button class="day-toggle" type="button" aria-expanded="${!!S.ui.editMeta}" data-act="ed-meta"><span><strong>Plan-Einstellungen</strong><small class="muted">Name, Zyklus, Intensität</small></span><span></span>${svgI('chev', 16)}</button>
             ${S.ui.editMeta ? `<div class="edit-ex ed-meta"><div class="row2"><label class="field">Name des Plans<input id="plan-name" value="${esc(p.name)}" data-bind="plan" data-f="name"></label>
             <label class="field">Trainingsart<select id="plan-type" data-bind="plan" data-f="type">${TYPES.map((t) => `<option value="${t.id}" ${t.id === p.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label></div>
-            <div class="row2"><label class="field">Länge des Zyklus (Wochen)<input id="plan-weeks" inputmode="numeric" value="${p.weeks}" data-bind="plan" data-f="weeks"></label>
-            <label class="field">Start des Zyklus<input id="plan-start" type="date" value="${dayKey(planStart(p))}" data-bind="plan" data-f="startDate"></label></div>
+            <label class="field">Start von Zyklus 1<input id="plan-start" type="date" value="${dayKey(planStart(p))}" data-bind="plan" data-f="startDate"></label>
             <label class="field">Intensität bei Kraftübungen<select id="plan-scale" data-bind="plan" data-f="scale"><option value="rpe" ${p.scale !== 'rir' ? 'selected' : ''}>RPE (1–10, 10 = Versagen)</option><option value="rir" ${p.scale === 'rir' ? 'selected' : ''}>RIR (Wiederholungen im Tank)</option></select></label>
-            <div class="field">Wiederholungen im Tank pro Woche: Zahl, Bereich wie 0-1 oder D für Deload (leer = Wert der Übung)<div class="rir-edit">${Array.from({ length: p.weeks || 6 }, (_, i) => { const raw = Array.isArray(p.rir) && p.rir[i] != null ? String(p.rir[i]) : ''; return `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" value="${esc(raw)}" data-bind="rir" data-i="${i}"></label>`; }).join('')}</div></div>
+            ${cycleEdit(p)}
             <label class="check"><input type="checkbox" id="plan-repeat" ${p.repeat ? 'checked' : ''} data-bind="plan" data-f="repeat">Danach automatisch mit Zyklus 2 weitermachen</label></div>` : ''}</article>
             <p class="small muted">Tipp auf einen Tag, um ihn zu bearbeiten.</p>`
       : `<h2>${esc(p.name)}</h2>${cycleBar(p)}
@@ -1077,7 +1176,11 @@ function viewCreate() {
       </div>`
     : `<div class="panel">${typePick}
         <fieldset><legend>Ziel</legend><div class="goal-grid">${chipGroup('goal', t.goals)}</div></fieldset>
-        <fieldset><legend>Erfahrung</legend><div class="goal-grid three">${chipGroup('level', LEVELS)}</div></fieldset>
+        <fieldset><legend>Hast du schon ${esc(DID_WHAT[f.type])} gemacht?</legend><div class="goal-grid three">${chipGroup('did', DID)}</div></fieldset>
+        ${!f.did || f.did === 'regel' ? `<fieldset><legend>Wie lange insgesamt?</legend><div class="goal-grid three">${chipGroup('level', LEVELS)}</div></fieldset>` : ''}
+        ${f.did === 'regel' ? `<fieldset><legend>Wann zuletzt regelmäßig?</legend><div class="chips">${chipGroup('pause', PAUSES)}</div></fieldset>
+        ${LIFTING.includes(f.type) ? `<fieldset><legend>Wie sicher bist du bei Kniebeuge, Bankdrücken und Rudern?</legend><div class="goal-grid three">${chipGroup('tech', TECHS)}</div></fieldset>` : ''}` : ''}
+        ${f.did && levelNote(f) ? `<p class="small muted">${esc(levelNote(f))}</p>` : ''}
         <div class="row2">
           <label class="field">Tage pro Woche<select id="f-days" data-bind="form" data-f="days">${['1', '2', '3', '4', '5', '6'].map((v) => `<option ${f.days === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="field">Minuten pro Einheit<select id="f-minutes" data-bind="form" data-f="minutes">${['20', '30', '45', '60', '75', '90', '120'].map((v) => `<option ${f.minutes === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -1195,7 +1298,7 @@ function analyzeWorkout(w) {
   const p = planById(w.planId), rir = isRir(p);
   const planDay = p && p.days.find((d) => d.id === w.dayId);
   const isLatest = S.workouts[0] && S.workouts[0].id === w.id;
-  const nextPos = nextPosFor(p, w), nextDeload = !w.deload && !!(nextPos && (weekRir(p, nextPos.week) || {}).deload);
+  const nextPos = nextPosFor(p, w), nextDeload = !w.deload && !!(nextPos && (weekRir(p, nextPos.week, nextPos.cycle) || {}).deload);
   const rows = (w.exercises || []).map((e) => {
     const mode = e.mode || 'kraft', lb = lowerBetter(mode);
     const prev = lastPerformance(e.name, earlier, mode);
@@ -1228,7 +1331,7 @@ function analyzeWorkout(w) {
     let effort = null;
     if (avgRpe != null && tr != null && !w.deload) { const dd = avgRpe - tr; effort = dd >= 1 ? 'hard' : dd <= -1.5 ? 'easy' : 'ok'; }
     const pex = planDay && planDay.exercises.find((x) => sameKey(x.name) === sameKey(e.name));
-    const next = isLatest && pex ? suggestion(Object.assign({}, pex, { rpe: targetRpe(pex, p, nextPos && nextPos.week) }), p, nextPos) : null;
+    const next = isLatest && pex ? suggestion(Object.assign({}, pex, { rpe: targetRpe(pex, p, nextPos) }), p, nextPos) : null;
     return { name: e.name, mode, sets: e.sets, prev, v, status, pr, planned, below, avgRpe, tr, effort, next, range };
   });
   const prevSame = S.workouts.find((x) => earlier(x) && x.dayId && x.dayId === w.dayId && !x.deload && (x.exercises || []).length);
@@ -1294,7 +1397,7 @@ function viewFeedback() {
 async function runCoach(id) {
   const w = S.workouts.find((x) => x.id === id); if (!w) return;
   const A = analyzeWorkout(w), p = A.p, rir = isRir(p);
-  const r = p ? weekRir(p, w.week) : null, ph = p ? phaseOf(p, w.week) : null;
+  const r = p ? weekRir(p, w.week, w.cycle || 1) : null, ph = p ? phaseOf(p, w.week, w.cycle || 1) : null;
   const lab = (v, mode) => (rir && mode === 'kraft' ? 'RIR ' + fmt(10 - v) : 'RPE ' + fmt(v));
   const tgt = (name) => { const e = w.exercises.find((x) => x.name === name); return e && e.target ? e.target.reps : '?'; };
   const lines = A.rows.map((row) => `- ${row.name} (Ziel ${row.planned} × ${tgt(row.name)}${row.tr != null ? ', ' + lab(row.tr, row.mode) : ''}): heute ${setsText(row.sets, row.mode)}${row.avgRpe != null ? ' (Ø ' + lab(row.avgRpe, row.mode) + ')' : ''}; letztes Mal ${row.prev ? setsText(row.prev.sets, row.prev.mode) : 'keine Daten'}`);

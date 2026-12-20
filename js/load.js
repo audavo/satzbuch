@@ -146,7 +146,7 @@ function setBand() {
   const mixed = S.plans.some((p) => p.type === 'functional' || p.type === 'hyrox');
   if (!strength && !mixed) return null;
   if (!strength) return SET_BAND.anfaenger;
-  return SET_BAND[(S.profile && S.profile.level) || 'leicht'] || SET_BAND.leicht;
+  return SET_BAND[baseLevel(S.profile || {})];
 }
 function weekLoad(ws) {
   const sets = {}; let km = 0;
@@ -171,7 +171,8 @@ function gapInfo(p) {
 }
 // Verschiebt den Zyklusstart so, dass heute die gewünschte Woche ist.
 function setPlanWeek(p, cycle, week) {
-  const n = p.weeks || 6, abs = p.repeat ? (cycle - 1) * n + week : week;
+  let abs = week;
+  if (p.repeat) for (let c = 1; c < cycle; c++) abs += cycleDef(p, c).weeks;
   const t = new Date(); t.setHours(0, 0, 0, 0);
   p.startDate = t.getTime() - (abs - 1) * 7 * DAY;
 }
