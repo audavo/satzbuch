@@ -643,9 +643,20 @@ function cycleBar(p) {
 function rirRow(p) {
   if (!Array.isArray(p.rir) || !p.rir.some((v) => v != null && v !== '')) return '';
   const wk = planWeek(p);
-  return `<div class="stack" style="gap:6px"><p class="small"><strong>Wiederholungen im Tank pro Woche</strong></p><div class="rir-row">${Array.from({ length: p.weeks || 6 }, (_, i) => { const v = weekRir(p, i + 1); return `<span class="rir-cell ${i + 1 === wk ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>
+  return `<div class="stack" style="gap:6px"><p class="small"><strong>${p.rir.some((v) => { const r = parseRir(v); return r && !r.deload; }) ? 'Wiederholungen im Tank pro Woche' : 'Deload im Zyklus'}</strong></p><div class="rir-row">${Array.from({ length: p.weeks || 6 }, (_, i) => { const v = weekRir(p, i + 1); return `<span class="rir-cell ${i + 1 === wk ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>
     ${Array.isArray(p.phases) && p.phases.length ? `<ul class="phase-list">${p.phases.map((ph) => `<li class="${wk >= ph.from && wk <= ph.to ? 'now' : ''}"><span class="num">W${ph.from}${ph.to !== ph.from ? '–' + ph.to : ''}</span><span><strong>${esc(ph.name)}.</strong> ${esc(ph.text)}</span></li>`).join('')}</ul>` : ''}
     ${p.repeat ? '<p class="small muted">Danach beginnt der nächste Zyklus wieder bei Woche 1, mit höheren Gewichten als im letzten Zyklus.</p>' : ''}</div>`;
+}
+/* Hinweis zum Deload: Woche davor, Woche selbst und Start des neuen Zyklus. Nur versprechen, was belegt ist. */
+function deloadNote(p) {
+  if (!p || gapInfo(p)) return '';
+  const pos = cyclePos(p), n = p.weeks || 6, dl = (w) => !!(weekRir(p, w) || {}).deload, box = (t, x) => `<section class="panel deload-note"><strong>${t}</strong><p class="small muted">${x}</p></section>`;
+  if (pos.week < 1 || pos.week > n) return '';
+  if (dl(pos.week)) return box('Deload-Woche', 'Diese Woche trainierst du leichter: weniger Sätze, weniger Gewicht, nie bis ans Limit. Geh trotzdem hin, denn eine ganz freie Woche kann etwas Kraft kosten.');
+  if (dl(pos.week + 1)) return box('Nächste Woche ist Deload', 'Dann wird es eine Woche leichter, damit du dich erholst. Diese Woche trainierst du normal nach Plan.');
+  const start = planStart(p) + (pos.abs - 1) * 7 * DAY;
+  if (pos.cycle > 1 && pos.week === 1 && dl(n) && !S.workouts.some((w) => w.planId === p.id && w.startedAt >= start)) return box(`Zyklus ${pos.cycle} beginnt`, 'Der Deload ist vorbei. Ab jetzt trainierst du wieder normal und steigerst dich Woche für Woche.');
+  return '';
 }
 const flash = () => { const f = S.ui.flash; S.ui.flash = null; return f ? `<p class="flash" role="status">${esc(f)}</p>` : ''; };
 
@@ -735,7 +746,7 @@ function viewTraining() {
   return `${flash()}${planSwitch(false)}${planHead(p)}
   ${over ? `<div class="panel"><h3>Dein Zyklus ist durch</h3><p class="small muted">Nach ${p.weeks} Wochen lohnt sich ein neuer Plan. Dein Verlauf bleibt erhalten.</p><button class="btn primary" type="button" data-act="go-create" data-tab="new" style="justify-self:start">Neuen Plan erstellen</button></div>` : ''}
   ${skipNote(p, nd)}
-  ${gapPanel(p)}
+  ${gapPanel(p)}${deloadNote(p)}
   ${sel ? `${dayChips(p, nd, sel)}${recoveryHint(p, sel)}${dayCard(p, sel)}
   <div class="start-bar"><button class="btn primary big" type="button" data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(sel.id)}">${svgI('play', 18)} ${sel.id === nd.id ? 'Training' : sel.name.length > 18 ? 'Diesen Tag' : esc(sel.name)} starten</button></div>
   ${sel.id === nd.id ? `<button class="btn ghost skip-btn" type="button" data-act="skip-day" data-plan="${esc(p.id)}" data-day="${esc(nd.id)}">${esc(nd.name)} heute überspringen</button>` : ''}` : ''}`;
@@ -1111,7 +1122,7 @@ function analyzeWorkout(w) {
   const ups = rows.filter((r) => r.status === 'up').length, downs = rows.filter((r) => r.status === 'down').length;
   const prs = rows.filter((r) => r.pr).length, compared = rows.filter((r) => r.status !== 'new').length;
   let headline;
-  if (w.deload) headline = 'Deload erledigt. Jetzt erholen, nächste Woche geht es stärker weiter.';
+  if (w.deload) headline = 'Deload-Training erledigt. Nach dieser Woche trainierst du wieder normal.';
   else if (!compared) headline = 'Einheit gespeichert. Ab dem nächsten Mal siehst du hier den Vergleich.';
   else if (prs) headline = prs === 1 ? 'Stark: ein neuer Bestwert!' : `Stark: ${prs} neue Bestwerte!`;
   else if (ups >= Math.ceil(compared / 2)) headline = `Gute Einheit: bei ${ups} von ${compared} Übungen besser.`;

@@ -92,7 +92,7 @@ function viewStart() {
     <button class="sq" type="button" data-act="nut-open"><span><strong>Ernährung</strong><small class="num">${fmt(Math.abs(left), 0)} kcal ${left >= 0 ? 'übrig' : 'drüber'}</small></span>
       <span class="sq-foot">${ring(96, tot.kcal / g.kcal, 9, kcalState(tot, g) === 'high' ? 'warn' : 'good', svgI('apple', 38))}${svgI('chev', 18)}</span></button>
   </div>
-  ${homeNext(p)}
+  ${S.active ? '' : deloadNote(p)}${homeNext(p)}
   <div class="duo">
     ${tileBtn('plan', 'Pläne', S.plans.length === 1 ? '1 Plan' : `${S.plans.length} Pläne`, 'data-act="go" data-to="plan"')}
     ${tileBtn('cal', 'Verlauf', n === 1 ? '1 Einheit' : `${n} Einheiten`, 'data-act="go" data-to="verlauf"')}

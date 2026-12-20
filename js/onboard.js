@@ -117,6 +117,13 @@ const obCards = (k, list, cur, cls) => `<div class="ob-cards ${cls || ''}" role=
 const obPills = (k, list, cur, label) => `<div class="ob-pills" role="group" aria-label="${esc(label)}">${list.map((v) => `<button type="button" aria-pressed="${cur === v}" data-act="ob-set" data-k="${k}" data-val="${v}">${v}</button>`).join('')}</div>`;
 const obTitle = (t, sub) => `<header class="ob-title"><h2>${t}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}</header>`;
 const obDayMin = (d) => dayMinutes(d.exercises.map((ex) => ({ ex, sets: ex.sets })), null, false);
+/* Weniger als 4 Sätze pro Woche für einen großen Muskel gelten als zu wenig, um sicher voranzukommen */
+function obThin(p) {
+  if (!['bodybuilding', 'kraft'].includes(p.type)) return false;
+  const sets = {};
+  p.days.forEach((d) => d.exercises.forEach((e) => Object.entries(loadOf(e.name)).forEach(([m, v]) => { sets[m] = (sets[m] || 0) + v * e.sets; })));
+  return ['brust', 'ruecken', 'quads'].some((m) => (sets[m] || 0) < 4);
+}
 function obKcal() {
   const g = obGoals();
   return g ? `<strong class="num">${fmt(g.kcal, 0)} kcal am Tag</strong><small class="num">Eiweiß ${fmt(g.protein, 0)} g · KH ${fmt(g.carbs, 0)} g · Fett ${fmt(g.fat, 0)} g</small>`
@@ -147,7 +154,7 @@ const OB_PAGES = [
     return `${obTitle('Dein Plan steht', esc(`${p.name}, ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'}. Tipp auf einen Tag für die Übungen.`))}
       ${p.days.map((d, i) => `<details class="panel ob-day"${i ? '' : ' open'}><summary><span><strong>${esc(d.name)}</strong><small class="num">${d.exercises.length} Übungen · ca. ${obDayMin(d)} min</small></span>${svgI('chev', 18)}</summary>
         <div class="ob-day-in"><ul>${d.exercises.map((ex) => `<li><span>${esc(ex.name)}</span><small class="num">${ex.sets} × ${esc(ex.reps)}</small></li>`).join('')}</ul>${muscleFigure(d)}</div></details>`).join('')}
-      ${Number(o.f.minutes) - Math.max(...p.days.map(obDayMin)) >= 15 ? `<p class="small muted">Die Einheiten sind kürzer als ${esc(o.f.minutes)} Minuten. Für deinen Stand reicht das.</p>` : ''}
+      ${Number(o.f.minutes) - Math.max(...p.days.map(obDayMin)) >= 15 ? `<p class="small muted">Die Einheiten sind kürzer als ${esc(o.f.minutes)} Minuten. Für deinen Stand reicht das.</p>` : ''}${obThin(p) ? '<p class="small muted">In dieser Zeit schafft die App nur wenige Sätze pro Muskel. Ein Tag oder 10 Minuten mehr bringen dir deutlich mehr.</p>' : ''}
       <p class="small muted">Jede Übung kannst du später tauschen, zum Beispiel bei Beschwerden.</p>`;
   },
   (o) => {

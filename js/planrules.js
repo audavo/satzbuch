@@ -118,6 +118,13 @@ const secPerM = (n) => (/radfahren|rollen|bike/i.test(n) ? 0.15 : /schwimm/i.tes
 function planSec(rows) { return rows.reduce((a, r) => { const m = modeOf(r.ex) === 'strecke' ? parseDist(r.ex.reps) : 0; return a + r.sets * ((m ? m * secPerM(r.ex.name) : 45) + (r.ex.rest || 60)); }, 300); }
 const exsSec = (exs) => planSec(exs.map((ex) => ({ ex, sets: ex.sets })));
 const TIME_SLACK = 140; // so viel darf ein Tag drüber liegen, angezeigt wird auf 5 Minuten gerundet
+// Mehr als etwa 11 Sätze pro Muskel in einem Training bringen nachweislich kaum mehr (Helfer zählen anteilig, siehe load.js).
+const MUSCLE_MAX = 11, MUSCLE_WEEK = 25;
+function tooMuch(exs, max) {
+  const s = {};
+  exs.forEach((x) => Object.entries(loadOf(x.name)).forEach(([m, v]) => { s[m] = (s[m] || 0) + v * x.sets; }));
+  return Object.values(s).some((v) => v > max);
+}
 const halfDist = (x) => { const m = Math.round(parseDist(x.reps) / 200) * 100; x.reps = m >= 1000 ? String(m / 1000).replace('.', ',') + ' km' : m + ' m'; };
 /* Intervalle und Hyrox-Einheiten: erst Ein- und Auslaufen halbieren, dann weniger Runden, zuletzt kürzere Strecken */
 function fitCardio(exs, minutes, minSets) {
@@ -149,8 +156,16 @@ function fitTime(exs, minutes) {
   cap('rest', (r) => (r === 'main' ? 120 : 0));
   cap('sets', () => 2);
 }
+/* Letzte Woche ist Deload (üblich sind alle 4 bis 8 Wochen etwa 7 Tage). Für Muskelaufbau geht es näher ans Limit,
+   für Kraft nicht: Dort bringt das nach Studienlage kaum etwas und kostet nur Erholung. */
 function cycleFor(type, level) {
-  if (type === 'bodybuilding' || type === 'kraft') {
+  if (type === 'kraft') {
+    if (level === 'anfaenger') return { weeks: 6, scale: 'rir', rir: [3, 3, 3, 2, 2, 'D'], repeat: true };
+    if (level === 'leicht') return { weeks: 7, scale: 'rir', rir: [3, 3, 2, 2, 2, 2, 'D'], repeat: true };
+    return { weeks: 8, scale: 'rir', rir: [3, 3, 2, 2, 2, 1, 1, 'D'], repeat: true };
+  }
+  if (type === 'functional') { const weeks = level === 'anfaenger' ? 6 : 8; return { weeks, scale: 'rpe', rir: Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? 'D' : null)), repeat: true }; }
+  if (type === 'bodybuilding') {
     if (level === 'anfaenger') return { weeks: 6, scale: 'rir', rir: [3, 3, 2, 2, 2, 'D'], repeat: true };
     if (level === 'leicht') return { weeks: 7, scale: 'rir', rir: [3, 3, 2, 2, 1, 1, 'D'], repeat: true };
     return { weeks: 8, scale: 'rir', rir: [3, 2, 2, 1, 1, '0-1', '0-1', 'D'], repeat: true };
@@ -235,13 +250,18 @@ function buildSkeleton(f) {
     });
     const exs = [];
     let at = 0;
-    for (; at < list.length && exs.length < (type === 'functional' ? 8 : count); at++) { const x = fromSlot(list[at]); if (x) exs.push(x); }
+    // Nächste Übung aus der Vorlage. Passt sie nicht, bleibt sie für andere Tage frei.
+    const take = (slot, ok) => { const before = new Set(ctx.used), x = fromSlot(slot); if (!x || ok(x)) return x; ctx.used = before; ctx.dayUsed.delete(x.name); return null; };
+    // Ohne Geräte ist jeder Tag Ganzkörper: Da muss auch die Summe der Woche passen.
+    const dayMax = equipment === 'bodyweight' ? Math.min(MUSCLE_MAX, MUSCLE_WEEK / (+f.days || 3)) : MUSCLE_MAX;
+    const fitsMuscles = (x) => type === 'functional' || !exs.length || !tooMuch(exs.concat(x), dayMax);
+    for (; at < list.length && exs.length < (type === 'functional' ? 8 : count); at++) { const x = take(list[at], fitsMuscles); if (x) exs.push(x); }
     if (type === 'functional') { // Zirkel: alle Übungen gleich viele Runden. Erst mehr Übungen, dann mehr Runden
       const rounds = (n) => exs.forEach((x) => { x.sets = n; }), over = () => exsSec(exs) > minutes * 60 + TIME_SLACK;
       let n = 3; rounds(n);
       while (exs.length > 3 && over()) exs.pop();
       while (n < (L === 2 ? 5 : 4)) { rounds(n + 1); if (over()) { rounds(n); break; } n++; }
-      exs[0].notes = `Als Zirkel: alle Übungen nacheinander, dann 90 s Pause. ${n} Runden.`;
+      exs[0].notes = `Als Zirkel: alle Übungen nacheinander, dann 90 s Pause. Ein Satz ist eine Runde.`;
     } else {
       const hasCore = () => exs.some((x) => x.role === 'core');
       if (core && !hasCore()) {
@@ -252,12 +272,12 @@ function buildSkeleton(f) {
       const most = L ? 8 : minutes > 60 ? 8 : 7;
       for (; at < list.length && exs.length < most; at++) {
         if (list[at] === 'core' && hasCore()) continue;
-        const before = new Set(ctx.used), x = fromSlot(list[at]); if (!x) continue;
-        if (exsSec(exs.concat(x)) > minutes * 60) { ctx.used = before; ctx.dayUsed.delete(x.name); break; }
+        const x = take(list[at], (y) => fitsMuscles(y) && exsSec(exs.concat(y)) <= minutes * 60); if (!x) continue;
         const last = exs[exs.length - 1];
         if (last && last.role === 'core') exs.splice(-1, 0, x); else exs.push(x);
       }
       fitTime(exs, minutes);
+      exs.sort((a, b) => (a.role === 'core') - (b.role === 'core')); // Bauch ans Ende, der Rest behält die Reihenfolge
     }
     exs.forEach((x) => { delete x.role; });
     return { name, week: week || '', focus, exercises: exs };
@@ -341,9 +361,10 @@ function summaryFor(type, level, n, planName, f) {
   return `${planName} mit ${n} Trainingstag${n === 1 ? '' : 'en'} pro Woche für das Ziel „${goal}“. Ausgelegt für ${lv}: ${level === 'anfaenger' ? 'gut erlernbare, meist geführte Übungen' : 'Grund- und Isolationsübungen gemischt'}.`;
 }
 function progressionFor(type, level, cyc) {
+  if (type === 'functional') return `Steigere langsam: erst mehr Wiederholungen oder Zeit, dann mehr Gewicht. In Woche ${cyc.weeks} ist Deload: weniger Runden und etwas leichter. Danach beginnt der Zyklus von vorn.`;
   if (cyc.scale === 'rir') return `Steigere Gewicht oder Wiederholungen, sobald du das obere Ende des Bereichs schaffst. Die Wochen werden härter (weniger Wiederholungen im Tank), in Woche ${cyc.weeks} ist Deload: Gewicht etwa 10 % runter, halbe Sätze. Danach beginnt der Zyklus von vorn.`;
-  if (type === 'ausdauer' || type === 'hyrox') return 'Steigere den Umfang um höchstens etwa 10 % pro Woche. Jede vierte Woche etwas leichter. Lockere Einheiten wirklich locker halten.';
-  return 'Steigere langsam: erst mehr Wiederholungen oder Zeit, dann mehr Gewicht. Jede vierte Woche etwas leichter.';
+  if (type === 'ausdauer' || type === 'hyrox') return 'Steigere langsam. Beim Laufen: keine Einheit mehr als etwa 10 % weiter als deine längste in den letzten 30 Tagen. Bist du länger müde, mach eine Woche weniger Umfang, behalte aber das Tempo. Lockere Einheiten wirklich locker halten.';
+  return 'Steigere langsam: erst länger halten, dann tiefer in die Position. Es soll ziehen, aber nie weh tun.';
 }
 function skeletonJSON(sk) {
   return JSON.stringify({ name: sk.name, summary: sk.summary, weeks: sk.weeks, progression: sk.progression, scale: sk.scale, rir: sk.rir, repeat: sk.repeat, days: sk.days.map((d) => ({ name: d.name, week: d.week, focus: d.focus, exercises: d.exercises.map((e) => ({ name: e.name, mode: e.mode, sets: e.sets, reps: e.reps, rpe: e.rpe, rest: e.rest, ss: e.ss, notes: e.notes, alt: e.alt })) })) });

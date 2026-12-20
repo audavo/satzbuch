@@ -133,7 +133,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
 - **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
 - **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
-- **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`).
+- **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`). `deloadNote` zeigt auf Startseite und Trainingsseite einen Hinweis in der Woche davor, in der Woche selbst und zum Start des nächsten Zyklus. Dort nur versprechen, was belegt ist: Ein Deload hilft beim Erholen und kostet keine Muskeln, „kommst stärker zurück“ ist nicht belegt.
 - **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
 - **Supersätze:** `ex.ss` bedeutet „mit der nächsten Übung verbunden“. Gruppen und Marken (A1, A2 …) kommen aus `ssInfo()`. Pause erst nach der letzten Übung der Gruppe.
 - **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Die Schwellen `TIRED` und `RECOVERING` sind so eingestellt, dass die Beine am Tag nach einem vollen Beintag noch als müde gelten. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
@@ -151,8 +151,26 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Fortschritt:** Diagramme stehen oben (Wunsch der Nutzer), darunter Körper und die Links zu Verlauf, Entwicklung pro Übung, Sätze pro Muskel und Erholung.
 - **Kalorien aus Nährwerten:** In allen drei Formularen (Tagesziele, Manuell, eigenes Produkt) rechnet `setMacro` die Kalorien aus: Eiweiß und Kohlenhydrate 4, Fett 9, Ballaststoffe 2 kcal je Gramm. Von Hand eingetragene Kalorien und Werte von der Packung (`own`) werden nicht überschrieben, dann zeigt `kcalHint` den berechneten Wert mit „Übernehmen“.
 - **Ernährung:** Die Ringe in der Wochenleiste zeigen den Anteil am Kalorienziel, ab 10 % darüber in Amber. „Barcode scannen“ trägt in die Mahlzeit ein, die zur Uhrzeit passt (`mealNow`), der Name steht auf dem Knopf.
-- **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung (Bodybuilding und Kraft), letzte Woche Deload. Die Übungszahl beginnt bei `COUNT_BY_MIN`, danach passt die App den Tag an die gewählte Zeit an (`planSec` schätzt die Dauer): Zu lang kürzt `fitTime` erst Zusatzsätze und Pausen, dann Sätze, zuletzt Übungen. Zu kurz kommen weitere Übungen aus der Vorlage dazu, höchstens 8. Anfänger bleiben bei etwa 60 bis 75 Minuten, auch wenn sie mehr Zeit haben. Bauch steht ab 45 Minuten an den Tagen aus `CORE_DAYS`, bei 30 Minuten an höchstens einem Tag. Anfänger bekommen nie eine Übung mit `d`. Ohne Geräte gibt es immer Ganzkörper-Tage, weil Zugübungen fehlen. Intervalle und Hyrox kürzt `fitCardio`. Nach Änderungen alle Kombinationen durchrechnen. Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
+- **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung, letzte Woche Deload (Bodybuilding, Kraft, Functional). Ausdauer, Hyrox und Beweglichkeit haben keinen festen Deload. Kraft bleibt weiter weg vom Limit als Bodybuilding. Höchstens 11 Sätze pro Muskel und Training (`MUSCLE_MAX`, nicht bei Functional), ohne Geräte höchstens etwa 25 pro Woche (`MUSCLE_WEEK`). Die Übungszahl beginnt bei `COUNT_BY_MIN`, danach passt die App den Tag an die gewählte Zeit an (`planSec` schätzt die Dauer): Zu lang kürzt `fitTime` erst Zusatzsätze und Pausen, dann Sätze, zuletzt Übungen. Zu kurz kommen weitere Übungen aus der Vorlage dazu, höchstens 8. Anfänger bleiben bei etwa 60 bis 75 Minuten, auch wenn sie mehr Zeit haben. Bauch steht ab 45 Minuten an den Tagen aus `CORE_DAYS`, bei 30 Minuten an höchstens einem Tag. Anfänger bekommen nie eine Übung mit `d`. Ohne Geräte gibt es immer Ganzkörper-Tage, weil Zugübungen fehlen. Intervalle und Hyrox kürzt `fitCardio`. Nach Änderungen alle Kombinationen durchrechnen. Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nie automatisch in den Plan gesetzt, gibt es nichts Leichteres, kommt die Ersatzgruppe aus `SLOT_FALLBACK`). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
+
+### Quellen zu den Trainingsregeln
+
+Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die Sicherheit dabei.
+
+| Regel | Beleg | Sicherheit |
+|---|---|---|
+| Sätze pro Muskel und Woche, Helfer zählen halb | ACSM 2026 (10.1249/mss.0000000000003897), Pelland 2026 (10.1007/s40279-025-02344-w) | gut |
+| Höchstens etwa 11 Sätze pro Muskel und Training | 10.1007/s40279-026-02590-6 | mittel |
+| Muskelaufbau nah ans Limit, Kraft nicht nötig | Robinson 2024 (10.1007/s40279-024-02069-2) | mittel |
+| Pausen ab 60 s bei Muskelaufbau, für Kraft länger | Singer 2024 (10.3389/fspor.2024.1429789) | mittel |
+| Mindestens 4 Sätze pro Muskel und Woche (`obThin`) | Iversen 2021 (10.1007/s40279-021-01490-1) | mittel |
+| Deload: weniger Sätze, weniger Gewicht, gleiche Tage und Übungen | Befragung von 246 Sportlern (10.1186/s40798-024-00691-y), Trainer-Konsens (10.1186/s40798-023-00633-0) | Praxis, kaum Versuche |
+| Deload statt ganz freier Woche | Coleman 2024 (PeerJ 16777), eine Studie mit 39 Personen | schwach |
+| Deload kostet keine Muskeln | 10.1038/s41598-026-40612-5, 19 Anfänger, kein Vorteil gefunden | schwach |
+| Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
+
+Feste 6, 7 oder 8 Wochen sind eine Festlegung, keine Vorgabe der Forschung. Üblich sind alle 4 bis 8 Wochen.
 
 ## Wichtige Entscheidungen
 
@@ -213,7 +231,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.12.0 | v21 | Symbole neu gezeichnet, feine Linie mit zarter Fläche |
 | 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
 | 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten |
-| 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg. Pläne passen besser zur Zeit, mit Bauch und leichteren Übungen für Anfänger |
+| 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg. Pläne passen besser zur Zeit, mit Bauch und leichteren Übungen für Anfänger. Hinweise zum Deload, Regeln mit Studien abgeglichen |
 
 ## Offene Punkte
 

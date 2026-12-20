@@ -508,6 +508,7 @@ body.sheet-open { overflow: hidden; }
 .type-grid .chip-card span { display: flex; align-items: center; }
 .goal-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .center { text-align: center; align-self: center; }
+.deload-note { gap: 4px; border-left: 4px solid var(--accent); }
 .flash { background: var(--good-soft); color: var(--good); font-weight: 600; font-size: 0.88rem; border-radius: var(--r-sm); padding: 8px 12px; }
 
 .seg.three { grid-template-columns: repeat(3, 1fr); }
