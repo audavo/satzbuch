@@ -211,7 +211,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.11.1 | v20 | Körperwerte im Profil direkt änderbar, mit Gewicht und Umfängen |
 | 2.12.0 | v21 | Symbole neu gezeichnet, feine Linie mit zarter Fläche |
 | 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
-| 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten (noch nicht live) |
+| 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten |
 
 ## Offene Punkte
 
@@ -237,7 +237,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. Konten live schalten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Es fehlen noch die Freigabe, ein Test auf dem iPhone und die Einladungscodes.
+1. Konten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Seit 2.14.0 live. Es fehlt noch der Test auf echten iPhones.
 2. Claude direkt in der App über einen eigenen Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 
