@@ -54,7 +54,8 @@ const TERMS = [
     <p>Die App plant das von selbst ein und sagt dir vorher Bescheid. In der Auswertung zählt diese Woche nicht als Rückschritt.</p>` },
   { id: 'zyklus', name: 'Zyklus', sub: 'Mehrere Wochen, die zusammengehören', more: ['deload', 'rir'], html: `
     <p><strong>Ein Zyklus sind mehrere Wochen Training, die aufeinander aufbauen.</strong></p>
-    <p>Am Anfang lässt du mehr im Tank, später gehst du näher ans Limit. Bei vielen Plänen ist die letzte Woche ein Deload. Danach beginnt der nächste Zyklus, und du steigerst dich weiter.</p>` },
+    <p>Am Anfang lässt du mehr im Tank, später gehst du näher ans Limit. Bei vielen Plänen ist die letzte Woche ein Deload. Danach beginnt der nächste Zyklus, und du steigerst dich weiter.</p>
+    <p>Der erste Zyklus ist bewusst leichter, damit du die Übungen und Gewichte kennenlernst. Ab dem zweiten wird es härter. Wie hart, stellst du beim Plan unter „Bearbeiten“ und „Plan-Einstellungen“ ein.</p>` },
   { id: 'supersatz', name: 'Supersatz', sub: 'Zwei Übungen ohne Pause', more: ['pause'], html: `
     <p><strong>Du machst einen Satz von Übung A1 und direkt danach einen von A2. Erst dann kommt die Pause.</strong></p>
     <p>Das spart Zeit. Am besten passen Übungen für verschiedene Muskeln zusammen, zum Beispiel Bizeps und Trizeps.</p>` },

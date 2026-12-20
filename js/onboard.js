@@ -4,7 +4,7 @@
 'use strict';
 
 const OB_KEY = 'satzbuch.einstieg'; // 'fertig' oder der angefangene Entwurf, nur auf diesem Gerät, nicht im Backup
-const OB_LAST = 6;
+const OB_LAST = 7;
 const obRead = () => { try { return localStorage.getItem(OB_KEY); } catch (e) { return null; } };
 const obWrite = (v) => { try { localStorage.setItem(OB_KEY, v); } catch (e) { /* storage blocked */ } };
 const obEmpty = () => !S.plans.length && !S.workouts.length && !S.active && !S.profile && !S.body.length && !S.nut.goals && !Object.keys(S.nut.days).length && !Object.keys(S.me).length;
@@ -13,7 +13,7 @@ const inSafariTab = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navig
 
 function obNew(test) {
   return { step: 0, test: !!test, gate: !!test && ACC_ON, note: '', error: null, safari: !test && inSafariTab(),
-    f: { type: 'bodybuilding', goal: 'muskel', level: 'anfaenger', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '' },
+    f: { type: 'bodybuilding', goal: 'muskel', level: 'anfaenger', did: '', pause: '', tech: '', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '' },
     b: { name: '', weight: '', height: '', age: '', sex: '', activity: '1.375', target: '' }, plan: null, planKey: '' };
 }
 /* Beim Start der App: nur wer noch gar nichts eingetragen hat, bekommt den Einstieg */
@@ -22,7 +22,7 @@ function obBoot() {
   if (saved === 'fertig') return;
   if (!obEmpty()) { obWrite('fertig'); return; }
   const o = obNew(false);
-  try { const d = JSON.parse(saved || 'null'); if (d && d.f && d.b) { Object.assign(o.f, d.f); Object.assign(o.b, d.b); o.step = clampInt(d.step, 0, OB_LAST, 0); if (o.step) o.safari = false; } } catch (e) { /* Entwurf unlesbar: von vorn */ }
+  try { const d = JSON.parse(saved || 'null'); if (d && d.f && d.b) { Object.assign(o.f, d.f); Object.assign(o.b, d.b); o.step = clampInt(d.step, 0, o.f.did ? OB_LAST : 3, 0); if (o.step) o.safari = false; } } catch (e) { /* Entwurf unlesbar: von vorn */ }
   S.ui.ob = o;
 }
 function obKeep() { const o = S.ui.ob; if (o && !o.test && o.step) obWrite(JSON.stringify({ step: o.step, f: o.f, b: o.b })); }
@@ -77,7 +77,7 @@ function obAct(a, ds) {
   switch (a) {
     case 'ob-here': o.safari = false; show(); break;
     case 'ob-set': {
-      const f = o.f; f[ds.k] = ds.val;
+      const f = o.f; f[ds.k] = ds.val; if (ds.k === 'did') didDefaults(f);
       if (ds.k === 'type') {
         const t = typeOf(ds.val), eq = TYPE_EQUIP[t.id] || [];
         f.goal = t.goals[0].id; if (eq.length && !eq.includes(f.equipment)) f.equipment = eq[0];
@@ -87,10 +87,12 @@ function obAct(a, ds) {
       break;
     }
     case 'ob-sport': { const l = o.f.sports, i = l.indexOf(ds.val); if (i < 0) l.push(ds.val); else if (l.length > 1) l.splice(i, 1); obKeep(); render(); break; }
-    case 'ob-back': if (o.step) { o.step--; show(); } break;
+    // Mobilität braucht keine Frage nach dem Ort
+    case 'ob-back': if (o.step) { o.step -= o.step === 3 && o.f.type === 'mobility' ? 2 : 1; show(); } break;
     case 'ob-next':
-      if (o.step === 5 && obBodyError()) { o.error = obBodyError(); show(); break; }
-      if (o.step < OB_LAST) { o.step++; show(); }
+      if (o.step === 3 && !o.f.did) { o.note = 'Wähl bitte zuerst eine Antwort aus.'; show(); break; }
+      if (o.step === 6 && obBodyError()) { o.error = obBodyError(); show(); break; }
+      if (o.step < OB_LAST) { o.step += o.step === 1 && o.f.type === 'mobility' ? 2 : 1; show(); }
       break;
     case 'ob-skip-body': Object.assign(o.b, { weight: '', height: '', age: '', sex: '' }); o.step++; show(); break;
     case 'ob-later': obEnd('start'); break;
@@ -137,16 +139,24 @@ function obPreview() {
 }
 const OB_PAGES = [
   () => `<section class="ob-hero">${figure({ brust: 'hi', schultern: 'hi', bizeps: 'mid', core: 'mid', quads: 'hi' }, false)}
-      <h2>In einer Minute zu deinem Plan</h2><p class="muted">${ACC ? 'Dein Konto steht. ' : ''}Drei kurze Fragen, dann ist dein Trainingsplan fertig.${ACC_ON ? '' : ' Alles bleibt auf deinem Gerät.'}</p></section>
+      <h2>In einer Minute zu deinem Plan</h2><p class="muted">${ACC ? 'Dein Konto steht. ' : ''}Ein paar kurze Fragen, dann ist dein Trainingsplan fertig.${ACC_ON ? '' : ' Alles bleibt auf deinem Gerät.'}</p></section>
     <section class="panel links"><button class="row-link" type="button" data-act="ob-import">${svgI('plan', 24)}<strong>Ich habe schon einen Plan</strong>${svgI('chev', 16)}</button>
       <button class="row-link" type="button" data-act="ob-backup">${svgI('set', 24)}<strong>Backup laden</strong>${svgI('chev', 16)}</button></section>`,
   (o) => `${obTitle('Was willst du trainieren?')}${obCards('type', TYPES, o.f.type, 'two')}
     <h3>Und dein Ziel?</h3>${obCards('goal', typeOf(o.f.type).goals, o.f.goal)}`,
   (o) => {
     const eq = TYPE_EQUIP[o.f.type] || [];
-    return `${obTitle(eq.length ? 'Wo trainierst du?' : 'Wie viel Erfahrung hast du?', eq.length ? 'Fehlt dir später ein Gerät, tauschst du die Übung einfach im Plan.' : '')}
-      ${eq.length ? `${obCards('equipment', eq.map((id) => EQUIP.find((e) => e.id === id)), o.f.equipment)}<h3>Wie viel Erfahrung hast du?</h3>` : ''}${obCards('level', LEVELS, o.f.level)}
-      ${o.f.type === 'ausdauer' ? `<h3>Welche Sportarten?</h3><div class="ob-cards two" role="group">${SPORTS.map((x) => `<button class="ob-card" type="button" aria-pressed="${o.f.sports.includes(x)}" data-act="ob-sport" data-val="${x}"><span><strong>${x}</strong></span><i aria-hidden="true">${svgI('check', 16)}</i></button>`).join('')}</div>` : ''}`;
+    return `${obTitle(eq.length ? 'Wo trainierst du?' : 'Welche Sportarten?', eq.length ? 'Fehlt dir später ein Gerät, tauschst du die Übung einfach im Plan.' : '')}
+      ${eq.length ? obCards('equipment', eq.map((id) => EQUIP.find((e) => e.id === id)), o.f.equipment) : ''}
+      ${o.f.type === 'ausdauer' ? `<div class="ob-cards two" role="group">${SPORTS.map((x) => `<button class="ob-card" type="button" aria-pressed="${o.f.sports.includes(x)}" data-act="ob-sport" data-val="${x}"><span><strong>${x}</strong></span><i aria-hidden="true">${svgI('check', 16)}</i></button>`).join('')}</div>` : ''}`;
+  },
+  (o) => { // Stand: davon hängen Übungen, Sätze und die Härte der ersten Wochen ab
+    const f = o.f, n = f.did ? levelNote(f) : '';
+    return `${obTitle(`Hast du schon ${esc(DID_WHAT[f.type])} gemacht?`, 'Davon hängt ab, wie hart deine ersten Wochen werden. Sei ruhig ehrlich.')}${obCards('did', DID, f.did)}
+      ${f.did === 'regel' ? `<h3>Wie lange insgesamt?</h3>${obCards('level', [['anfaenger', 'Unter 1 Jahr'], ['leicht', '1 bis 2 Jahre'], ['fortgeschritten', 'Über 2 Jahre']].map(([id, label]) => ({ id, label })), f.level)}
+      <h3>Wann zuletzt regelmäßig?</h3>${obCards('pause', PAUSES, f.pause)}
+      ${LIFTING.includes(f.type) ? `<h3>Wie sicher bist du bei Kniebeuge, Bankdrücken und Rudern?</h3>${obCards('tech', TECHS, f.tech)}` : ''}` : ''}
+      ${n ? `<p class="note">${esc(n)}</p>` : ''}`;
   },
   (o) => `${obTitle('Wie oft in der Woche?', 'Feste Wochentage brauchst du nicht. Es ist immer das nächste Training dran, auch wenn du mal einen Tag auslässt.')}${obPills('days', ['1', '2', '3', '4', '5', '6'], o.f.days, 'Tage pro Woche')}
     <h3>Wie viele Minuten pro Training?</h3>${obPills('minutes', ['20', '30', '45', '60', '75', '90'], o.f.minutes, 'Minuten pro Training')}`,
@@ -194,13 +204,13 @@ function viewOnboard() {
       <ol class="panel ob-home">${OB_STEPS_HOME.map((t) => `<li>${t}</li>`).join('')}</ol></div>
     <div class="ob-foot"><button class="btn big" type="button" data-act="ob-here">Trotzdem hier weitermachen</button></div></div>`;
   const foot = s === 0 ? big('ob-next', 'Los geht’s') + '<button class="btn ghost" type="button" data-act="ob-later">Erst umschauen</button>'
-    : s === 5 ? big('ob-next', 'Weiter') + '<button class="btn ghost" type="button" data-act="ob-skip-body">Ohne Körperwerte weiter</button>'
+    : s === 6 ? big('ob-next', 'Weiter') + '<button class="btn ghost" type="button" data-act="ob-skip-body">Ohne Körperwerte weiter</button>'
       : s === OB_LAST ? big('ob-finish', 'Erstes Training starten', 'start') + '<button class="btn ghost" type="button" data-act="ob-finish" data-val="look">Erst umschauen</button>'
-        : (s < 4 ? obPreview() : '') + big('ob-next', s === 3 ? 'Plan ansehen' : s === 4 ? 'Plan übernehmen' : 'Weiter');
+        : (s < 5 && (s !== 3 || o.f.did) ? obPreview() : '') + big('ob-next', s === 4 ? 'Plan ansehen' : s === 5 ? 'Plan übernehmen' : 'Weiter');
   return `<div class="ob">
     <div class="ob-top">${s ? `<button class="icon-btn" type="button" data-act="ob-back" aria-label="Zurück">${svgI('back', 20)}</button>` : '<span></span>'}
       <div class="ob-bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${OB_LAST}" aria-valuenow="${s}"><i style="width:${Math.round((s / OB_LAST) * 100)}%"></i></div>
-      ${o.test ? '<button class="link" type="button" data-act="ob-finish">Test beenden</button>' : s && s < 5 ? '<button class="link" type="button" data-act="ob-later">Später</button>' : '<span></span>'}</div>
+      ${o.test ? '<button class="link" type="button" data-act="ob-finish">Test beenden</button>' : s && s < 6 ? '<button class="link" type="button" data-act="ob-later">Später</button>' : '<span></span>'}</div>
     <div class="ob-body">${o.note ? `<p class="copied" role="status">${esc(o.note)}</p>` : ''}${OB_PAGES[s](o)}</div>
     <div class="ob-foot">${foot}</div></div>`;
 }

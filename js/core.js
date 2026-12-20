@@ -107,6 +107,7 @@ const ICON = {
   bars: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="3.8" y="12" width="4" height="8" rx="1.5"/><rect class="ic-t" x="10" y="4" width="4" height="16" rx="1.5"/><rect class="ic-t" x="16.2" y="8.5" width="4" height="11.5" rx="1.5"/></svg>',
   pulse: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 20.2s-8-4.5-8-10.6a4.4 4.4 0 0 1 8-2.5 4.4 4.4 0 0 1 8 2.5c0 6.1-8 10.6-8 10.6z"/><path d="M7.3 12.4h2.2l1.5-2.7 2 4.6 1.3-1.9h2.4"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 6.6C10.2 5.2 7.6 4.6 4.6 4.7a1 1 0 0 0-1 1v11.6a1 1 0 0 0 1 1c3-.1 5.6.5 7.4 1.9 1.8-1.4 4.4-2 7.4-1.9a1 1 0 0 0 1-1V5.7a1 1 0 0 0-1-1c-3-.1-5.6.5-7.4 1.9z"/><path d="M12 6.6v13.6"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 4.4c-4.8 0-8.4 3-8.4 7 0 2.2 1.1 4.1 2.9 5.4L6 20.2l3.9-1.9c.7.1 1.4.2 2.1.2 4.8 0 8.4-3 8.4-7.1 0-4-3.6-7-8.4-7z"/><path d="M8.6 11.5v.1M12 11.5v.1M15.4 11.5v.1"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="12" cy="12" r="8.8"/><path d="M12 11.2v5M12 7.8v.1"/></svg>'
 };
 // Große Symbole bekommen eine feinere Linie, kleine bleiben kräftig genug zum Erkennen
@@ -133,6 +134,20 @@ const LEVELS = [
   { id: 'leicht', label: 'Leicht fortgeschritten', hint: '1 bis 2 Jahre' },
   { id: 'fortgeschritten', label: 'Fortgeschritten', hint: 'über 2 Jahre' }
 ];
+/* Fragen zum Stand: did = Sportart schon gemacht, pause = letzte regelmäßige Zeit, tech = Sicherheit bei freien Übungen */
+const DID = [
+  { id: 'nie', label: 'Noch nie', hint: 'Ich fange ganz neu an' },
+  { id: 'etwas', label: 'Ein bisschen', hint: 'Mal ausprobiert, nie regelmäßig' },
+  { id: 'regel', label: 'Ja, regelmäßig', hint: 'Mindestens ein paar Monate am Stück' }
+];
+const PAUSES = [
+  { id: 'keine', label: 'Ich trainiere gerade' }, { id: 'kurz', label: 'Vor 1 bis 3 Monaten' },
+  { id: 'lang', label: 'Vor 3 bis 12 Monaten' }, { id: 'jahr', label: 'Vor über einem Jahr' }
+];
+const TECHS = [
+  { id: 'unsicher', label: 'Unsicher', hint: 'Da brauche ich noch Hilfe' }, { id: 'geht', label: 'Geht so', hint: 'Mit leichtem Gewicht klappt es' }, { id: 'sicher', label: 'Sicher', hint: 'Auch wenn es schwer wird' }
+];
+const DID_WHAT = { bodybuilding: 'Krafttraining', kraft: 'Krafttraining', hyrox: 'Hyrox oder etwas Ähnliches', ausdauer: 'Ausdauertraining', functional: 'Functional Training', mobility: 'Mobilitätstraining' };
 const EQUIP = [
   { id: 'gym', label: 'Fitnessstudio' },
   { id: 'gym-hyrox', label: 'Gym mit Hyrox-Geräten' },
@@ -155,7 +170,7 @@ const S = {
   nut: { days: {}, foods: {}, goals: null },
   exinfo: {}, exnotes: {}, exset: {}, body: [], me: {},
   view: 'training',
-  form: { type: 'bodybuilding', goal: 'muskel', level: 'leicht', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '', importText: '' },
+  form: { type: 'bodybuilding', goal: 'muskel', level: 'leicht', did: '', pause: '', tech: '', days: '3', minutes: '60', equipment: 'gym', focus: [], sports: ['Laufen'], ab: false, event: '', limits: '', notes: '', importText: '' },
   ui: { tab: 'new', edit: false, confirm: null, openHist: null, openDays: {}, progEx: null, newEx: '', nutDate: dayKey(Date.now()), nutView: 'tag', nutWeek: weekStart(Date.now()), nutMonth: null, nutAdd: null, goalEdit: false, goalDraft: null, foodQuery: '' },
   gen: null
 };
@@ -388,4 +403,29 @@ function stepAuto(name) {
 }
 const stepFor = (name) => { const o = S.exset[exSlug(name)]; return o && o.step > 0 ? o.step : stepAuto(name); };
 const roundStep = (x, stp) => Math.max(stp, Math.round(x / stp + 1e-9) * stp);
+/* Eigene Gewichte eines Geräts, z. B. Kabelturm 5, 7, 9, 14, 18 …: aufsteigend, mindestens zwei. Gehen vor jedem festen Schritt. */
+const ownWeights = (name) => { const o = S.exset[exSlug(name)]; return o && Array.isArray(o.weights) && o.weights.length > 1 ? o.weights : null; };
+/* Alle Gewichte, die es für die Übung gibt: nächstliegendes, nächst schwereres, nächst leichteres. Am Ende der Liste bleibt es beim letzten. */
+function ladder(name) {
+  const l = ownWeights(name), stp = stepFor(name);
+  if (!l) return { own: null, step: stp, min: stp, round: (x) => roundStep(x, stp), up: (x) => roundStep(x + stp, stp), down: (x) => roundStep(x - stp, stp) };
+  return { own: l, step: 0, min: l[0], round: (x) => l.reduce((a, v) => (Math.abs(v - x) < Math.abs(a - x) - 1e-9 ? v : a), l[0]),
+    up: (x) => { const v = l.find((y) => y > x + 1e-9); return v == null ? l[l.length - 1] : v; }, down: (x) => { const v = l.filter((y) => y < x - 1e-9); return v.length ? v[v.length - 1] : l[0]; } };
+}
+/* "5,7,9,14" oder "2,5 5 7,5": Stehen Leerzeichen oder Semikolons dazwischen, ist das Komma ein Dezimalkomma. Ergebnis {list, error} */
+function parseWeights(text) {
+  const raw = String(text || '').replace(/kg/gi, ' ').replace(/,(?=\s|;|$)/g, ' ').trim();
+  if (!raw) return { list: [], error: '' };
+  const tok = raw.split(/[\s;/|]+/).filter(Boolean).flatMap((t) => (t.split(',').length > 2 ? t.split(',') : [t])), nums = tok.map((t) => (/^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN));
+  const wrong = tok.filter((t, i) => !(nums[i] > 0 && nums[i] <= 500));
+  if (wrong.length) return { list: [], error: `„${wrong[0]}“ ist kein Gewicht.` };
+  if (nums.some((v, i) => i && v <= nums[i - 1])) return { list: [], error: 'Schreib die Gewichte vom leichtesten zum schwersten. Bei Kommazahlen setz Leerzeichen dazwischen, zum Beispiel 2,5 5 7,5.' };
+  return nums.length < 2 ? { list: [], error: 'Trag mindestens zwei Gewichte ein.' } : { list: nums.slice(0, 80), error: '' };
+}
+/* Bisher eingetragene Gewichte einer Übung, aufsteigend */
+function loggedWeights(name) {
+  const key = String(name || '').trim().toLowerCase(), ws = new Set();
+  for (const w of S.workouts) (w.exercises || []).forEach((x) => { if (String(x.name || '').trim().toLowerCase() === key) x.sets.forEach((s) => { if (s.weight > 0) ws.add(s.weight); }); });
+  return [...ws].sort((a, b) => a - b);
+}
 const noteOf = (name) => { const n = S.exnotes[exSlug(name)]; return n && n.text ? n.text : ''; };

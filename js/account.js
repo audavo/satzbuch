@@ -10,7 +10,8 @@ const SERVER = {
   key: 'sb_publishable_kUHykvG9FPb8Dcs8FpR-Kw_cjAkGqFA', // öffentlicher Schlüssel
   mail: false, // true, sobald der eigene Mailversand eingerichtet ist („Passwort vergessen“)
   operator: 'JW Media, Jan Krebs', address: 'Steinbeisstraße 12, 73037 Göppingen, Deutschland', contact: 'jan@jw-cc.de', // steht öffentlich auf der Datenschutzseite
-  imprint: 'https://jw-cc.de/impressum.html'
+  imprint: 'https://jw-cc.de/impressum.html',
+  chat: false // true, sobald der Coach auf dem Server läuft (server/ANLEITUNG.md, Abschnitt „Coach“)
 };
 (function () { // nur beim Entwickeln auf dem eigenen Rechner: Testserver aus satzbuch.testserver
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
@@ -257,6 +258,7 @@ async function accLogout() {
   if (r !== 'ok' || syncDirty()) { a.error = 'Deine letzten Änderungen sind noch nicht im Konto. Geh online und versuch es noch einmal, sonst gingen sie verloren.'; render(); return; }
   try { await srvMe('/auth/v1/logout?scope=local', {}); } catch (e) { /* offline: die Anmeldung läuft von selbst ab */ }
   clearTimeout(saveTimer); clearTimeout(syncT); ACC = null;
+  chatForget();
   try { [ACC_KEY, LS_KEY, OB_KEY].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ }
   location.replace(location.pathname);
 }
@@ -264,7 +266,7 @@ async function accDelete() {
   const a = accForm(); S.ui.confirm = null; a.busy = true; a.note = ''; a.error = ''; render();
   try { await srvMe('/rest/v1/rpc/delete_me', { body: {} }); }
   catch (e) { a.busy = false; a.error = accError(e); render(); return; }
-  clearTimeout(syncT); ACC = null; accSave(); S.ui.acc = null; accForm().note = 'Dein Konto ist gelöscht. Deine Daten sind nur noch auf diesem Handy.'; render();
+  clearTimeout(syncT); chatForget(); ACC = null; accSave(); S.ui.acc = null; accForm().note = 'Dein Konto ist gelöscht. Deine Daten sind nur noch auf diesem Handy.'; render();
 }
 function accAct(act, ds) {
   const a = accForm();
@@ -350,6 +352,7 @@ function viewPrivacy() {
       'Ein Teil davon kann etwas über deine Gesundheit aussagen. Wir speichern ihn nur, weil du beim Erstellen des Kontos zugestimmt hast, und nur, um deine Daten zu sichern und auf deinen Geräten anzuzeigen. Keine Werbung, kein Verkauf, keine Auswertung.',
       'Die Daten liegen beim Dienst Supabase in einem Rechenzentrum in der EU. Andere Nutzer sehen sie nicht. Der Betreiber könnte sie technisch einsehen und tut das nur, wenn es für Hilfe oder Sicherheit nötig ist.'])
     + p('Löschen und mitnehmen', ['Unter „Konto“ löschst du dein Konto mit allen Daten sofort. Sicherungskopien beim Dienst verschwinden danach von selbst. Deine Zustimmung endet damit auch.', 'Unter „Einstellungen und Backup“ lädst du alle Daten als Datei herunter.'])
-    + p('Andere Dienste', ['Die App wird über GitHub Pages ausgeliefert, die Schriften kommen von Google Fonts. Suchst du ein Lebensmittel oder scannst du einen Barcode, fragt die App Open Food Facts. Diese Dienste sehen dabei deine IP-Adresse, aber nicht deine Trainingsdaten.', 'An Claude geht nur, was du selbst kopierst und dort einfügst.'])
+    + p('Andere Dienste', ['Die App wird über GitHub Pages ausgeliefert, die Schriften kommen von Google Fonts. Suchst du ein Lebensmittel oder scannst du einen Barcode, fragt die App Open Food Facts. Diese Dienste sehen dabei deine IP-Adresse, aber nicht deine Trainingsdaten.', CHAT_ON ? 'Ohne den Coach geht an Claude nur, was du selbst kopierst und dort einfügst.' : 'An Claude geht nur, was du selbst kopierst und dort einfügst.'])
+    + (CHAT_ON ? p('Coach', [`Den Coach gibt es ab ${CHAT_AGE} Jahren und erst, wenn du ihn einschaltest. Stellst du eine Frage, gehen sie, der letzte Teil des Gesprächs und eine Zusammenfassung deiner Daten über unseren Server an Anthropic in den USA: Ziel, Erfahrung, Alter, Geschlecht, Größe, Gewicht, Beschwerden, Plan, letzte Trainings und Ernährung. Dein Name und deine E-Mail gehen nicht mit.`, 'Wir speichern deine Fragen und die Antworten nicht, nur wie viele Fragen du am Tag stellst. Anthropic löscht sie in der Regel nach 30 Tagen, bei Verdacht auf Missbrauch später. Der Verlauf liegt nur auf deinem Handy.', 'Deine Zustimmung beendest du im Coach unter „Löschen oder ausschalten“. Danach geht nichts mehr dorthin.']) : '')
     + p('Deine Rechte', ['Du kannst Auskunft, Berichtigung, Löschung und Einschränkung verlangen und deine Daten mitnehmen. Schreib dafür an die Adresse oben. Du kannst dich auch bei einer Datenschutzbehörde beschweren.']);
 }

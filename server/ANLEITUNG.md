@@ -56,6 +56,20 @@ Mit eigenem Mailversand geht es in der App von allein:
 2. In den Vorlagen „Reset password“ und „Confirm signup“ den Code `{{ .Token }}` statt des Links einsetzen. Links öffnen auf dem iPhone Safari statt der App.
 3. In `js/account.js` `mail: true` setzen.
 
+## 7. Coach (Fragen an Claude in der App)
+
+Der Coach kostet pro Frage Geld. Abgerechnet wird über ein eigenes Konto bei Anthropic, ein Claude-Abo reicht dafür nicht automatisch. Solange `chat: false` in `js/account.js` steht, sieht man in der App nichts davon.
+
+1. Auf **platform.claude.com** anmelden, Guthaben kaufen und unter den Abrechnungseinstellungen eine **monatliche Obergrenze** setzen.
+2. Dort einen API-Schlüssel anlegen. Er ist geheim: nur bei Supabase eintragen, nie in die App, ins Repo oder in einen Chat.
+3. Bei Supabase unter **Edge Functions → Secrets** eintragen: Name `ANTHROPIC_API_KEY`, Wert der Schlüssel. Wer ein anderes Modell will, trägt zusätzlich `CHAT_MODEL` ein, zum Beispiel `claude-sonnet-5-5` oder `claude-haiku-5-5`. Ohne Eintrag gilt `claude-opus-5-5`.
+4. Im **SQL Editor** den Inhalt von `schema_chat.sql` ausführen. Darin stehen auch die Grenzen: 20 Fragen pro Person und 200 für alle zusammen am Tag.
+5. Unter **Edge Functions → Deploy a new function → Via Editor** den Namen `chat` vergeben, den Inhalt von `functions/chat/index.ts` einfügen und auf **Deploy function** klicken.
+6. Testen, bevor alle es sehen: In der App auf dem eigenen Rechner in `satzbuch.testserver` nur `{"chat": true}` eintragen. Dann spricht sie mit dem echten Server. Meldet die Funktion trotz Anmeldung immer „Bitte melde dich neu an“, in ihren Einstellungen die Prüfung „Verify JWT“ ausschalten. Die Funktion prüft die Anmeldung selbst.
+7. In `js/account.js` `chat: true` setzen und veröffentlichen.
+
+Abschalten geht sofort: den Schlüssel bei Anthropic löschen oder die Funktion bei Supabase entfernen.
+
 ## Vor dem ersten Einsatz prüfen
 
 - Registrieren mit falschem und mit bereits benutztem Code muss scheitern.

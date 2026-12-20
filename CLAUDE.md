@@ -53,6 +53,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
 | `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`) |
 | `js/account.js` | Konto: Anmelden, Abgleich mit dem Server (`syncLoop`), Datenschutzseite. Regeln auf dem Server: `server/schema.sql`, Einrichten: `server/ANLEITUNG.md` |
+| `js/chat.js` | Coach: Fragen an Claude über den eigenen Server (`chatAsk`), Zusammenfassung der Daten (`chatContext`), Zustimmung, Verlauf. Sichtbar nur mit `SERVER.chat` |
 | `js/begriffe.js` | Fachwörter einfach erklärt (`TERMS`, Blatt `#termsheet`, Seite „Begriffe“), Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
@@ -82,14 +83,14 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 | Feld | Inhalt |
 |---|---|
 | `rev` | Stand der Daten (`DATA_REV`). Einmalige Korrekturen gehören in `migrateData()` und laufen nur, wenn `rev` älter ist, nie bei jedem Start |
-| `profile` | Angaben aus der Plan-Erstellung |
-| `plans`, `sel` | Pläne und Id des gewählten Plans |
+| `profile` | Angaben aus der Plan-Erstellung. `did` (nie, etwas, regel), `pause` und `tech` gibt es seit 2.19.0, bei älteren Daten fehlen sie |
+| `plans`, `sel` | Pläne und Id des gewählten Plans. `plan.rir` ist Zyklus 1, `plan.cycles = [{from, rir}]` gilt ab dem genannten Zyklus, `plan.cycAck` merkt sich das beantwortete Angebot |
 | `workouts` | Gespeicherte Einheiten, neueste zuerst |
 | `active` | Laufendes Training oder `null`. `rest` ist die laufende Pause (nur über `setRest()` ändern), `lastAt` der Zeitpunkt des letzten Hakens |
 | `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
 | `body` | Messungen `{id, at, weight, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck}`, neueste zuerst, alle Werte optional |
 | `me` | Grunddaten aus dem Profil `{name, sex, age, height}`, alle optional. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
-| `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt. Schlüssel ist `exSlug(name)` |
+| `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt (`step`) oder eigene Gewichtsliste (`weights`). Schlüssel ist `exSlug(name)` |
 
 Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen**:
 
@@ -113,6 +114,14 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 - In die App gehört nur der öffentliche Schlüssel (`sb_publishable_…`), nie `sb_secret_…` oder `service_role`. Mehr als Anmelden und die Funktionen aus `schema.sql` darf er nicht erlauben.
 - Testen ohne echten Server: `tools/testserver.py`. `localhost:8765` und `127.0.0.1:8765` haben getrennten Speicher und verhalten sich wie zwei Handys.
 
+### Coach
+
+- Weg: App → Edge Function `chat` (`server/functions/chat/index.ts`) → Claude. Der API-Schlüssel steht nur bei Supabase. Einrichten: `server/ANLEITUNG.md`, Abschnitt 7.
+- Nur mit Konto, ab 18 (`CHAT_AGE`) und nach Zustimmung, weil Gesundheitsdaten an Anthropic gehen. Die Zustimmungsseite zeigt genau den Text, der mitgeht (`chatContext()`). **Kommt dort etwas Neues hinein, muss es auch in `viewPrivacy()` stehen.** Name, E-Mail und Notizen gehen nie mit.
+- Der Verlauf liegt nur auf dem Handy (`satzbuch.chat`), nicht im Backup und nicht im Konto. Beim Abmelden wird er gelöscht.
+- Grenzen pro Tag stehen in `server/schema_chat.sql`. Regeln für die Antworten stehen im Text `RULES` auf dem Server, dafür braucht es kein App-Update.
+- Testen ohne Kosten: `tools/testserver.py` mit `chat:true`.
+
 ### Service Worker
 
 Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` geladen. App-Dateien kommen danach nur aus diesem Cache. Übernimmt eine neue Version, lädt `index.html` die Seite einmal neu. Anfragen an Open Food Facts gehen immer ins Netz.
@@ -129,7 +138,8 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 
 Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 
-- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
+- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload. Zyklen dürfen verschieden lang sein, deshalb Länge und Werte immer über `cycleDef(p, zyklus)` und `weekRir()` holen, nie über `plan.weeks`.
+- **Intensität der Zyklen (`CYCLE_RIR`, `cycleFor`):** hängt am Level und wird vom ersten bis zum dritten Zyklus härter. `planLevel()` senkt das Level nach über einem Jahr Pause oder bei unsicherer Technik, `COMEBACK` macht die ersten Wochen nach einer Pause leichter. Anfänger gehen nie unter 1 im Tank. Bei einem Bereich wie 0-1 gilt für große Übungen das obere Ende, für kleine (`isSmall`) das untere. Alte Pläne ohne `cycles` ändert die App nie von selbst, `cycleOffer()` bietet es am Ende eines Zyklus an.
 - **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30), im Schnitt über alle Arbeitssätze (`effortOf`), nicht nur der beste. Sätze vor dem schwersten gelten als Aufwärmen, leichtere danach werden umgerechnet. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich. Dropsätze und Deload zählen nicht.
   - **Wiederholungen:** was beim Wochenziel in jedem Satz drin ist, plus eine. War mehr im Tank als geplant, steigt die Zahl um entsprechend mehr.
   - **Ohne Tank-Angabe (`quick`):** Wurde wieder gesteigert und der letzte Satz war so stark wie der erste, nimmt die App eine Wiederholung mehr im Tank an.
@@ -137,7 +147,7 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
   - **Weniger Gewicht:** nicht nach einem einzelnen schwachen Tag und nicht direkt nach einer Erhöhung.
   - **Pause:** ab 3 Wochen ohne die Übung keine Steigerung, ab 6 Wochen 10 % leichter.
 - **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
-- **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
+- **Gewichtsschritte (`ladder`):** Hat die Übung eine eigene Liste (`exset.weights`, zum Beispiel Kabelturm 5, 7, 9, 14 …), gibt es nur diese Gewichte. Ist der Sprung zum nächsten groß, sammelt man vorher mehr Wiederholungen, höchstens 30. Sonst `stepFor`: eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
 - **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
 - **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`). `deloadNote` zeigt auf Startseite und Trainingsseite einen Hinweis in der Woche davor, in der Woche selbst und zum Start des nächsten Zyklus. Dort nur versprechen, was belegt ist: Ein Deload hilft beim Erholen und kostet keine Muskeln, „kommst stärker zurück“ ist nicht belegt.
 - **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
@@ -192,6 +202,9 @@ Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die 
 | Schritt richtet sich nach der letzten Leistung und dem Tank | 10.1016/j.jesf.2025.07.006 (Vorteil), 10.1186/s40798-021-00404-9 (kein klarer Unterschied) | gemischt |
 | Wiederholungen im Tank werden meist unterschätzt, im Schnitt um etwa eine | Halperin 2022 (Sports Medicine 52, 377–390), 12 Studien, 414 Personen | mittel |
 | Wiederholungen zu Prozent der Maximalkraft | 10.1007/s40279-023-01937-7, große Unterschiede zwischen Personen | Schätzung |
+| 1 bis 2 im Tank bringt bei Trainierten ähnlich viel Muskeln wie bis zum Versagen, ermüdet aber weniger | Refalo 2024 (10.1080/02640414.2024.2321021), 18 Personen, 8 Wochen | mittel |
+| Nach 10 Wochen Pause ist der alte Stand schnell wieder da | Halonen 2024, PubMed 39364857, 55 Untrainierte | mittel |
+| Genaue Werte pro Woche, leichterer erster Zyklus, Wochen nach der Pause, Level tiefer nach einem Jahr | keine direkte Studie | Festlegung |
 | 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
 | Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
 | Dehnen: mehr als etwa 4 Minuten pro Muskel und Training bringt nichts extra | Ingram 2025 (Sports Medicine 55, Heft 3), PubMed 39614059 | gut |
@@ -263,6 +276,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.16.0 | v25 | Vorschläge für Gewicht und Wiederholungen neu: alle Sätze zählen, größere Schritte bei viel Luft, schwache Tage und Pausen werden beachtet |
 | 2.17.0 | v26 | Anleitungen für alle 132 Übungen, Begriffe wie RIR einfach erklärt, Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 | 2.18.0 | v27 | Sicheres Kalorienziel, Mindestalter 16, Pausenuhr und Bildschirm bleiben an, Nachfrage bei offenen Sätzen und beim Löschen, Schutz vor Tippfehlern, Warnung bei vollem Speicher, größere Knöpfe |
+| 2.19.0 | v28 | Eigene Gewichte pro Gerät, Intensität nach Level und für jeden Zyklus einstellbar, mehr Fragen zur Erfahrung im Einstieg, Coach vorbereitet (noch ausgeschaltet) |
 
 ## Offene Punkte
 
@@ -285,7 +299,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 ### Geplant, zurückgestellt
 
 1. Konten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Seit 2.14.0 live, Anmelden auf dem iPhone klappt.
-2. Claude direkt in der App über einen eigenen Server.
+2. Claude direkt in der App: Der Coach ist gebaut, aber mit `SERVER.chat: false` aus. Es fehlen das Konto bei Anthropic und die Einrichtung auf dem Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 
 ### Ideen, nicht entschieden

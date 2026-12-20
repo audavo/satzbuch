@@ -158,19 +158,65 @@ function fitTime(exs, minutes) {
 }
 /* Letzte Woche ist Deload (üblich sind alle 4 bis 8 Wochen etwa 7 Tage). Für Muskelaufbau geht es näher ans Limit,
    für Kraft nicht: Dort bringt das nach Studienlage kaum etwas und kostet nur Erholung. */
-function cycleFor(type, level) {
-  if (type === 'kraft') {
-    if (level === 'anfaenger') return { weeks: 6, scale: 'rir', rir: [3, 3, 3, 2, 2, 'D'], repeat: true };
-    if (level === 'leicht') return { weeks: 7, scale: 'rir', rir: [3, 3, 2, 2, 2, 2, 'D'], repeat: true };
-    return { weeks: 8, scale: 'rir', rir: [3, 3, 2, 2, 2, 1, 1, 'D'], repeat: true };
+const CYCLE_RIR = {
+  kraft: {
+    anfaenger: [[3, 3, 3, 2, 2, 'D'], [3, 3, 2, 2, 2, 'D']],
+    leicht: [[3, 3, 2, 2, 2, 2, 'D'], [3, 2, 2, 2, 1, 1, 'D']],
+    fortgeschritten: [[3, 3, 2, 2, 2, 1, 1, 'D'], [3, 2, 2, 2, 1, 1, 'D']]
+  },
+  // Muskelaufbau: Der erste Zyklus ist zum Einspielen, danach geht es früher nah ans Limit. Je mehr Erfahrung, desto früher.
+  bodybuilding: {
+    anfaenger: [[3, 3, 2, 2, 2, 'D'], [3, 2, 2, 2, 1, 'D'], [2, 2, 2, 1, 1, 'D']],
+    leicht: [[3, 3, 2, 2, 1, 1, 'D'], [2, 2, 2, 1, 1, '0-1', 'D'], [2, 2, 1, 1, '0-1', '0-1', 'D']],
+    fortgeschritten: [[3, 2, 2, 1, 1, '0-1', '0-1', 'D'], [2, 2, 1, 1, '0-1', '0-1', 'D']]
+  }
+};
+const CYCLE_PRESETS = {
+  bodybuilding: [{ name: 'Ruhig', rir: [3, 2, 2, 2, 1, 'D'] }, { name: 'Mittel', rir: [2, 2, 2, 1, 1, '0-1', 'D'] }, { name: 'Hart', rir: [2, 2, 1, 1, '0-1', '0-1', 'D'] }],
+  kraft: [{ name: 'Ruhig', rir: [3, 3, 2, 2, 2, 'D'] }, { name: 'Mittel', rir: [3, 3, 2, 2, 2, 2, 'D'] }, { name: 'Hart', rir: [3, 2, 2, 2, 1, 1, 'D'] }]
+};
+function cycleRir(type, level, c) { const l = CYCLE_RIR[type][level] || CYCLE_RIR[type].leicht; return l[Math.min(c, l.length) - 1].slice(); }
+/* Level aus den Antworten. `level` sind die Trainingsjahre. Wer bei freien Übungen unsicher ist, startet eine Stufe leichter. */
+const levelDown = (l) => (l === 'fortgeschritten' ? 'leicht' : 'anfaenger');
+function baseLevel(f) {
+  if (f.did === 'nie' || f.did === 'etwas') return 'anfaenger';
+  const l = LEVELS.some((x) => x.id === f.level) ? f.level : 'leicht';
+  return f.did === 'regel' && f.tech === 'unsicher' && LIFTING.includes(f.type) ? levelDown(l) : l;
+}
+const LIFTING = ['bodybuilding', 'kraft', 'functional', 'hyrox'];
+const pauseOf = (f) => (f.did === 'regel' ? f.pause || 'keine' : 'keine');
+/* Level für einen neuen Plan: nach langer Pause eine Stufe weniger, also weniger Sätze. Ausdauer geht schneller verloren als Kraft. */
+function planLevel(f) {
+  const l = baseLevel(f), pa = pauseOf(f);
+  return pa === 'jahr' || (pa === 'lang' && (f.type === 'ausdauer' || f.type === 'hyrox')) ? levelDown(l) : l;
+}
+/* Wiedereinstieg: so viel muss in den ersten Wochen mindestens im Tank bleiben */
+const COMEBACK = { keine: [], kurz: [3, 3], lang: [4, 3, 3], jahr: [4, 4, 3, 3] };
+const comeback = (rir, pause) => rir.map((v, i) => { const r = parseRir(v), min = COMEBACK[pause][i]; return min && r && !r.deload && r.hi < min ? min : v; });
+function cycleFor(type, level, f) {
+  if (type === 'kraft' || type === 'bodybuilding') {
+    const g = f || {}, n = CYCLE_RIR[type][level].length;
+    let rir = cycleRir(type, level, 1);
+    if (g.did === 'nie' && type === 'bodybuilding') rir = [3, 3, 3, 2, 2, 'D'];
+    rir = comeback(rir, pauseOf(g));
+    // Ab Zyklus 2 zählt wieder das eigentliche Level, denn Verlorenes kommt nach einer Pause schnell zurück
+    const lvl = f ? baseLevel(f) : level, m = Math.max(n, CYCLE_RIR[type][lvl].length), cycles = [];
+    for (let c = 2; c <= m; c++) cycles.push({ from: c, rir: cycleRir(type, lvl, c) });
+    return { weeks: rir.length, scale: 'rir', rir, repeat: true, cycles };
   }
   if (type === 'functional') { const weeks = level === 'anfaenger' ? 6 : 8; return { weeks, scale: 'rpe', rir: Array.from({ length: weeks }, (_, i) => (i === weeks - 1 ? 'D' : null)), repeat: true }; }
-  if (type === 'bodybuilding') {
-    if (level === 'anfaenger') return { weeks: 6, scale: 'rir', rir: [3, 3, 2, 2, 2, 'D'], repeat: true };
-    if (level === 'leicht') return { weeks: 7, scale: 'rir', rir: [3, 3, 2, 2, 1, 1, 'D'], repeat: true };
-    return { weeks: 8, scale: 'rir', rir: [3, 2, 2, 1, 1, '0-1', '0-1', 'D'], repeat: true };
-  }
   return { weeks: level === 'anfaenger' ? 6 : 8, scale: 'rpe', rir: [], repeat: false };
+}
+/* „Ja, regelmäßig“ gewählt: die Folgefragen vorbelegen */
+function didDefaults(f) { if (f.did === 'regel') { f.pause = f.pause || 'keine'; f.tech = f.tech || 'geht'; } }
+/* Ein Satz, der erklärt, was die Antworten bewirken */
+function levelNote(f) {
+  const rir = cycleFor(f.type, planLevel(f), f), tank = ['kraft', 'bodybuilding'].includes(f.type), pa = pauseOf(f);
+  const first = { keine: '', kurz: 'Nach deiner Pause starten die ersten 2 Wochen etwas leichter. ', lang: 'Nach deiner Pause starten die ersten 3 Wochen leichter. ', jahr: 'Nach der langen Pause starten die ersten 4 Wochen leichter und mit weniger Sätzen. ' }[pa];
+  const back = pa === 'lang' || pa === 'jahr' ? 'Was du mal aufgebaut hattest, kommt meist schneller zurück als beim ersten Mal. ' : '';
+  const base = f.did === 'nie' ? 'Du startest mit einfachen Übungen und hörst früh genug auf, um die Technik zu lernen. ' : f.did === 'etwas' ? 'Du startest mit gut erlernbaren Übungen. ' : '';
+  const un = f.did === 'regel' && f.tech === 'unsicher' && LIFTING.includes(f.type) ? 'Weil du dir bei freien Übungen noch unsicher bist, bekommst du erst leichter erlernbare. ' : '';
+  return (base + first + back + un + (tank && rir.cycles.length ? 'Ab Zyklus 2 wird es härter.' : '')).trim();
 }
 
 /* ---------- Ausdauer und Hyrox: Einheiten mit festen Inhalten ---------- */
@@ -221,8 +267,10 @@ const MOBIL_DAYS = [['Mobilität Ganzkörper', 'Beweglichkeit', 0], ['Hüfte & R
 
 /* ---------- Gerüst bauen ---------- */
 function buildSkeleton(f) {
+  const answers = f;
   const type = TYPES.some((t) => t.id === f.type) ? f.type : 'bodybuilding';
-  const level = LEVELS.some((l) => l.id === f.level) ? f.level : 'leicht';
+  const level = planLevel(f);
+  f = Object.assign({}, f, { level });
   const L = level === 'anfaenger' ? 0 : level === 'leicht' ? 1 : 2;
   const nDays = Math.min(6, Math.max(1, Number(f.days) || 3));
   const minutes = Number(f.minutes) || 60;
@@ -230,7 +278,7 @@ function buildSkeleton(f) {
   const equipment = type === 'ausdauer' || type === 'mobility' ? 'bodyweight' : (EQ_ALLOW[f.equipment] ? f.equipment : 'gym');
   const strengthPref = type === 'kraft' ? EQ_PREF.kraft : EQ_PREF[level];
   const ctx = { equipment, level, pref: strengthPref, used: new Set(), dayUsed: new Set() };
-  const cyc = cycleFor(type, level);
+  const cyc = cycleFor(type, level, answers);
   const days = [];
 
   const fromSlot = (slot, role0, over) => {
@@ -351,8 +399,8 @@ function buildSkeleton(f) {
   return {
     name: planName,
     summary: summaryFor(type, level, nDays, planName, f),
-    progression: progressionFor(type, level, cyc),
-    weeks: cyc.weeks, scale: cyc.scale, rir: cyc.rir, repeat: cyc.repeat,
+    progression: progressionFor(type, level, cyc, answers),
+    weeks: cyc.weeks, scale: cyc.scale, rir: cyc.rir, repeat: cyc.repeat, cycles: cyc.cycles,
     type: t.id, days
   };
 }
@@ -360,9 +408,9 @@ function summaryFor(type, level, n, planName, f) {
   const lv = labelOf(LEVELS, level), goal = labelOf(typeOf(type).goals, f.goal);
   return `${planName} mit ${n} Trainingstag${n === 1 ? '' : 'en'} pro Woche für das Ziel „${goal}“. Ausgelegt für ${lv}: ${level === 'anfaenger' ? 'gut erlernbare, meist geführte Übungen' : 'Grund- und Isolationsübungen gemischt'}.`;
 }
-function progressionFor(type, level, cyc) {
+function progressionFor(type, level, cyc, f) {
   if (type === 'functional') return `Steigere langsam: erst mehr Wiederholungen oder Zeit, dann mehr Gewicht. In Woche ${cyc.weeks} ist Deload: weniger Runden und etwas leichter. Danach beginnt der Zyklus von vorn.`;
-  if (cyc.scale === 'rir') return `Steigere Gewicht oder Wiederholungen, sobald du das obere Ende des Bereichs schaffst. Die Wochen werden härter (weniger Wiederholungen im Tank), in Woche ${cyc.weeks} ist Deload: Gewicht etwa 10 % runter, halbe Sätze. Danach beginnt der Zyklus von vorn.`;
+  if (cyc.scale === 'rir') return `Steigere Gewicht oder Wiederholungen, sobald du das obere Ende des Bereichs schaffst. Die Wochen werden härter (weniger Wiederholungen im Tank), in Woche ${cyc.weeks} ist Deload: Gewicht etwa 10 % runter, halbe Sätze. Danach beginnt Zyklus 2, der etwas härter wird.${pauseOf(f) === 'lang' || pauseOf(f) === 'jahr' ? ' Weil du länger nicht trainiert hast, fängst du leichter an. Hast du in den ersten Tagen starken Muskelkater, lass pro Übung einen Satz weg.' : ''}${pauseOf(f) === 'jahr' ? ' Nach Zyklus 1 kannst du dir einen neuen Plan mit mehr Sätzen erstellen.' : ''}`;
   if (type === 'ausdauer' || type === 'hyrox') return 'Steigere langsam. Beim Laufen: keine Einheit mehr als etwa 10 % weiter als deine längste in den letzten 30 Tagen. Bist du länger müde, mach eine Woche weniger Umfang, behalte aber das Tempo. Lockere Einheiten wirklich locker halten.';
   return 'Steigere langsam: erst länger halten, dann tiefer in die Position. Es soll ziehen, aber nie weh tun.';
 }
