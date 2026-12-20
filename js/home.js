@@ -16,6 +16,7 @@ const PAGES = {
   muskeln: { title: 'Sätze pro Muskel', nav: 'fortschritt', up: 'fortschritt' },
   erholung: { title: 'Erholung', nav: 'fortschritt', up: 'fortschritt' },
   profil: { title: 'Profil', nav: '', up: 'start' },
+  begriffe: { title: 'Begriffe', nav: '', up: 'profil' },
   konto: { title: 'Konto', nav: '', up: 'profil' },
   datenschutz: { title: 'Datenschutz', nav: '', up: 'profil' }
 };

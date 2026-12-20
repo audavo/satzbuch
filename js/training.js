@@ -261,6 +261,7 @@ const bestE1 = (sets) => Math.max(0, ...sets.map((s) => e1rm(s.weight || 0, s.re
 const paceOf = (sets) => { const d = sets.reduce((a, s) => a + (s.dist || 0), 0), t = sets.reduce((a, s) => a + (s.sec || 0), 0); return d > 0 && t > 0 ? t / (d / 1000) : 0; };
 function metricOf(sets, mode) { return mode === 'zeit' ? Math.max(0, ...sets.map((s) => s.sec || 0)) : mode === 'strecke' ? paceOf(sets) : bestE1(sets); }
 const lowerBetter = (mode) => mode === 'strecke';
+const ASSISTED = /assistiert/i; // Gewicht ist hier Hilfe, kein Widerstand
 const sameKey = (n) => String(n || '').trim().toLowerCase();
 
 function lastPerformance(name, filter, mode, exFilter) {
@@ -268,7 +269,7 @@ function lastPerformance(name, filter, mode, exFilter) {
   for (const w of S.workouts) {
     if (w.deload || (filter && !filter(w))) continue;
     const e = (w.exercises || []).find((x) => sameKey(x.name) === key && (!mode || (x.mode || 'kraft') === mode) && (!exFilter || exFilter(x)));
-    if (e && e.sets && e.sets.length) return { date: w.startedAt, sets: e.sets, mode: e.mode || 'kraft', cycle: w.cycle || 1, week: w.week || null, target: e.target || null };
+    if (e && e.sets && e.sets.length) return { date: w.startedAt, sets: ASSISTED.test(name) ? e.sets.map((s) => Object.assign({}, s, { weight: null })) : e.sets, mode: e.mode || 'kraft', cycle: w.cycle || 1, week: w.week || null, target: e.target || null };
   }
   return null;
 }
@@ -365,7 +366,7 @@ function suggestion(ex, p, at) {
   const full = range && cur.sets.every((x) => x.can >= range.hi - 0.01 || (x.same && x.reps >= range.hi && x.rir >= tRir - 1));
   // Ohne Zusatzgewicht: nur Wiederholungen
   if (!topW) {
-    if (full) return out({ weight: null, reps: range.hi, reason: `Du schaffst ${range.hi} in allen Sätzen: Zusatzgewicht oder eine schwerere Variante nehmen.` });
+    if (full) return out({ weight: null, reps: range.hi, reason: `Du schaffst ${range.hi} in allen Sätzen: ${ASSISTED.test(ex.name) ? 'Stell beim nächsten Mal weniger Hilfe ein.' : 'Zusatzgewicht oder eine schwerere Variante nehmen.'}` });
     return out({ weight: null, reps: inRange(more), reason: why(inRange(more)) });
   }
   if (!range) return out({ weight: topW, reps: Math.max(1, more), reason: 'Gleiches Gewicht. ' + why(Math.max(1, more)) });
@@ -611,7 +612,7 @@ function renderSheet() {
   let body = '';
   if (x.tab === 'info') {
     body = `${x.hint ? `<p class="note">Dein Plan: ${esc(x.hint)}</p>` : ''}
-      ${g ? guideHtml(g) : '<p class="muted">Für diese Übung ist keine Anleitung eingebaut.</p>'}
+      ${g ? guideHtml(g) : '<p class="muted">Das ist eine eigene Übung, dafür gibt es keine fertige Anleitung. Schau dir ein Video an oder lass sie dir von Claude erklären.</p>'}
       ${x.info && x.info.running ? '<div class="gen-status"><span class="spinner"></span><span class="small">Warte auf Claudes Antwort …</span></div>' : ''}
       ${x.info && x.info.error ? `<p class="err">${esc(x.info.error)}</p>` : ''}
       <div class="btn-row"><a class="btn" href="${yt}" target="_blank" rel="noopener">Videos auf YouTube ↗</a>
@@ -688,10 +689,10 @@ function rirRow(p) {
 /* Hinweis zum Deload: Woche davor, Woche selbst und Start des neuen Zyklus. Nur versprechen, was belegt ist. */
 function deloadNote(p) {
   if (!p || gapInfo(p)) return '';
-  const pos = cyclePos(p), n = p.weeks || 6, dl = (w) => !!(weekRir(p, w) || {}).deload, box = (t, x) => `<section class="panel deload-note"><strong>${t}</strong><p class="small muted">${x}</p></section>`;
+  const pos = cyclePos(p), n = p.weeks || 6, dl = (w) => !!(weekRir(p, w) || {}).deload, box = (t, x, more) => `<section class="panel deload-note"><strong>${t}</strong><p class="small muted">${x}</p>${more ? `<p class="small">${termBtn('deload', 'Was ist ein Deload?')}</p>` : ''}</section>`;
   if (pos.week < 1 || pos.week > n) return '';
-  if (dl(pos.week)) return box('Deload-Woche', 'Diese Woche trainierst du leichter: weniger Sätze, weniger Gewicht, nie bis ans Limit. Geh trotzdem hin, denn eine ganz freie Woche kann etwas Kraft kosten.');
-  if (dl(pos.week + 1)) return box('Nächste Woche ist Deload', 'Dann wird es eine Woche leichter, damit du dich erholst. Diese Woche trainierst du normal nach Plan.');
+  if (dl(pos.week)) return box('Deload-Woche', 'Diese Woche trainierst du leichter: weniger Sätze, weniger Gewicht, nie bis ans Limit. Geh trotzdem hin, denn eine ganz freie Woche kann etwas Kraft kosten.', true);
+  if (dl(pos.week + 1)) return box('Nächste Woche ist Deload', 'Dann wird es eine Woche leichter, damit du dich erholst. Diese Woche trainierst du normal nach Plan.', true);
   const start = planStart(p) + (pos.abs - 1) * 7 * DAY;
   if (pos.cycle > 1 && pos.week === 1 && dl(n) && !S.workouts.some((w) => w.planId === p.id && w.startedAt >= start)) return box(`Zyklus ${pos.cycle} beginnt`, 'Der Deload ist vorbei. Ab jetzt trainierst du wieder normal und steigerst dich Woche für Woche.');
   return '';
@@ -773,6 +774,7 @@ function dayCard(p, day) {
       ${rows.length ? `<p class="small muted num">${sets} ${sets === 1 ? 'Satz' : 'Sätze'} · etwa ${dayMinutes(rows, lastW, deload)} min</p>` : ''}
       <p class="small muted num">${lastW ? `Zuletzt ${esc(new Date(lastW.startedAt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}` : 'Noch nicht trainiert'}</p>${pill}</div>${muscleFigure(day)}</div>
     ${rows.length ? `<ul class="day-rows">${rows.map((x, i) => dayRow(x, p, day, ss[i])).join('')}</ul>` : '<p class="small muted">Dieser Tag hat noch keine Übungen.</p>'}
+    ${rows.length && !deload && S.workouts.length < 10 ? `<p class="small">${termBtn(isRir(p) ? 'rir' : 'rpe', `Was heißt ${isRir(p) ? 'RIR' : 'RPE'}?`)}</p>` : ''}
   </article>`;
 }
 function viewTraining() {
@@ -824,6 +826,7 @@ function viewSession() {
   </section>
   <div class="progress-line" aria-hidden="true"><span style="width:${total ? (done / total) * 100 : 0}%"></span></div>
   ${sph ? `<p class="phase-note"><strong>${esc(sph.name)}:</strong> ${esc(sph.text)}</p>` : a.deload ? '<p class="phase-note"><strong>Deload:</strong> halbe Sätze, etwas leichter.</p>' : ''}
+  ${sessionIntro(p)}
   ${a.exercises.map((e, ei) => {
     const mode = e.mode || 'kraft', cols = setCols(e), dv = setDefaults(e);
     const g = ssGroups[ei], grp = g ? a.exercises.slice(g.start, g.end + 1) : null;
@@ -847,7 +850,7 @@ function viewSession() {
       ${g && g.first ? `<p class="ss-line"><strong>Supersatz ${g.tag[0]}:</strong> je einen Satz ${grp.map((x) => esc(x.name)).join(' → ')}, ohne Pause dazwischen. Pause erst nach ${esc(grp[grp.length - 1].name)}.</p>` : ''}
       ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ''}${myNote(e.name)}
       <div class="sets">
-        <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span>${useRir ? 'RIR' : 'RPE'}</span><span></span></div>
+        <div class="set-row head"><span>Satz</span><span>${cols[0][1]}</span><span>${cols[1][1]}</span><span><button class="term-h" type="button" data-act="term" data-id="${useRir ? 'rir' : 'rpe'}" aria-label="${useRir ? 'RIR' : 'RPE'} einfach erklärt">${useRir ? 'RIR' : 'RPE'}${svgI('info', 13)}</button></span><span></span></div>
         ${e.sets.map((s, i) => `
         <div class="set-row ${s.done ? 'done' : ''}${s.drop ? ' drop' : ''}${i === nextI ? ' next' : ''}">
           <span class="set-no" ${s.drop ? 'aria-label="Dropsatz"' : ''}>${s.drop ? 'D' : i + 1}</span>
@@ -856,6 +859,7 @@ function viewSession() {
           <button class="tick" type="button" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
         </div>`).join('')}
       </div>
+      ${firstWeight(e, cur, mode)}
       <div class="ex-actions"><button class="btn sm" type="button" data-act="add-set" data-ex="${e.id}">+ Satz</button>${e.sets.length > 1 ? `<button class="btn sm" type="button" data-act="remove-set" data-ex="${e.id}">− Satz</button>` : ''}${dropOk(e, p) ? `<button class="btn sm drop-btn" type="button" data-act="add-drop" data-ex="${e.id}">+ Dropsatz</button>` : ''}</div>
       ${dropOk(e, p) ? '<p class="small muted">Harte Woche: Direkt nach dem letzten Satz etwa 25 % leichter und bis kurz vors Versagen weiter.</p>' : ''}
     </article>

@@ -887,3 +887,19 @@ body.gate-on :is(.tabbar, #head-me) { display: none; }
 .acc-mail { font-size: 1.25rem; overflow-wrap: anywhere; }
 .acc-note { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .acc-note .btn { align-self: flex-start; }
+
+/* Begriffe einfach erklärt */
+.term-scale { list-style: none; padding: 0 !important; margin: 0; display: grid; gap: 6px; }
+.term-scale li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 10px; align-items: center; background: var(--bg); border-radius: var(--r-sm); padding: 8px 10px; }
+.term-scale b { font-family: var(--font-display); font-size: 1.35rem; line-height: 1; text-align: center; color: var(--accent-text); }
+.sheet-body > p { margin: 0; }
+.term-more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; border-top: 1px solid var(--line); padding-top: 6px; }
+.term-more .link { min-height: 44px; margin: 0; }
+.term-row > span { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 6px 0; }
+.term-row small { white-space: normal; }
+.term { text-align: left; font-size: inherit; padding-block: 8px; margin-block: -8px; }
+.term-h { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 10px 6px 10px 0; margin: -10px 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--accent-text); }
+.intro ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+.intro .btn { justify-self: start; align-self: flex-start; }
+.w-ask { font-size: 0.88rem; margin: 0; border-radius: var(--r-sm); padding: 8px 12px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+a.row-link { color: inherit; text-decoration: none; }

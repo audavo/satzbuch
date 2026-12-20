@@ -53,6 +53,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
 | `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`) |
 | `js/account.js` | Konto: Anmelden, Abgleich mit dem Server (`syncLoop`), Datenschutzseite. Regeln auf dem Server: `server/schema.sql`, Einrichten: `server/ANLEITUNG.md` |
+| `js/begriffe.js` | Fachwörter einfach erklärt (`TERMS`, Blatt `#termsheet`, Seite „Begriffe“), Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
@@ -61,7 +62,7 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 ### Anzeige und Aktionen
 
 - `S` ist der gesamte Zustand. `S.ui` und `S.form` sind flüchtig und werden nicht gespeichert.
-- `render()` baut die Ansicht aus `VIEWS[S.view]` als HTML-Text komplett neu. Danach folgen Pausenleiste und Blätter (`#sheet`, `#entrysheet`). `#bridge` und `#datasheet` haben eigene Render-Funktionen.
+- `render()` baut die Ansicht aus `VIEWS[S.view]` als HTML-Text komplett neu. Danach folgen Pausenleiste und Blätter (`#sheet`, `#entrysheet`). `#bridge`, `#datasheet` und `#termsheet` haben eigene Render-Funktionen.
 - **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `main.js`. Keine einzelnen Event-Listener.
 - **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`.
 - **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
@@ -157,6 +158,10 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Kalorien aus Nährwerten:** In allen drei Formularen (Tagesziele, Manuell, eigenes Produkt) rechnet `setMacro` die Kalorien aus: Eiweiß und Kohlenhydrate 4, Fett 9, Ballaststoffe 2 kcal je Gramm. Von Hand eingetragene Kalorien und Werte von der Packung (`own`) werden nicht überschrieben, dann zeigt `kcalHint` den berechneten Wert mit „Übernehmen“.
 - **Ernährung:** Die Ringe in der Wochenleiste zeigen den Anteil am Kalorienziel, ab 10 % darüber in Amber. „Barcode scannen“ trägt in die Mahlzeit ein, die zur Uhrzeit passt (`mealNow`), der Name steht auf dem Knopf.
 - **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung, letzte Woche Deload (Bodybuilding, Kraft, Functional). Ausdauer, Hyrox und Beweglichkeit haben keinen festen Deload. Kraft bleibt weiter weg vom Limit als Bodybuilding. Höchstens 11 Sätze pro Muskel und Training (`MUSCLE_MAX`, nicht bei Functional), ohne Geräte höchstens etwa 25 pro Woche (`MUSCLE_WEEK`). Die Übungszahl beginnt bei `COUNT_BY_MIN`, danach passt die App den Tag an die gewählte Zeit an (`planSec` schätzt die Dauer): Zu lang kürzt `fitTime` erst Zusatzsätze und Pausen, dann Sätze, zuletzt Übungen. Zu kurz kommen weitere Übungen aus der Vorlage dazu, höchstens 8. Anfänger bleiben bei etwa 60 bis 75 Minuten, auch wenn sie mehr Zeit haben. Bauch steht ab 45 Minuten an den Tagen aus `CORE_DAYS`, bei 30 Minuten an höchstens einem Tag. Anfänger bekommen nie eine Übung mit `d`. Ohne Geräte gibt es immer Ganzkörper-Tage, weil Zugübungen fehlen. Intervalle und Hyrox kürzt `fitCardio`. Nach Änderungen alle Kombinationen durchrechnen. Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
+- **Erstes Gewicht:** Das Feld bleibt beim ersten Mal leer, die App schätzt nichts (Wunsch des Betreibers). Sie erklärt stattdessen, wie man es findet. Wird der erste Satz ohne Gewicht abgehakt, fragt sie einmal nach (`weightMissing`), beim zweiten Tippen geht es auch ohne.
+- **Assistierte Übungen (`ASSISTED`):** Gewicht ist dort Hilfe, mehr davon macht es leichter. Vorschläge rechnen deshalb nur mit Wiederholungen. Auswertung und Verlauf behandeln ein trotzdem eingetragenes Gewicht noch wie Widerstand.
+- **Anleitungen:** Jede Übung im Katalog hat eine Anleitung in `guides.js`. Eine neue Übung braucht auch dort einen Eintrag (Kurzform `add(…)`): Aufbau, 3 bis 5 Schritte, je 3 Punkte zum Beachten und Fehler, Atmung. Kurze Sätze, per Du.
+- **Begriffe:** Neue Fachwörter in der App brauchen einen Eintrag in `TERMS`, verlinkt mit `termBtn(id, text)`.
 - **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nie automatisch in den Plan gesetzt, gibt es nichts Leichteres, kommt die Ersatzgruppe aus `SLOT_FALLBACK`). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
 
 ### Quellen zu den Trainingsregeln
@@ -177,6 +182,7 @@ Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die 
 | Steigern bringt mehr Muskeln als gleiches Gewicht | 10.1249/mss.0000000000003968, 55 untrainierte Frauen, 8 Wochen | mittel |
 | Mehr Wiederholungen statt mehr Gewicht geht auch | 10.7717/peerj.14142, 43 Trainierte, 8 Wochen | mittel |
 | Schritt richtet sich nach der letzten Leistung und dem Tank | 10.1016/j.jesf.2025.07.006 (Vorteil), 10.1186/s40798-021-00404-9 (kein klarer Unterschied) | gemischt |
+| Wiederholungen im Tank werden meist unterschätzt, im Schnitt um etwa eine | Halperin 2022 (Sports Medicine 52, 377–390), 12 Studien, 414 Personen | mittel |
 | Wiederholungen zu Prozent der Maximalkraft | 10.1007/s40279-023-01937-7, große Unterschiede zwischen Personen | Schätzung |
 | 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
 | Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
@@ -244,6 +250,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten |
 | 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg. Pläne passen besser zur Zeit, mit Bauch und leichteren Übungen für Anfänger. Hinweise zum Deload, Regeln mit Studien abgeglichen |
 | 2.16.0 | v25 | Vorschläge für Gewicht und Wiederholungen neu: alle Sätze zählen, größere Schritte bei viel Luft, schwache Tage und Pausen werden beachtet |
+| 2.17.0 | v26 | Anleitungen für alle 132 Übungen, Begriffe wie RIR einfach erklärt, Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 
 ## Offene Punkte
 

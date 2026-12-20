@@ -141,5 +141,6 @@ function viewProfile() {
   return `${meCard()}${trainCard()}${nutCard()}${bodyFacts()}
   <section class="panel links">${accRow()}${rowLink('cal', 'Verlauf', S.workouts.length ? `${S.workouts.length} Trainings` : '', 'verlauf')}
     <button class="row-link" type="button" data-act="data-open">${svgI('set', 24)}<strong>Einstellungen und Backup</strong>${svgI('chev', 16)}</button>
+    ${rowLink('book', 'Begriffe einfach erklärt', '', 'begriffe')}${feedbackRow()}
     ${ACC_ON ? rowLink('info', 'Datenschutz und Impressum', '', 'datenschutz') : ''}</section>`;
 }

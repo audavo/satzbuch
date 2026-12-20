@@ -103,6 +103,7 @@ const ICON = {
   body: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="4" y="4" width="16" height="16" rx="4.6"/><path d="M7.4 12a4.6 4.6 0 0 1 9.2 0zM12 12l1.7-2.5"/></svg>',
   bars: '<svg viewBox="0 0 24 24"><rect class="ic-t" x="3.8" y="12" width="4" height="8" rx="1.5"/><rect class="ic-t" x="10" y="4" width="4" height="16" rx="1.5"/><rect class="ic-t" x="16.2" y="8.5" width="4" height="11.5" rx="1.5"/></svg>',
   pulse: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 20.2s-8-4.5-8-10.6a4.4 4.4 0 0 1 8-2.5 4.4 4.4 0 0 1 8 2.5c0 6.1-8 10.6-8 10.6z"/><path d="M7.3 12.4h2.2l1.5-2.7 2 4.6 1.3-1.9h2.4"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path class="ic-t" d="M12 6.6C10.2 5.2 7.6 4.6 4.6 4.7a1 1 0 0 0-1 1v11.6a1 1 0 0 0 1 1c3-.1 5.6.5 7.4 1.9 1.8-1.4 4.4-2 7.4-1.9a1 1 0 0 0 1-1V5.7a1 1 0 0 0-1-1c-3-.1-5.6.5-7.4 1.9z"/><path d="M12 6.6v13.6"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="12" cy="12" r="8.8"/><path d="M12 11.2v5M12 7.8v.1"/></svg>'
 };
 // Große Symbole bekommen eine feinere Linie, kleine bleiben kräftig genug zum Erkennen
@@ -249,7 +250,7 @@ function parseLoose(t) {
   const fixed = t.replace(/[“”„]/g, '"');
   return fixed !== t ? parseLoose(fixed) : null;
 }
-const SHEETS = ['#sheet', '#bridge', '#datasheet', '#entrysheet'];
+const SHEETS = ['#sheet', '#bridge', '#datasheet', '#entrysheet', '#termsheet'];
 function syncSheetLock() { const open = SHEETS.some((s) => { const el = $(s); return el && !el.hidden; }); document.body.classList.toggle('sheet-open', open); }
 function sheetHead(eyebrow, title, closeAct, id) {
   return `<div class="sheet-head"><div><p class="eyebrow">${eyebrow}</p><h2 id="${id}">${title}</h2></div>

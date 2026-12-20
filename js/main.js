@@ -1,8 +1,8 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.16.0';
-const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
+const APP_VERSION = '2.17.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
   const gate = accGate() && !(S.ui.ob && S.ui.ob.test), form = gate && GATE_VIEWS.includes(S.view);
@@ -15,6 +15,7 @@ function render() {
   renderHead(); renderRest(); renderSheet(); renderEntry();
 }
 function go(view, isBack) {
+  closeTerm();
   if (S.view !== view) {
     // merken, woher man auf eine Unterseite kam, damit „Zurück“ dorthin führt
     if (!isBack && PAGES[view] && PAGES[view].up) S.ui.back = Object.assign({}, S.ui.back, { [view]: S.view });
@@ -73,6 +74,9 @@ document.addEventListener('click', (ev) => {
   const p = curPlan();
   switch (a) {
     case 'go': go(ds.to); break;
+    case 'term': openTerm(ds.id, b); break;
+    case 'term-close': closeTerm(); break;
+    case 'intro-off': S.ui.introOff = true; render(); break;
     case 'back': go(backTarget(), true); break;
     case 'nut-open': S.ui.nutDate = dayKey(Date.now()); S.ui.nutView = 'tag'; go('ernaehrung'); break;
     case 'day-sel': S.ui.trainDay = ds.id; render(); { const c = document.querySelector('.day-chips [aria-pressed="true"]'); if (c) c.focus({ preventScroll: true }); } break;
@@ -127,6 +131,10 @@ document.addEventListener('click', (ev) => {
       const e = findEx(ds.ex); if (!e) break;
       const i = +ds.i, s = e.sets[i];
       if (!s.done) {
+        if (weightMissing(e, i)) { // einmal nachfragen, beim zweiten Tippen geht es auch ohne Gewicht
+          S.ui.noW = Object.assign({}, S.ui.noW, { [e.id]: true }); render();
+          const inp = document.getElementById(`w-${e.id}-${i}`); if (inp) inp.focus(); break;
+        }
         const missing = completeSet(e, i);
         if (missing) { render(); const inp = document.getElementById(missing); if (inp) inp.focus(); break; }
         s.done = true; setRestAfter(e, i);
@@ -460,6 +468,7 @@ document.addEventListener('keydown', (ev) => {
     if (bridgeJob) { ev.preventDefault(); closeBridge(); return; }
     if (S.ui.data) { ev.preventDefault(); S.ui.data = null; renderData(); return; }
     if (scanReader) { ev.preventDefault(); stopLiveScan(); return; }
+    if (S.ui.term) { ev.preventDefault(); closeTerm(); return; }
     if (S.ui.exs) { ev.preventDefault(); const b = document.getElementById('ex-title-close'); if (b) b.click(); return; }
     if (S.ui.entry) { ev.preventDefault(); S.ui.entry = null; render(); return; }
   }
@@ -581,7 +590,7 @@ function renderData() {
 
 /* ---------- boot ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* not supported */ }
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== S.view) { S.view = h; S.ui.confirm = null; S.ui.exs = null; render(); } });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h] && h !== S.view) { closeTerm(); S.view = h; S.ui.confirm = null; S.ui.exs = null; render(); } });
 // Über Nacht offen gelassen: Wochenleiste und Datum auf den neuen Tag bringen
 let shownDay = dayKey(Date.now());
 document.addEventListener('visibilitychange', () => { const k = dayKey(Date.now()); if (document.visibilityState === 'visible' && k !== shownDay) { if (S.ui.nutDate === shownDay) S.ui.nutDate = k; shownDay = k; if (S.view === 'start' || (S.view === 'training' && !S.active)) render(); } });
