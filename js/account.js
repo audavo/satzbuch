@@ -9,7 +9,8 @@ const SERVER = {
   url: 'https://vdxwnwswvbtmbwfofpsd.supabase.co',
   key: 'sb_publishable_kUHykvG9FPb8Dcs8FpR-Kw_cjAkGqFA', // öffentlicher Schlüssel
   mail: false, // true, sobald der eigene Mailversand eingerichtet ist („Passwort vergessen“)
-  operator: '', address: '', contact: '' // Betreiber, Anschrift und E-Mail für die Datenschutzseite
+  operator: 'JW Media, Jan Krebs', address: 'Steinbeisstraße 12, 73037 Göppingen, Deutschland', contact: 'jan@jw-cc.de', // steht öffentlich auf der Datenschutzseite
+  imprint: 'https://jw-cc.de/impressum.html'
 };
 (function () { // nur beim Entwickeln auf dem eigenen Rechner: Testserver aus satzbuch.testserver
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
@@ -338,7 +339,7 @@ function viewAccount() {
 }
 function viewPrivacy() {
   const p = (h, t) => `<section class="panel"><h3>${h}</h3>${t.map((x) => `<p class="small">${x}</p>`).join('')}</section>`;
-  return p('Wer ist verantwortlich?', [[SERVER.operator, SERVER.address, SERVER.contact].filter(Boolean).map(esc).join('<br>') || 'Noch offen'])
+  return p('Anbieter und Verantwortlicher', [[SERVER.operator, SERVER.address, SERVER.contact].filter(Boolean).map(esc).join('<br>') || 'Noch offen', ...(SERVER.imprint ? [`<a class="link" href="${esc(SERVER.imprint)}" target="_blank" rel="noopener">Vollständiges Impressum</a>`] : [])])
     + p('Ohne Konto', ['Deine Pläne, Trainings, Ernährung und Körperwerte liegen nur auf deinem Handy. Wir können sie nicht sehen.'])
     + p('Mit Konto', ['Wir speichern deine E-Mail-Adresse, dein Passwort in verschlüsselter Form, den Zeitpunkt deiner Zustimmung und deine Daten aus der App: Pläne, Trainings, Ernährung, Gewicht, Umfänge, Größe, Alter, Geschlecht, Name, Notizen und Beschwerden, soweit du sie einträgst.',
       'Ein Teil davon kann etwas über deine Gesundheit aussagen. Wir speichern ihn nur, weil du beim Erstellen des Kontos zugestimmt hast, und nur, um deine Daten zu sichern und auf deinen Geräten anzuzeigen. Keine Werbung, kein Verkauf, keine Auswertung.',

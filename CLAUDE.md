@@ -17,7 +17,7 @@ Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorsc
 1. **Bei jeder Änderung an ausgelieferten Dateien zwei Werte gemeinsam hochzählen:** `APP_VERSION` in `js/main.js` und `CACHE` in `sw.js` (`satzbuch-vN` → `vN+1`). Bleibt `sw.js` unverändert, bemerken installierte Apps das Update nicht und laufen mit den alten Dateien weiter. Reine Doku-Änderungen wie diese Datei brauchen das nicht.
 2. **Neue Datei = zwei Einträge:** `<script>` in `index.html` (Reihenfolge beachten) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
 3. **Nutzerdaten nie gefährden.** Ohne Konto gibt es keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
-4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Commits mit der GitHub-noreply-Adresse machen (Einrichtung unter „Arbeiten an mehreren Rechnern“).
+4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Einzige Ausnahme sind die Betreiberangaben und der öffentliche Schlüssel in `SERVER` (`js/account.js`), vom Betreiber so freigegeben. Commits mit der GitHub-noreply-Adresse machen (Einrichtung unter „Arbeiten an mehreren Rechnern“).
 5. **Nur nach ausdrücklicher Freigabe pushen**, weil jeder Push sofort live ist.
 6. **Ziel ist das iPhone.** Bei 375 bis 390 px Breite testen, hell und dunkel. Alle Texte in der App sind Deutsch, per Du, kurz und ohne Fachjargon.
 
@@ -237,7 +237,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. Konten live schalten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Es fehlen noch `operator`, `address` und `contact` in `SERVER`, ein Test auf dem iPhone und die Einladungscodes.
+1. Konten live schalten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Es fehlen noch die Freigabe, ein Test auf dem iPhone und die Einladungscodes.
 2. Claude direkt in der App über einen eigenen Server.
 3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
 
