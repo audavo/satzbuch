@@ -129,7 +129,12 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 
 - **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload.
-- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30). Daraus folgt, wie viele Wiederholungen beim Wochenziel drin sind. Sinkt das RIR-Ziel, steigen die Wiederholungen also direkt mit. Mehr Gewicht gibt es erst über dem Bereich, höchstens 10 % oder zwei Schritte, je nachdem, was mehr ist. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich, sonst wird vorsichtig umgerechnet. Dropsätze und Deload-Einheiten zählen nicht als Grundlage.
+- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30), im Schnitt über alle Arbeitssätze (`effortOf`), nicht nur der beste. Sätze vor dem schwersten gelten als Aufwärmen, leichtere danach werden umgerechnet. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich. Dropsätze und Deload zählen nicht.
+  - **Wiederholungen:** was beim Wochenziel in jedem Satz drin ist, plus eine. War mehr im Tank als geplant, steigt die Zahl um entsprechend mehr.
+  - **Ohne Tank-Angabe (`quick`):** Wurde wieder gesteigert und der letzte Satz war so stark wie der erste, nimmt die App eine Wiederholung mehr im Tank an.
+  - **Mehr Gewicht:** erst wenn alle Sätze das obere Ende schaffen. Höchstens 10 % oder zwei Schritte, waren es mindestens 3 Wiederholungen zu viel, bis 20 %. Ist der nächste Schritt zu groß (oft bei leichten Kurzhanteln), geht es bis zu `OVER_REPS` über den Bereich.
+  - **Weniger Gewicht:** nicht nach einem einzelnen schwachen Tag und nicht direkt nach einer Erhöhung.
+  - **Pause:** ab 3 Wochen ohne die Übung keine Steigerung, ab 6 Wochen 10 % leichter.
 - **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
 - **Gewichtsschritte (`stepFor`):** eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
 - **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
@@ -168,6 +173,12 @@ Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die 
 | Deload: weniger Sätze, weniger Gewicht, gleiche Tage und Übungen | Befragung von 246 Sportlern (10.1186/s40798-024-00691-y), Trainer-Konsens (10.1186/s40798-023-00633-0) | Praxis, kaum Versuche |
 | Deload statt ganz freier Woche | Coleman 2024 (PeerJ 16777), eine Studie mit 39 Personen | schwach |
 | Deload kostet keine Muskeln | 10.1038/s41598-026-40612-5, 19 Anfänger, kein Vorteil gefunden | schwach |
+| Mehr Gewicht, sobald 1 bis 2 Wiederholungen über dem Ziel drin sind, 2 bis 10 % | ACSM 2009 (10.1249/mss.0b013e3181915670) | Empfehlung |
+| Steigern bringt mehr Muskeln als gleiches Gewicht | 10.1249/mss.0000000000003968, 55 untrainierte Frauen, 8 Wochen | mittel |
+| Mehr Wiederholungen statt mehr Gewicht geht auch | 10.7717/peerj.14142, 43 Trainierte, 8 Wochen | mittel |
+| Schritt richtet sich nach der letzten Leistung und dem Tank | 10.1016/j.jesf.2025.07.006 (Vorteil), 10.1186/s40798-021-00404-9 (kein klarer Unterschied) | gemischt |
+| Wiederholungen zu Prozent der Maximalkraft | 10.1007/s40279-023-01937-7, große Unterschiede zwischen Personen | Schätzung |
+| 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
 | Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
 
 Feste 6, 7 oder 8 Wochen sind eine Festlegung, keine Vorgabe der Forschung. Üblich sind alle 4 bis 8 Wochen.
@@ -232,17 +243,15 @@ git config user.email audavo@users.noreply.github.com
 | 2.13.0 | v22 | Einstieg für neue Nutzer, zum Ansehen auch in den Einstellungen |
 | 2.14.0 | v23 | Konto mit E-Mail und Passwort, Einladungscodes, Abgleich zwischen Geräten |
 | 2.15.0 | v24 | Neue Nutzer legen zuerst ihr Konto an, danach kommt der Einstieg. Pläne passen besser zur Zeit, mit Bauch und leichteren Übungen für Anfänger. Hinweise zum Deload, Regeln mit Studien abgeglichen |
+| 2.16.0 | v25 | Vorschläge für Gewicht und Wiederholungen neu: alle Sätze zählen, größere Schritte bei viel Luft, schwache Tage und Pausen werden beachtet |
 
 ## Offene Punkte
 
-### Bekannte Fehler
+### Bekannte Grenzen der Vorschläge
 
-Alle in `suggestion()`, mit Beispielen nachgerechnet am 18.12.2026. Änderung mit dem Betreiber abstimmen:
-
-- **Bereiche bis 15 Wdh. steigern nie das Gewicht.** `e1rm()` kappt Wiederholungen plus Tank bei 15. Bei 10–15 oder 12–15 bleibt der Vorschlag damit immer im Bereich, auch nach 25 Wiederholungen.
-- **Nur der beste Satz zählt.** 80 kg × 10/7/5 bei Ziel 6–10 führt zu 87,5 kg.
-- **Ein schlechter Tag** (5/5/4 nach 9/9/8) senkt sofort von 80 auf 72,5 kg.
-- **Kein Stillstand erkannt, keine Pause berücksichtigt:** Nach drei gleichen Einheiten kommt kein anderer Vorschlag, nach fünf Wochen ohne die Übung wird trotzdem gesteigert.
+- **Stillstand wird nicht erkannt.** Nach mehreren gleichen Einheiten kommt kein anderer Vorschlag.
+- Ohne Tank-Angabe kann die App nur schätzen, wie schwer es war.
+- Nach Änderungen an `suggestion()` alte und neue Rechnung mit denselben simulierten Verläufen vergleichen, nicht nur Einzelfälle.
 
 ### Technische Schulden
 

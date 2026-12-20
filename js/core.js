@@ -24,7 +24,7 @@ function isoWeek(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate
 function dayKey(ts) { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function keyToDate(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
 function shiftKey(k, n) { const d = keyToDate(k); d.setDate(d.getDate() + n); return dayKey(d.getTime()); }
-const e1rm = (w, r) => (w > 0 && r > 0 ? w * (1 + Math.min(r, 15) / 30) : 0);
+const e1rm = (w, r) => (w > 0 && r > 0 ? w * (1 + Math.min(r, 30) / 30) : 0);
 const labelOf = (list, id) => (list.find((x) => x.id === id) || {}).label || id;
 
 /* reps text like "8-10" → {lo, hi}; time or distance texts → null */
