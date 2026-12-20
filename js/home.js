@@ -17,6 +17,7 @@ const PAGES = {
   erholung: { title: 'Erholung', nav: 'fortschritt', up: 'fortschritt' },
   profil: { title: 'Profil', nav: '', up: 'start' },
   begriffe: { title: 'Begriffe', nav: '', up: 'profil' },
+  chat: { title: 'Coach', nav: '', up: 'start' },
   konto: { title: 'Konto', nav: '', up: 'profil' },
   datenschutz: { title: 'Datenschutz', nav: '', up: 'profil' }
 };
@@ -93,7 +94,7 @@ function viewStart() {
     <button class="sq" type="button" data-act="nut-open"><span><strong>Ernährung</strong><small class="num">${fmt(Math.abs(left), 0)} kcal ${left >= 0 ? 'übrig' : 'drüber'}</small></span>
       <span class="sq-foot">${ring(96, tot.kcal / g.kcal, 9, kcalState(tot, g) === 'high' ? 'warn' : 'good', svgI('apple', 38))}${svgI('chev', 18)}</span></button>
   </div>
-  ${S.active ? '' : deloadNote(p)}${homeNext(p)}
+  ${S.active ? '' : deloadNote(p)}${homeNext(p)}${chatRow()}
   <div class="duo">
     ${tileBtn('plan', 'Pläne', S.plans.length === 1 ? '1 Plan' : `${S.plans.length} Pläne`, 'data-act="go" data-to="plan"')}
     ${tileBtn('cal', 'Verlauf', n === 1 ? '1 Einheit' : `${n} Einheiten`, 'data-act="go" data-to="verlauf"')}

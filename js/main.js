@@ -1,8 +1,8 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.18.0';
-const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, konto: viewAccount, datenschutz: viewPrivacy };
+const APP_VERSION = '2.19.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
   const gate = accGate() && !(S.ui.ob && S.ui.ob.test), form = gate && GATE_VIEWS.includes(S.view);
@@ -412,7 +412,7 @@ document.addEventListener('click', (ev) => {
       d.pending = null; d.msg = 'Backup geladen.'; d.err = false;
       render(); renderData(); break;
     }
-    default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds);
+    default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds); else if (a.startsWith('chat-')) chatAct(a, ds);
   }
 });
 
@@ -447,8 +447,8 @@ function onBind(ev) {
     const x = S.ui.exs; if (!x) return;
     x.wtext = v; const r = parseWeights(v);
     if (!r.error) { setWeights(x.name, r.list); saveSoon(); }
-    const out = document.getElementById('ex-weights-out'); if (out) out.innerHTML = weightsText(x);
-    if (ev.type === 'change' && !r.error) { x.wtext = null; render(); }
+    const out = document.getElementById('ex-weights-out'), more = document.getElementById('ex-weights-more');
+    if (out) out.innerHTML = weightsText(x); if (more) more.innerHTML = weightsMore(x);
   }
   else if (kind === 'exnote') {
     const x = S.ui.exs; if (!x) return;
@@ -468,6 +468,8 @@ function onBind(ev) {
     if (pv) pv.textContent = `= ${fmt(sv.kcal, 0)} kcal · ${macroText(sv)}`;
   }
   else if (kind === 'ui') S.ui[ds.f] = v;
+  else if (kind === 'uichk') S.ui[ds.f] = ev.target.checked;
+  else if (kind === 'chat') { S.ui.chatText = v; chatGrow(ev.target); }
   else if (kind === 'prog') { if (ev.type === 'change') { S.ui.progEx = v; render(); } }
   else if (kind === 'plan' && p) {
     if (ds.f === 'startDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) p.startDate = keyToDate(v).getTime(); }
@@ -480,7 +482,7 @@ function onBind(ev) {
     const i = Number(ds.i), s = String(v).trim().replace(',', '.'), c = Number(ds.c) || 1, vals = cycleVals(p, c);
     vals[i] = !parseRir(s) ? null : /^\d+(\.\d+)?$/.test(s) ? Number(s) : /^d/i.test(s) ? 'D' : s.replace('–', '-');
     setCycle(p, c, vals); saveSoon();
-    if (ev.type === 'change') { const bad = String(v).trim() && !parseRir(s); if (bad) { S.ui.flash = `„${String(v).trim().slice(0, 12)}“ verstehe ich nicht. Nimm eine Zahl, einen Bereich wie 0-1 oder D.`; render(); } }
+    if (ev.type === 'change') { const m = document.getElementById('rir-msg'), wrong = String(v).trim() && !parseRir(s); m.hidden = !wrong; m.textContent = wrong ? `W${i + 1}: „${String(v).trim().slice(0, 12)}“ geht nicht. Nimm eine Zahl, einen Bereich wie 0-1 oder D.` : ''; }
   } else if (kind === 'day' && p) { const d = p.days.find((x) => x.id === ds.day); if (d) { d[ds.f] = ds.f === 'week' ? String(v).trim().toUpperCase().slice(0, 3) : v; saveSoon(); } }
   else if (kind === 'ex' && p) {
     const { ex } = findPlanEx(p.id, ds.day, ds.ex); if (!ex) return;
@@ -494,7 +496,7 @@ function onBind(ev) {
   }
 }
 document.addEventListener('input', onBind);
-document.addEventListener('change', (ev) => { const t = ev.target; if (t.tagName === 'SELECT' || (t.dataset && t.dataset.bind === 'ex' && t.dataset.f === 'name')) onBind(ev); });
+document.addEventListener('change', (ev) => { const t = ev.target; if (t.tagName === 'SELECT' || (t.dataset && (t.dataset.bind === 'rir' || (t.dataset.bind === 'ex' && t.dataset.f === 'name')))) onBind(ev); });
 /* Nur das Konto benutzt ein echtes Formular, damit der Passwortspeicher des iPhones mitmacht */
 document.addEventListener('submit', (ev) => {
   if (!ev.target.dataset.acc) return;
@@ -515,7 +517,8 @@ document.addEventListener('keydown', (ev) => {
   const id = ev.target.id;
   const clickAct = (act) => { ev.preventDefault(); const b = document.querySelector(`[data-act="${act}"]`); if (b) b.click(); };
   if (acEl && acInput === ev.target) acClose();
-  if (id === 'new-ex') clickAct('add-ex-session');
+  if (id === 'chat-in' && !ev.shiftKey && !ev.isComposing) clickAct('chat-send');
+  else if (id === 'new-ex') clickAct('add-ex-session');
   else if (id === 'hed-new') clickAct('hed-add-ex');
   else if (id === 'swap-custom') clickAct('swap-custom');
   else if (id === 'ean-in') { ev.preventDefault(); handleEan(ev.target.value); }

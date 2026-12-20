@@ -6,14 +6,15 @@ In der App (http://localhost:8765) in der Browser-Konsole einschalten und neu la
   localStorage.setItem('satzbuch.testserver', JSON.stringify({url:'http://127.0.0.1:8770', key:'test', operator:'Testbetrieb', mail:true}))
 
 Einladungscodes: TEST1 bis TEST9. Code aus der "E-Mail": 123456.
-/_test steuert den Server: {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
+Für den Coach zusätzlich chat:true eintragen. Die Antworten sind fest eingebaut, es wird nichts an Claude geschickt.
+/_test steuert den Server: {"chat":"ok|refusal|cut|error|drop|limit_user|limit_all|not_set_up"}, {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
 """
-import json, uuid
+import json, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 LOCK, DB = Lock(), {}
-def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[])
+def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None)
 reset()
 
 class H(BaseHTTPRequestHandler):
@@ -29,16 +30,17 @@ class H(BaseHTTPRequestHandler):
         DB['access'][at] = u['id']; DB['refresh'][rt] = u['id']
         return {'access_token': at, 'refresh_token': rt, 'expires_in': 3600, 'user': {'id': u['id'], 'email': u['email']}}
     def handle_any(self):
-        n = int(self.headers.get('Content-Length') or 0); b = json.loads(self.rfile.read(n) or b'{}'); p = self.path
+        n = int(self.headers.get('Content-Length') or 0); b = json.loads(self.rfile.read(n) or b'{}'); p = self.path; chat = None
         with LOCK:
             if p == '/_test':
                 if b.get('reset'): reset()
                 if 'down' in b: DB['down'] = bool(b['down'])
                 if 'confirm' in b: DB['confirm'] = bool(b['confirm'])
+                if 'chat' in b: DB['chat'] = b['chat']
                 if b.get('expire'): DB['access'].clear()
                 if b.get('kill'): DB['access'].clear(); DB['refresh'].clear()
                 if 'state' in b: DB['state'][b['uid']] = {'rev': b['rev'], 'data': b['state']}
-                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log']} if b.get('dump') else {})
+                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last']} if b.get('dump') else {})
             DB['log'].append(self.command + ' ' + p)
             if DB['down']: return self.out(503, {'message': 'down'})
             if self.headers.get('apikey') != 'test': return self.out(401, {'message': 'No API key'})
@@ -68,6 +70,7 @@ class H(BaseHTTPRequestHandler):
                 if me['pw'] == b['password']: return err(422, 'same_password')
                 me['pw'] = b['password']; return self.out(200, {'id': uid})
             if p.startswith('/auth/v1/logout'): return self.out(204)
+            if p == '/functions/v1/chat': chat = uid, b
             row = DB['state'].get(uid)
             if p.startswith('/rest/v1/app_state'): return self.out(200, [{k: row[k] for k in (('rev', 'data') if 'data' in p else ('rev',))}] if row else [])
             if p == '/rest/v1/rpc/save_state':
@@ -75,7 +78,22 @@ class H(BaseHTTPRequestHandler):
                 if (b['p_base'] == 0) == bool(row) or (row and row['rev'] != b['p_base']): return self.out(200, None)
                 DB['state'][uid] = {'rev': b['p_base'] + 1, 'data': b['p_data']}; return self.out(200, b['p_base'] + 1)
             if p == '/rest/v1/rpc/delete_me': DB['users'].pop(me['email'], None); DB['state'].pop(uid, None); return self.out(204)
-            self.out(404, {'message': 'not found'})
+            if not chat: return self.out(404, {'message': 'not found'})
+        self.chat(*chat) # ohne Sperre, weil die Antwort länger dauert
+    def chat(self, uid, b):
+        mode, DB['last'] = DB['chat'], b
+        if mode.startswith('limit'): return self.out(429, {'code': mode})
+        if mode == 'not_set_up': return self.out(503, {'code': mode})
+        DB['asked'][uid] = DB['asked'].get(uid, 0) + 1
+        text = ('Das ist eine **Testantwort** auf: ' + b['messages'][-1]['text'][:80] + '\n\nDrei Dinge helfen dir:\n- Bleib bei **14 kg**, bis alle Sätze sitzen\n- Lass noch 1 bis 2 Wiederholungen im Tank\n- Schlaf genug <b>nicht fett</b>\n\nWie fühlt sich der letzte Satz an?')
+        self.send_response(200)
+        for k, v in {'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/x-ndjson; charset=utf-8'}.items(): self.send_header(k, v)
+        self.end_headers()
+        line = lambda o: (self.wfile.write((json.dumps(o, ensure_ascii=False) + '\n').encode()), self.wfile.flush())
+        try:
+            for i in range(0, len(text) if mode in ('ok', 'cut') else 40, 9): line({'t': text[i:i + 9]}); time.sleep(0.04)
+            if mode != 'drop': line({'end': mode, 'left': 20 - DB['asked'][uid]})
+        except OSError: DB['log'].append('chat abgebrochen')
     do_GET = do_POST = do_PUT = handle_any
 
 if __name__ == '__main__': ThreadingHTTPServer(('127.0.0.1', 8770), H).serve_forever()

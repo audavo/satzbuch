@@ -704,9 +704,7 @@ function renderSheet() {
     body = `<label class="field" for="ex-note">Deine Notiz zu dieser Übung<textarea id="ex-note" rows="4" placeholder="z. B. Sitz auf Stufe 4, Griff eng, linke Schulter zwickt bei tiefen Wiederholungen" data-bind="exnote">${esc(noteOf(x.name))}</textarea></label>
       <p class="small muted">Wird automatisch gespeichert und erscheint bei dieser Übung in allen Plänen und im Training.</p>
       ${x.hint ? `<p class="note">Hinweis aus dem Plan: ${esc(x.hint)}</p>` : ''}
-      ${detectMode(x.name, '') === 'kraft' ? (() => { const own = (S.exset[exSlug(x.name)] || {}).step; return `${weightsForm(x)}${ownWeights(x.name) ? '' : `<section><h4>Oder gleichmäßige Schritte</h4>
-        <div class="step-seg" role="group" aria-label="Gewichtsschritte">${[['auto', `Auto · ${fmt(stepAuto(x.name), 2)}`], ...STEPS.slice().reverse().map((v) => [String(v), fmt(v, 2)])].map(([v, l]) => `<button type="button" aria-pressed="${v === 'auto' ? !own : own === +v}" data-act="ex-step" data-val="${v}">${l}</button>`).join('')}</div>
-        <p class="small muted">In welchen kg-Schritten das Gewicht an diesem Gerät hochgeht. Die Vorschläge runden darauf. „Auto“ richtet sich nach dem Gerät und deinen bisherigen Einträgen.</p></section>`}`; })() : ''}`;
+      ${detectMode(x.name, '') === 'kraft' && !ASSISTED.test(x.name) ? weightsForm(x) : ''}`;
   } else {
     const alts = catAlternatives(x.name);
     const sw = x.swap;
@@ -737,16 +735,19 @@ function weightsText(x) {
   if (r.error) return `<span class="err">${esc(r.error)}</span>`;
   return r.list.length ? `<strong class="num">${r.list.length} Gewichte:</strong> <span class="num">${r.list.map((v) => fmt(v, 2)).join(' · ')} kg</span>` : '<span class="muted">Schreib alle Gewichte auf, die am Gerät stehen. Die Vorschläge nehmen dann nur noch diese.</span>';
 }
-function weightsForm(x) {
-  const own = ownWeights(x.name), seen = own || x.wtext ? [] : loggedWeights(x.name), key = sameKey(x.name);
-  const others = own ? [...new Map(S.plans.flatMap((p) => p.days).flatMap((d) => d.exercises).filter((e) => sameKey(e.name) !== key && modeOf(e) === 'kraft' && ((catEntry(e.name) || {}).e || 'gym') === 'gym').map((e) => [sameKey(e.name), e.name])).values()] : [];
+const weightsForm = (x) => `<section><h4>Gewichte an diesem Gerät</h4>
+    <label class="field">Vom leichtesten zum schwersten, in kg<input id="ex-weights" autocomplete="off" autocapitalize="off" placeholder="z. B. 5 7 9 14 18 23 30 36" value="${esc(x.wtext != null ? x.wtext : (ownWeights(x.name) || []).map((v) => fmt(v, 2)).join('  '))}" data-bind="exw"></label>
+    <p class="small" id="ex-weights-out" aria-live="polite">${weightsText(x)}</p><div class="stack" id="ex-weights-more">${weightsMore(x)}</div></section>`;
+/* Alles unter dem Feld, ändert sich beim Tippen mit: Liste übernehmen, entfernen, auf andere Übungen übertragen, sonst feste Schritte */
+function weightsMore(x) {
+  const own = ownWeights(x.name), seen = own || x.wtext ? [] : loggedWeights(x.name), key = sameKey(x.name), step = (S.exset[exSlug(x.name)] || {}).step;
+  const others = own ? [...new Map(S.plans.flatMap((p) => p.days).flatMap((d) => d.exercises).filter((e) => sameKey(e.name) !== key && !ASSISTED.test(e.name) && modeOf(e) === 'kraft' && ((catEntry(e.name) || {}).e || 'gym') === 'gym').map((e) => [sameKey(e.name), e.name])).values()] : [];
   const same = (n) => JSON.stringify(ownWeights(n)) === JSON.stringify(own);
-  return `<section><h4>Gewichte an diesem Gerät</h4>
-    <label class="field">Vom leichtesten zum schwersten, in kg<input id="ex-weights" autocomplete="off" autocapitalize="off" placeholder="z. B. 5 7 9 14 18 23 30 36" value="${esc(x.wtext != null ? x.wtext : own ? own.map((v) => fmt(v, 2)).join('  ') : '')}" data-bind="exw"></label>
-    <p class="small" id="ex-weights-out" aria-live="polite">${weightsText(x)}</p>
-    ${seen.length > 2 ? `<button class="btn sm" type="button" data-act="ex-w-seen">Meine bisherigen übernehmen: ${esc(seen.slice(0, 6).map((v) => fmt(v, 2)).join(', '))}${seen.length > 6 ? ' …' : ''}</button>` : ''}
-    ${own ? '<button class="btn sm ghost" type="button" data-act="ex-w-clear">Liste entfernen</button>' : ''}
-    ${others.length ? `<div class="field"><span>Gilt auch für (gleiches Gerät antippen)</span><div class="chips">${others.map((n) => `<button class="chip" type="button" aria-pressed="${same(n)}" data-act="ex-w-copy" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}</section>`;
+  return `${seen.length > 2 ? `<button class="btn sm" type="button" data-act="ex-w-seen">Meine bisherigen übernehmen: ${esc(seen.slice(0, 6).map((v) => fmt(v, 2)).join(' · '))}${seen.length > 6 ? ' …' : ''}</button>` : ''}
+    ${others.length ? `<div class="field"><span>Gleiches Gerät? Tipp an, wofür die Liste auch gilt:</span><div class="chips">${others.map((n) => `<button class="chip" type="button" aria-pressed="${same(n)}" data-act="ex-w-copy" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>` : ''}
+    ${own ? '<button class="btn sm ghost" type="button" data-act="ex-w-clear">Liste entfernen</button>' : `<h4>Oder gleichmäßige Schritte</h4>
+    <div class="step-seg" role="group" aria-label="Gewichtsschritte">${[['auto', `Auto · ${fmt(stepAuto(x.name), 2)}`], ...STEPS.slice().reverse().map((v) => [String(v), fmt(v, 2)])].map(([v, l]) => `<button type="button" aria-pressed="${v === 'auto' ? !step : step === +v}" data-act="ex-step" data-val="${v}">${l}</button>`).join('')}</div>
+    <p class="small muted">In welchen kg-Schritten das Gewicht an diesem Gerät hochgeht. Die Vorschläge runden darauf. „Auto“ richtet sich nach dem Gerät und deinen bisherigen Einträgen.</p>`}`;
 }
 /* Neue Gewichte oder Schritte: Vorschläge im laufenden Training neu rechnen */
 function resuggest(name) {
@@ -791,7 +792,7 @@ function cycleBar(p) {
     : `Zyklus beendet (${n} Wochen)`;
   return `<div class="cycle"><span class="small muted num">${label}</span><div class="cycle-track" style="grid-template-columns:repeat(${n},1fr)">${cells}</div></div>`;
 }
-const rirCells = (rir, n, now) => `<div class="rir-row">${Array.from({ length: n }, (_, i) => { const v = parseRir(rir[i]); return `<span class="rir-cell ${i + 1 === now ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>`;
+const rirCells = (rir, n, now) => `<div class="rir-row"${n <= 8 ? ` style="grid-template-columns:repeat(${Math.max(n, 5)},minmax(0,1fr))"` : ''}>${Array.from({ length: n }, (_, i) => { const v = parseRir(rir[i]); return `<span class="rir-cell ${i + 1 === now ? 'now' : ''} ${v && v.deload ? 'dl' : ''}"><small>W${i + 1}</small><b>${!v ? '–' : v.deload ? 'D' : esc(v.label)}</b></span>`; }).join('')}</div>`;
 const hasTank = (rir) => (rir || []).some((v) => { const r = parseRir(v); return r && !r.deload; });
 function rirRow(p) {
   const pos = cyclePos(p), d = cycleDef(p, pos.cycle), wk = pos.week, nx = cycleDef(p, pos.cycle + 1), more = p.repeat && nx.from === pos.cycle + 1;
@@ -824,6 +825,7 @@ function cycleEdit(p) {
     ${inherit ? `<p class="small muted">Zurzeit wie Zyklus ${now}. Sobald du hier etwas änderst, hat er eigene Werte.</p>` : ''}
     <div class="cyc-len"><span>Länge</span><button class="icon-btn" type="button" data-act="cyc-len" data-c="${c}" data-val="-1" aria-label="Eine Woche kürzer" ${vals.length < 2 ? 'disabled' : ''}>−</button><b class="num">${vals.length} ${vals.length === 1 ? 'Woche' : 'Wochen'}</b><button class="icon-btn" type="button" data-act="cyc-len" data-c="${c}" data-val="1" aria-label="Eine Woche länger">+</button></div>
     <div class="rir-edit">${vals.map((v, i) => `<label><small>W${i + 1}</small><input id="plan-rir-${i}" autocomplete="off" autocapitalize="characters" value="${esc(v == null ? '' : String(v))}" data-bind="rir" data-i="${i}" data-c="${c}"></label>`).join('')}</div>
+    <p class="err" id="rir-msg" role="alert" hidden></p>
     <p class="small muted">Zahl, Bereich wie 0-1 oder D für Deload. Leer = Wert der Übung. Bei 0-1 gilt für große Übungen wie Kniebeuge 1, für kleine wie Curls 0.</p>
     ${strength ? `<div class="cyc-pre"><span class="small muted">Oder eine Vorlage nehmen:</span>${CYCLE_PRESETS[p.type].map((x, i) => `<button class="chip-card" type="button" aria-pressed="${JSON.stringify(x.rir) === JSON.stringify(vals)}" data-act="cyc-preset" data-c="${c}" data-val="${i}"><span>${esc(x.name)}${JSON.stringify(x.rir) === best ? ' <em>passt zu deinem Level</em>' : ''}</span><small class="num">${x.rir.map((v) => (v === 'D' ? 'Deload' : String(v).replace('-', '–'))).join(' · ')}</small></button>`).join('')}</div>` : ''}</section>`;
 }
