@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.19.0';
+const APP_VERSION = '2.20.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
@@ -274,7 +274,10 @@ document.addEventListener('click', (ev) => {
       const per100 = {}; NUTRIENTS.forEach(([nk]) => { per100[nk] = num(d.per100[nk]); }); per100.kcal = kcal;
       ['protein', 'carbs', 'fat'].forEach((nk) => { if (per100[nk] == null) per100[nk] = 0; });
       const food = { id, ean: d.ean || '', name: str(d.name) || (d.ean ? 'Produkt ' + d.ean : 'Lebensmittel'), brand: str(d.brand), unit: d.unit === 'ml' ? 'ml' : 'g', portion: num(d.portion), per100, lastAmount: old.lastAmount || null, usedAt: Date.now(), uses: old.uses || 0 };
-      S.nut.foods[id] = food; save(); na.labelRead = false; openAmount(food); break;
+      if (old.shared) food.shared = true;
+      S.nut.foods[id] = food; save(); na.labelRead = false;
+      if (food.ean && na.share !== false && old.source !== 'shared' && old.source !== 'off') shareFood(food); // fremde Einträge bleiben, wie sie sind
+      openAmount(food); break;
     }
     case 'amount-quick': { const na = S.ui.nutAdd; if (!na) break; na.amount = fmt(Number(ds.val)); render(); break; }
     case 'amount-add': {
@@ -316,6 +319,9 @@ document.addEventListener('click', (ev) => {
       save(); S.ui.entry = null; render(); break;
     }
     case 'off-search': offSearch(); break;
+    case 'bls-pick': { const f = blsByCode(ds.id); if (!f) break; const food = S.nut.foods['bls-' + f[0]] || blsFood(f); food.usedAt = Date.now(); S.nut.foods[food.id] = food; save(); openAmount(food); break; }
+    case 'shared-pick': { const st = S.ui.offRes, f = st && st.shared && st.shared[Number(ds.i)]; if (!f) break; const food = S.nut.foods[f.id] || f; food.usedAt = Date.now(); S.nut.foods[food.id] = food; save(); openAmount(food); break; }
+    case 'food-report': { const na = S.ui.nutAdd; if (na && na.food) reportFood(na.food); break; }
     case 'off-pick': { const st = S.ui.offRes, f = st && st.items[Number(ds.i)]; if (!f) break; const food = S.nut.foods[f.id] || f; food.usedAt = Date.now(); S.nut.foods[food.id] = food; save(); openAmount(food); break; }
     case 'water': { const day = ensureDay(S.ui.nutDate); day.water = Math.max(0, (day.water || 0) + Number(ds.ml)); saveSoon(); render(); break; }
     case 'kcal-auto': {

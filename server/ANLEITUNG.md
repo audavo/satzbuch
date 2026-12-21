@@ -56,7 +56,13 @@ Mit eigenem Mailversand geht es in der App von allein:
 2. In den Vorlagen „Reset password“ und „Confirm signup“ den Code `{{ .Token }}` statt des Links einsetzen. Links öffnen auf dem iPhone Safari statt der App.
 3. In `js/account.js` `mail: true` setzen.
 
-## 7. Coach (Fragen an Claude in der App)
+## 7. Gemeinsame Produktliste
+
+Im **SQL Editor** den Inhalt von `schema_foods.sql` ausführen. Danach finden alle Nutzer die Produkte, die andere mit Barcode angelegt haben. Ohne diesen Schritt läuft die App trotzdem, sie teilt dann nur nichts.
+
+Am Ende der Datei stehen Befehle, mit denen du gemeldete Produkte ansiehst, wieder einblendest oder löschst.
+
+## 8. Coach (Fragen an Claude in der App)
 
 Der Coach kostet pro Frage Geld. Abgerechnet wird über ein eigenes Konto bei Anthropic, ein Claude-Abo reicht dafür nicht automatisch. Solange `chat: false` in `js/account.js` steht, sieht man in der App nichts davon.
 

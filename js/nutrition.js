@@ -54,7 +54,7 @@ function dateLabel(k) {
 /* ---------- entry detail sheet ---------- */
 const ENTRY_ROWS = [['kcal', 'Kalorien', 'kcal', 0], ['protein', 'Eiweiß', 'g', 1], ['carbs', 'Kohlenhydrate', 'g', 1], ['sugar', 'davon Zucker', 'g', 1], ['fat', 'Fett', 'g', 1], ['fiber', 'Ballaststoffe', 'g', 1], ['salt', 'Salz', 'g', 2]];
 function findEntry(id) { const day = S.nut.days[S.ui.nutDate]; return day ? day.entries.find((e) => e.id === id) || null : null; }
-function entrySource(e, food) { return food && food.source === 'off' ? 'Open Food Facts' : food ? 'Eigenes Produkt' : e.estimated ? 'Geschätzt von Claude' : 'Manuell eingetragen'; }
+function entrySource(e, food) { return food && food.source === 'off' ? 'Open Food Facts' : food && food.source === 'bls' ? 'Bundeslebensmittelschlüssel' : food && food.source === 'shared' ? 'Von anderen Nutzern' : food ? 'Eigenes Produkt' : e.estimated ? 'Geschätzt von Claude' : 'Manuell eingetragen'; }
 function scaleEntry(e, amt) { const k = amt / e.amount, now = {}; ENTRY_ROWS.forEach(([key]) => { if (e[key] != null) now[key] = key === 'kcal' ? Math.round(e[key] * k) : key === 'salt' ? Math.round(e[key] * k * 100) / 100 : r1(e[key] * k); }); return now; }
 function entryRows(e, food, amountStr) {
   const amt = num(amountStr);
@@ -149,6 +149,73 @@ function handleEan(code) {
   if (food) openAmount(food); else lookupOff(ean);
 }
 
+/* ---------- Bundeslebensmittelschlüssel (BLS 4.0): Grundlebensmittel ohne Marke, liegt als data/bls.json in der App ----------
+   Neu erzeugen mit tools/make-bls.py. Quelle muss in der App genannt werden (CC BY 4.0). */
+const BLS_NOTE = 'Nährwerte von Grundlebensmitteln: Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut (CC BY 4.0).';
+let BLS = null, blsWait = null;
+const foldText = (s) => String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
+// Wörter, die im BLS anders heißen
+const BLS_SYN = { brokkoli: 'broccoli', eier: 'huhnerei', ei: 'huhnerei', nudeln: 'teigwaren', spaghetti: 'teigwaren', pasta: 'teigwaren', hack: 'hackfleisch', rinderhack: 'rind hackfleisch', huttenkase: 'korniger frischkase', 'cottage cheese': 'korniger frischkase', hahnchen: 'hahnchen', huhn: 'hahnchen', pute: 'pute' };
+function blsLoad() {
+  if (BLS || blsWait) return;
+  blsWait = fetch('data/bls.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('http ' + r.status))))
+    .then((j) => { BLS = j.foods.map((f) => { const h = foldText(f[1]); return { f, h, n: h.replace(/[^a-z0-9]/g, '') }; }); refreshFoodResults(); })
+    .catch(() => { blsWait = null; });
+}
+const blsFood = (f) => ({ id: 'bls-' + f[0], ean: '', name: f[1], brand: '', unit: 'g', portion: null, source: 'bls',
+  per100: { kcal: f[2], protein: f[3] || 0, carbs: f[4] || 0, sugar: f[5], fat: f[6] || 0, fiber: f[7], salt: f[8] }, lastAmount: null, usedAt: 0, uses: 0 });
+// Mehrzahl und kurze Endungen: „Mandeln“ findet auch „Mandel“
+const wordForms = (t) => [t, ...(t.length >= 5 ? ['en', 'n', 'e', 's'].filter((x) => t.endsWith(x)).map((x) => t.slice(0, -x.length)) : [])];
+/* Treffer zuerst, bei denen der Name mit dem Wort beginnt, dann kurze Namen und rohe Lebensmittel */
+function blsSearch(query, max) {
+  if (!BLS) return [];
+  let q = foldText(query).trim(); q = BLS_SYN[q] || q;
+  const terms = q.split(/\s+/).filter(Boolean).map(wordForms), qn = q.replace(/[^a-z0-9]/g, ''); if (!terms.length) return [];
+  const first = terms[0].reduce((a, b) => (b.length < a.length ? b : a)), esc1 = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const whole = new RegExp('^' + esc1 + '\\w{0,2}($|[\\s,(/])'), word = new RegExp('(^|[\\s/(,-])' + esc1);
+  const out = [];
+  for (const x of BLS) {
+    if (!(terms.every((v) => v.some((t) => x.h.includes(t))) || (qn.length >= 4 && x.n.includes(qn)))) continue;
+    const rank = whole.test(x.h) || (qn.length >= 4 && x.n.startsWith(qn)) ? 0 : x.h.startsWith(first) ? 1 : word.test(x.h) ? 2 : 3;
+    out.push([rank, x.h.length - (/\broh\b/.test(x.h) ? 10 : 0), x.f]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, max).map((x) => x[2]);
+}
+const blsByCode = (code) => { const x = BLS && BLS.find((y) => y.f[0] === code); return x ? x.f : null; };
+
+/* ---------- Gemeinsame Produktliste: Produkte mit Barcode, die Nutzer selbst angelegt haben (server/schema_foods.sql) ----------
+   Nur mit Konto. Gesucht wird, wenn Open Food Facts ein Produkt nicht kennt. Wer etwas teilt, bleibt für andere unsichtbar. */
+const SHARED_COLS = 'ean,name,brand,unit,portion,kcal,protein,carbs,sugar,fat,fiber,salt';
+const shareOn = () => typeof ACC_ON !== 'undefined' && ACC_ON && !!ACC && !ACC.expired;
+const optNum = (v) => (v == null || v === '' || !isFinite(+v) ? null : +v);
+const sharedFood = (r) => ({ id: r.ean, ean: r.ean, name: str(r.name), brand: str(r.brand), quantity: '', unit: r.unit === 'ml' ? 'ml' : 'g', portion: optNum(r.portion), source: 'shared',
+  per100: { kcal: Math.round(+r.kcal || 0), protein: +r.protein || 0, carbs: +r.carbs || 0, sugar: optNum(r.sugar), fat: +r.fat || 0, fiber: optNum(r.fiber), salt: optNum(r.salt) }, lastAmount: null, usedAt: Date.now(), uses: 0 });
+async function sharedByEan(ean) {
+  if (!shareOn()) return null;
+  try { const r = await srvMe(`/rest/v1/shared_foods?select=${SHARED_COLS}&ean=eq.${encodeURIComponent(ean)}`, { method: 'GET' }); return r && r[0] ? sharedFood(r[0]) : null; }
+  catch (e) { return null; }
+}
+async function sharedSearch(q) {
+  if (!shareOn()) return [];
+  const words = String(q).replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 4); if (!words.length) return [];
+  const pat = encodeURIComponent('*' + words.join('*') + '*');
+  try { const r = await srvMe(`/rest/v1/shared_foods?select=${SHARED_COLS}&or=(name.ilike.${pat},brand.ilike.${pat})&order=name&limit=20`, { method: 'GET' }); return (r || []).map(sharedFood); }
+  catch (e) { return []; }
+}
+/* Teilen läuft im Hintergrund. Klappt es nicht, bleibt das Produkt trotzdem auf dem Handy. */
+async function shareFood(food) {
+  if (!shareOn() || !food.ean) return;
+  const p = food.per100, body = { p_ean: food.ean, p_name: food.name, p_brand: food.brand || '', p_unit: food.unit, p_portion: food.portion || null };
+  NUTRIENTS.forEach(([k]) => { body['p_' + k] = p[k] == null ? null : p[k]; });
+  try { const r = await srvMe('/rest/v1/rpc/food_share', { body }); if (r === 'ok') { food.shared = true; save(); } } catch (e) { /* bleibt nur auf dem Handy */ }
+}
+async function reportFood(food) {
+  const a = S.ui.nutAdd; if (!food || !food.ean) return;
+  try { await srvMe('/rest/v1/rpc/food_report', { body: { p_ean: food.ean } }); if (a) a.reported = food.ean; }
+  catch (e) { if (a) a.error = 'Melden hat nicht geklappt. Prüf dein Internet und versuch es noch einmal.'; }
+  if (S.ui.nutAdd === a) render();
+}
+
 /* ---------- Open Food Facts: free product database (ODbL) ---------- */
 const OFF_FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,quantity,nutriments,serving_quantity,product_quantity_unit';
 function offProductToFood(prod, code) {
@@ -177,11 +244,17 @@ async function lookupOff(ean) {
   } catch (e) { failed = true; }
   clearTimeout(timer);
   if (S.ui.nutAdd !== a || a.step !== 'busy') return;
+  const draft = emptyDraft(ean), food = prod ? offProductToFood(prod, ean) : null;
+  if (food) { a.ctl = null; S.nut.foods[ean] = food; save(); openAmount(food); return; }
+  // Nicht bei Open Food Facts oder ohne Nährwerte: vielleicht hat es schon jemand anderes angelegt
+  if (shareOn()) {
+    a.msg = 'Suche in den Produkten anderer Nutzer …'; render();
+    const sh = await sharedByEan(ean);
+    if (S.ui.nutAdd !== a || a.step !== 'busy') return;
+    if (sh) { a.ctl = null; S.nut.foods[ean] = sh; save(); openAmount(sh); return; }
+  }
   a.ctl = null;
-  const draft = emptyDraft(ean);
   if (prod) {
-    const food = offProductToFood(prod, ean);
-    if (food) { S.nut.foods[ean] = food; save(); openAmount(food); return; }
     draft.name = str(prod.product_name_de) || str(prod.product_name) || str(prod.generic_name_de);
     draft.brand = str(prod.brands).split(',')[0].trim();
     draft.unit = /^(ml|cl|l)$/i.test(str(prod.product_quantity_unit)) ? 'ml' : 'g';
@@ -211,6 +284,7 @@ async function offSearch() {
     }
     throw { busy: true };
   };
+  sharedSearch(q).then((list) => { if (S.ui.offRes !== st) return; st.shared = list; refreshFoodResults(); });
   try {
     let items = await get('de');
     if (!items.length && S.ui.offRes === st) items = await get('world');
@@ -347,10 +421,20 @@ function foodResults() {
       ? `<p class="week-label">Open Food Facts · ${st.items.length} Treffer für „${esc(st.q)}“</p><div class="swap">${st.items.map((f, i) => foodItem(f, 'off-pick', `data-i="${i}"`)).join('')}</div><p class="off-note">Daten von Open Food Facts (ODbL). Nur Produkte mit Nährwerten werden angezeigt.</p>`
       : `<p class="small muted">Für „${esc(st.q)}“ nichts in Open Food Facts gefunden. Versuch einen anderen Begriff oder leg das Produkt selbst an.</p>`;
   }
+  let bls = '';
+  if (q.length >= 2) {
+    if (!BLS) { blsLoad(); bls = '<p class="small muted">Lade Lebensmittel …</p>'; }
+    else {
+      const have = new Set(own.map((f) => f.id)), list = blsSearch(q, 12).filter((f) => !have.has('bls-' + f[0]));
+      if (list.length) bls = `<p class="week-label">Lebensmittel</p><div class="swap">${list.map((f) => foodItem(blsFood(f), 'bls-pick', `data-id="${esc(f[0])}"`)).join('')}</div><p class="off-note">${BLS_NOTE}</p>`;
+    }
+  }
+  const shown = new Set(own.map((f) => f.id)), shList = st && st.shared ? st.shared.map((f, i) => [f, i]).filter(([f]) => !shown.has(f.id)) : [];
+  const sh = shList.length ? `<p class="week-label">Von anderen Nutzern angelegt</p><div class="swap">${shList.map(([f, i]) => foodItem(f, 'shared-pick', `data-i="${i}"`)).join('')}</div>` : '';
   const ownBlock = own.length
     ? `<p class="week-label">${q ? 'Deine Produkte' : 'Zuletzt verwendet'}</p><div class="swap">${own.map((f) => foodItem(f, 'food-pick', `data-id="${esc(f.id)}"`)).join('')}</div>`
     : q ? '' : '<p class="small muted">Tipp einen Begriff ein und tippe auf „In der Datenbank suchen“. Gescannte und gesuchte Produkte merkt sich die App.</p>';
-  return ownBlock + off;
+  return ownBlock + bls + sh + off;
 }
 function refreshFoodResults() { const box = document.getElementById('food-results'); if (box) box.innerHTML = foodResults(); }
 function addPanel() {
@@ -384,6 +468,7 @@ function addPanel() {
       <p class="small muted">Nährwerte pro 100 ${esc(d.unit)}</p>
       <div class="edit-grid">${[...NUTRIENTS.slice(1), NUTRIENTS[0]].map(([k, l]) => `<label class="field">${l}<input id="pd-${k}" inputmode="decimal" value="${esc(d.per100[k])}" data-bind="draft100" data-f="${k}"></label>`).join('')}</div>
       ${kcalHintP(d.per100, 'pd')}
+      ${d.ean && shareOn() ? `<label class="check"><input type="checkbox" id="pd-share" ${a.share !== false ? 'checked' : ''} data-bind="nutf" data-f="share">Für alle Satzbuch-Nutzer teilen, ohne deinen Namen</label>` : ''}
       <button class="btn primary" type="button" data-act="product-save">Speichern und weiter</button>
     </div>`;
   } else if (a.step === 'amount') {
@@ -391,7 +476,9 @@ function addPanel() {
     const quick = [...new Set([f.portion, f.lastAmount, 50, 100, 150, 200, 250].filter((x) => x > 0))].slice(0, 6);
     body = `<div class="stack">
       <div><h3>${esc(f.name)}</h3><p class="small muted num">${f.brand ? esc(f.brand) + ' · ' : ''}100 ${esc(unit)}: ${fmt(f.per100.kcal, 0)} kcal · ${macroText(f.per100)}</p>
-        ${f.source === 'off' ? '<p class="off-note">Nährwerte von Open Food Facts (ODbL). Kurz mit der Packung vergleichen.</p>' : ''}</div>
+        ${f.source === 'off' ? '<p class="off-note">Nährwerte von Open Food Facts (ODbL). Kurz mit der Packung vergleichen.</p>' : ''}
+        ${f.source === 'bls' ? `<p class="off-note">${BLS_NOTE} Durchschnittswerte, je 100 g essbarer Anteil.</p>` : ''}
+        ${f.source === 'shared' ? `<p class="off-note">Von einem anderen Nutzer angelegt. Kurz mit der Packung vergleichen. ${a.reported === f.ean ? '<strong>Danke, ist gemeldet.</strong>' : '<button class="link" type="button" data-act="food-report">Werte stimmen nicht? Melden</button>'}</p>` : ''}</div>
       <div class="chips">${quick.map((q) => `<button class="chip" type="button" data-act="amount-quick" data-val="${q}" aria-pressed="${num(a.amount) === q}">${fmt(q)} ${esc(unit)}${q === f.portion ? ' (Portion)' : ''}</button>`).join('')}</div>
       <label class="field">Menge (${esc(unit)})<input id="nut-amount" inputmode="decimal" value="${esc(a.amount)}" data-bind="nutAmount"></label>
       <p class="amount-preview num" id="amount-preview">= ${fmt(v.kcal, 0)} kcal · ${macroText(v)}</p>
@@ -399,7 +486,7 @@ function addPanel() {
       <button class="link" type="button" data-act="food-edit" style="justify-self:start">Werte des Produkts bearbeiten</button>
     </div>`;
   } else if (a.step === 'foods') {
-    body = `<label class="field">Lebensmittel suchen<input id="food-q" type="search" enterkeyhint="search" autocomplete="off" value="${esc(S.ui.foodQuery)}" placeholder="z. B. Skyr, Haferflocken, Marke oder Barcode" data-bind="foodq"></label>
+    body = `<label class="field">Lebensmittel suchen<input id="food-q" type="search" enterkeyhint="search" autocomplete="off" value="${esc(S.ui.foodQuery)}" placeholder="z. B. Banane, Skyr, Marke oder Barcode" data-bind="foodq"></label>
       <button class="btn primary" type="button" data-act="off-search" style="justify-self:start">${svgI('search', 16)} In der Datenbank suchen</button>
       <div class="stack" id="food-results" style="gap:10px">${foodResults()}</div>
       <button class="link" type="button" data-act="product-new" style="justify-self:start">+ Produkt ohne Barcode anlegen</button>`;
