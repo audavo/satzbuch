@@ -9,12 +9,12 @@ Einladungscodes: TEST1 bis TEST9. Code aus der "E-Mail": 123456.
 Für den Coach zusätzlich chat:true eintragen. Die Antworten sind fest eingebaut, es wird nichts an Claude geschickt.
 /_test steuert den Server: {"chat":"ok|refusal|cut|error|drop|limit_user|limit_all|not_set_up"}, {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
 """
-import json, time, uuid
+import json, re, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 LOCK, DB = Lock(), {}
-def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None)
+def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={})
 reset()
 
 class H(BaseHTTPRequestHandler):
@@ -40,7 +40,7 @@ class H(BaseHTTPRequestHandler):
                 if b.get('expire'): DB['access'].clear()
                 if b.get('kill'): DB['access'].clear(); DB['refresh'].clear()
                 if 'state' in b: DB['state'][b['uid']] = {'rev': b['rev'], 'data': b['state']}
-                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last']} if b.get('dump') else {})
+                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last'], 'foods': DB['foods'], 'reports': {k: list(v) for k, v in DB['reports'].items()}} if b.get('dump') else {})
             DB['log'].append(self.command + ' ' + p)
             if DB['down']: return self.out(503, {'message': 'down'})
             if self.headers.get('apikey') != 'test': return self.out(401, {'message': 'No API key'})
@@ -77,6 +77,25 @@ class H(BaseHTTPRequestHandler):
                 if not me: return self.out(409, {'code': '23503', 'message': 'foreign key'})
                 if (b['p_base'] == 0) == bool(row) or (row and row['rev'] != b['p_base']): return self.out(200, None)
                 DB['state'][uid] = {'rev': b['p_base'] + 1, 'data': b['p_data']}; return self.out(200, b['p_base'] + 1)
+            if p.startswith('/rest/v1/shared_foods'):
+                from urllib.parse import unquote
+                q = unquote(p); vis = [f for f in DB['foods'].values() if not f['hidden']]
+                cols = lambda f: {k: v for k, v in f.items() if k not in ('added_by', 'hidden')}
+                m = re.search(r'ean=eq\.(\d+)', q)
+                if m: return self.out(200, [cols(f) for f in vis if f['ean'] == m.group(1)])
+                m = re.search(r'name\.ilike\.\*(.*?)\*,', q); pat = re.compile('.*'.join(map(re.escape, m.group(1).split('*'))), re.I) if m else None
+                return self.out(200, [cols(f) for f in vis if pat and (pat.search(f['name']) or pat.search(f['brand']))][:20])
+            if p == '/rest/v1/rpc/food_share':
+                f = {k[2:]: v for k, v in b.items()}; old = DB['foods'].get(f['ean'])
+                if not re.match(r'^\d{8,14}$', f['ean']) or not 2 <= len(f['name'].strip()) <= 80 or not 0 <= f['kcal'] <= 930: return self.out(200, 'bad')
+                if old and old['added_by'] != uid and not old['hidden']: return self.out(200, 'exists')
+                f.update(added_by=uid, hidden=False); DB['foods'][f['ean']] = f; DB['reports'][f['ean']] = set(); return self.out(200, 'ok')
+            if p == '/rest/v1/rpc/food_report':
+                f = DB['foods'].get(b['p_ean'])
+                if not f: return self.out(200, 'gone')
+                r = DB['reports'].setdefault(f['ean'], set()); r.add(uid)
+                if len(r) >= 2 or f['added_by'] == uid: f['hidden'] = True
+                return self.out(200, 'ok')
             if p == '/rest/v1/rpc/delete_me': DB['users'].pop(me['email'], None); DB['state'].pop(uid, None); return self.out(204)
             if not chat: return self.out(404, {'message': 'not found'})
         self.chat(*chat) # ohne Sperre, weil die Antwort länger dauert

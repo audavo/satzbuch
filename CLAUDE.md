@@ -47,7 +47,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/planrules.js` | Feste Regeln, aus denen das Plan-Gerüst entsteht (`buildSkeleton`) |
 | `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause erkennen |
 | `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
-| `js/nutrition.js` | Ernährung, Scanner, Open Food Facts |
+| `js/nutrition.js` | Ernährung, Scanner, Open Food Facts, Grundlebensmittel aus dem BLS (`blsSearch`), gemeinsame Produktliste (`sharedByEan`, `shareFood`) |
 | `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
 | `js/figure.js` | Muskelbild: welche Muskeln ein Tag trifft (`dayMuscles`), gezeichnete Figur (`muscleFigure`) |
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
@@ -58,7 +58,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
 | `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
-Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
+Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.py`, nicht von Hand ändern), `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
 
 ### Anzeige und Aktionen
 
@@ -90,6 +90,7 @@ Dazu `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu lade
 | `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
 | `body` | Messungen `{id, at, weight, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck}`, neueste zuerst, alle Werte optional |
 | `me` | Grunddaten aus dem Profil `{name, sex, age, height}`, alle optional. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
+| `nut.foods` | Bekannte Produkte. `source` ist `off`, `bls`, `shared` oder fehlt (selbst angelegt), `shared: true` heißt „von diesem Nutzer geteilt“ |
 | `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt (`step`) oder eigene Gewichtsliste (`weights`). Schlüssel ist `exSlug(name)` |
 
 Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen**:
@@ -116,7 +117,7 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 
 ### Coach
 
-- Weg: App → Edge Function `chat` (`server/functions/chat/index.ts`) → Claude. Der API-Schlüssel steht nur bei Supabase. Einrichten: `server/ANLEITUNG.md`, Abschnitt 7.
+- Weg: App → Edge Function `chat` (`server/functions/chat/index.ts`) → Claude. Der API-Schlüssel steht nur bei Supabase. Einrichten: `server/ANLEITUNG.md`, Abschnitt 8.
 - Nur mit Konto, ab 18 (`CHAT_AGE`) und nach Zustimmung, weil Gesundheitsdaten an Anthropic gehen. Die Zustimmungsseite zeigt genau den Text, der mitgeht (`chatContext()`). **Kommt dort etwas Neues hinein, muss es auch in `viewPrivacy()` stehen.** Name, E-Mail und Notizen gehen nie mit.
 - Der Verlauf liegt nur auf dem Handy (`satzbuch.chat`), nicht im Backup und nicht im Konto. Beim Abmelden wird er gelöscht.
 - Grenzen pro Tag stehen in `server/schema_chat.sql`. Regeln für die Antworten stehen im Text `RULES` auf dem Server, dafür braucht es kein App-Update.
@@ -131,6 +132,8 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 - **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. iOS gibt die Sperre bei jedem App-Wechsel frei, deshalb wird sie bei der Rückkehr und bei jedem Satz neu angefordert. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
 - **Formulare:** Datumsfelder brauchen in Safari `appearance: none`, sonst ragen sie aus der Spalte. `.field` ist eine Spalte, Beschriftung und Einheit deshalb zusammen in ein `<span>`. Desktop-Browser zeigen den Datumsfehler nicht.
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
+- **Lebensmittel suchen:** Beim Tippen erscheinen sofort eigene Produkte und Grundlebensmittel aus dem BLS (7.140 Stück, liegt in der App, wird erst bei der ersten Suche geladen). „In der Datenbank suchen“ fragt dann die gemeinsame Produktliste und Open Food Facts. Der BLS nennt manches anders als im Alltag, solche Wörter stehen in `BLS_SYN`. Seine Quelle (Max Rubner-Institut, CC BY 4.0) muss in der App sichtbar bleiben.
+- **Gemeinsame Produktliste (`server/schema_foods.sql`):** Kennt Open Food Facts einen Barcode nicht, sucht die App dort. Wer ein Produkt mit Barcode anlegt, teilt es (abwählbar). Der Server prüft die Werte selbst, fremde Einträge lassen sich nicht überschreiben, zwei Meldungen blenden ein Produkt aus. Wer es angelegt hat, sehen andere nie.
 - **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
 - **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken.
 
@@ -277,6 +280,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.17.0 | v26 | Anleitungen für alle 132 Übungen, Begriffe wie RIR einfach erklärt, Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 | 2.18.0 | v27 | Sicheres Kalorienziel, Mindestalter 16, Pausenuhr und Bildschirm bleiben an, Nachfrage bei offenen Sätzen und beim Löschen, Schutz vor Tippfehlern, Warnung bei vollem Speicher, größere Knöpfe |
 | 2.19.0 | v28 | Eigene Gewichte pro Gerät, Intensität nach Level und für jeden Zyklus einstellbar, mehr Fragen zur Erfahrung im Einstieg, Coach vorbereitet (noch ausgeschaltet) |
+| 2.20.0 | v29 | Über 7.000 Grundlebensmittel aus dem Bundeslebensmittelschlüssel, gemeinsame Produktliste für Barcodes, die Open Food Facts nicht kennt |
 
 ## Offene Punkte
 
