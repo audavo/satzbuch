@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.20.0';
+const APP_VERSION = '2.20.1';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, datenschutz: viewPrivacy };
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
@@ -165,7 +165,7 @@ document.addEventListener('click', (ev) => {
       const e = findEx(ds.ex); if (!e) break;
       const lastW = num(e.sets[e.sets.length - 1].w) || 0, lad = ladder(e.name);
       let w = lad.round(lastW * 0.75); if (w >= lastW) w = lad.own ? lad.down(lastW) : Math.max(0, lastW - lad.step);
-      e.sets.push({ w: w ? fmt(w) : '', r: '', t: '', d: '', rpe: '', done: false, drop: true });
+      e.sets.push({ w: w ? fmt(w, 2) : '', r: '', t: '', d: '', rpe: '', done: false, drop: true });
       setRest(null); renderRest(); save(); render();
       const inp = document.getElementById(`r-${e.id}-${e.sets.length - 1}`); if (inp) inp.focus();
       break;

@@ -146,11 +146,11 @@ Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
 - **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30), im Schnitt über alle Arbeitssätze (`effortOf`), nicht nur der beste. Sätze vor dem schwersten gelten als Aufwärmen, leichtere danach werden umgerechnet. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich. Dropsätze und Deload zählen nicht.
   - **Wiederholungen:** was beim Wochenziel in jedem Satz drin ist, plus eine. War mehr im Tank als geplant, steigt die Zahl um entsprechend mehr.
   - **Ohne Tank-Angabe (`quick`):** Wurde wieder gesteigert und der letzte Satz war so stark wie der erste, nimmt die App eine Wiederholung mehr im Tank an.
-  - **Mehr Gewicht:** erst wenn alle Sätze das obere Ende schaffen. Höchstens 10 % oder zwei Schritte, waren es mindestens 3 Wiederholungen zu viel, bis 20 %. Ist der nächste Schritt zu groß (oft bei leichten Kurzhanteln), geht es bis zu `OVER_REPS` über den Bereich.
-  - **Weniger Gewicht:** nicht nach einem einzelnen schwachen Tag und nicht direkt nach einer Erhöhung.
+  - **Mehr Gewicht:** erst wenn alle Sätze das obere Ende schaffen. Höchstens 10 % oder zwei Schritte, waren es mindestens 3 Wiederholungen zu viel, bis 20 %. Ist der nächste Schritt zu groß (oft bei leichten Kurzhanteln), geht es mit dem alten Gewicht über den Bereich hinaus, höchstens bis 30 Wiederholungen. Der Schritt kommt, sobald mit dem neuen Gewicht höchstens 2 Wiederholungen zum Bereich fehlen (unter 10 Wiederholungen nur 1), ab `OVER_REPS` über dem Bereich dürfen 4 fehlen. Der Text sagt immer, dass das Absicht ist und ab wann der Schritt kommt. Gleich am oberen Ende hochzugehen und mit 5 bis 9 Wiederholungen neu anzufangen, hat der Betreiber am 23.12.2026 abgelehnt.
+  - **Weniger Gewicht:** nicht nach einem einzelnen schwachen Tag und nicht direkt nach einer Erhöhung. Läge das leichtere Gewicht schon wieder am oberen Ende des Bereichs (ab eine Wiederholung darunter, gerechnet mit dem besseren der letzten beiden Trainings), bleibt man beim schwereren, solange damit mindestens 3 Wiederholungen drin sind. Wird es leichter, dann mit so vielen Wiederholungen, wie damit wirklich drin sind, nicht pauschal mit dem unteren Ende.
   - **Pause:** ab 3 Wochen ohne die Übung keine Steigerung, ab 6 Wochen 10 % leichter.
 - **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
-- **Gewichtsschritte (`ladder`):** Hat die Übung eine eigene Liste (`exset.weights`, zum Beispiel Kabelturm 5, 7, 9, 14 …), gibt es nur diese Gewichte. Ist der Sprung zum nächsten groß, sammelt man vorher mehr Wiederholungen, höchstens 30. Sonst `stepFor`: eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt.
+- **Gewichtsschritte (`ladder`):** Hat die Übung eine eigene Liste (`exset.weights`, zum Beispiel Kabelturm 5, 7, 9, 14 …), gibt es nur diese Gewichte. Ist der Sprung zum nächsten groß, sammelt man vorher mehr Wiederholungen, höchstens 30. Sonst `stepFor`: eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt. Trainingsgewichte immer mit `fmt(x, 2)` ausgeben, sonst wird aus 11,25 kg beim Abhaken 11,3.
 - **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
 - **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`). `deloadNote` zeigt auf Startseite und Trainingsseite einen Hinweis in der Woche davor, in der Woche selbst und zum Start des nächsten Zyklus. Dort nur versprechen, was belegt ist: Ein Deload hilft beim Erholen und kostet keine Muskeln, „kommst stärker zurück“ ist nicht belegt.
 - **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
@@ -208,7 +208,7 @@ Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die 
 | 1 bis 2 im Tank bringt bei Trainierten ähnlich viel Muskeln wie bis zum Versagen, ermüdet aber weniger | Refalo 2024 (10.1080/02640414.2024.2321021), 18 Personen, 8 Wochen | mittel |
 | Nach 10 Wochen Pause ist der alte Stand schnell wieder da | Halonen 2024, PubMed 39364857, 55 Untrainierte | mittel |
 | Genaue Werte pro Woche, leichterer erster Zyklus, Wochen nach der Pause, Level tiefer nach einem Jahr | keine direkte Studie | Festlegung |
-| 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
+| 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, beim schwereren Gewicht bleiben, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
 | Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
 | Dehnen: mehr als etwa 4 Minuten pro Muskel und Training bringt nichts extra | Ingram 2025 (Sports Medicine 55, Heft 3), PubMed 39614059 | gut |
 | Mindestens 1.200 und 1.500 kcal ohne ärztliche Begleitung | verbreitete Empfehlung, keine Leitlinie geprüft | Praxis |
@@ -281,6 +281,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.18.0 | v27 | Sicheres Kalorienziel, Mindestalter 16, Pausenuhr und Bildschirm bleiben an, Nachfrage bei offenen Sätzen und beim Löschen, Schutz vor Tippfehlern, Warnung bei vollem Speicher, größere Knöpfe |
 | 2.19.0 | v28 | Eigene Gewichte pro Gerät, Intensität nach Level und für jeden Zyklus einstellbar, mehr Fragen zur Erfahrung im Einstieg, Coach vorbereitet (noch ausgeschaltet) |
 | 2.20.0 | v29 | Über 7.000 Grundlebensmittel aus dem Bundeslebensmittelschlüssel, gemeinsame Produktliste für Barcodes, die Open Food Facts nicht kennt |
+| 2.20.1 | v30 | Vorschläge springen nicht mehr auf ein zu leichtes Gewicht zurück und bleiben bei großen Schritten nicht hängen, klarer Text bei mehr Wiederholungen als im Plan, Gewichte mit zwei Nachkommastellen |
 
 ## Offene Punkte
 
@@ -288,7 +289,8 @@ git config user.email audavo@users.noreply.github.com
 
 - **Stillstand wird nicht erkannt.** Nach mehreren gleichen Einheiten kommt kein anderer Vorschlag.
 - Ohne Tank-Angabe kann die App nur schätzen, wie schwer es war.
-- Nach Änderungen an `suggestion()` alte und neue Rechnung mit denselben simulierten Verläufen vergleichen, nicht nur Einzelfälle.
+- Sehr große Schritte (je nach Bereich ab etwa 40 bis 65 %, z. B. 2 auf 4 kg) kommen nie von selbst, weil `e1rm` höchstens 30 Wiederholungen zählt. Der Text rät dort zu einem Gewicht dazwischen oder zum Ausprobieren.
+- Nach Änderungen an `suggestion()` alte und neue Rechnung mit denselben simulierten Verläufen vergleichen, nicht nur Einzelfälle. Dafür die Scripts aus `index.html` in Node mit `vm` laden (`document`, `localStorage` und Uhr nachbauen) und Sportler monatelang machen lassen, was die App sagt: Kraft wächst 0,3 bis 1 % pro Woche, schwankt je Tag um 1,5 bis 3 %, Wiederholungen bis zum Versagen = 26 bis 36 × (Kraft / Gewicht − 1). Zählen, wie oft es zu schwer, viel zu leicht oder ein Hin und Her ist, mit und ohne Tank-Angabe, für leichte und schwere Übungen.
 
 ### Technische Schulden
 

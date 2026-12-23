@@ -278,10 +278,10 @@ const deloadSets = (n) => Math.max(1, Math.ceil(n / 2));
 function phaseOf(p, wk, cycle) { return p && Array.isArray(p.phases) && cycleDef(p, cycle || cyclePos(p).cycle).from === 1 ? p.phases.find((x) => wk >= x.from && wk <= x.to) || null : null; }
 
 /* ---------- sets per mode ---------- */
-const setText = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) + (s.weight ? ' · ' + fmt(s.weight) + ' kg' : '')
+const setText = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) + (s.weight ? ' · ' + fmt(s.weight, 2) + ' kg' : '')
   : mode === 'strecke' ? `${fmtDist(s.dist)} in ${fmtTime(s.sec || 0)}${s.dist >= 200 && s.sec ? ' (' + fmtPace(s.sec / (s.dist / 1000)) + ')' : ''}`
-  : (s.weight ? fmt(s.weight) + ' kg × ' : '') + s.reps + (s.drop ? ' (Drop)' : '');
-const setShort = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) : mode === 'strecke' ? `${fmtDist(s.dist)} ${fmtTime(s.sec || 0)}` : (s.drop ? 'Drop ' : '') + (s.weight ? fmt(s.weight) + '×' : '') + s.reps;
+  : (s.weight ? fmt(s.weight, 2) + ' kg × ' : '') + s.reps + (s.drop ? ' (Drop)' : '');
+const setShort = (s, mode) => mode === 'zeit' ? fmtDur(s.sec) : mode === 'strecke' ? `${fmtDist(s.dist)} ${fmtTime(s.sec || 0)}` : (s.drop ? 'Drop ' : '') + (s.weight ? fmt(s.weight, 2) + '×' : '') + s.reps;
 const setsText = (sets, mode) => sets.map((s) => setShort(s, mode)).join(' · ');
 const setVol = (sets) => sets.reduce((a, s) => a + (s.weight || 0) * (s.reps || 0), 0);
 const bestE1 = (sets) => Math.max(0, ...sets.map((s) => e1rm(s.weight || 0, s.reps || 0)));
@@ -303,7 +303,7 @@ function lastPerformance(name, filter, mode, exFilter) {
 // Tank eines Satzes: eingetragen, sonst das Ziel von damals, sonst 2
 const rirOf = (s, t) => (s.rpe != null ? Math.max(0, 10 - s.rpe) : t && t.rpe != null ? Math.max(0, 10 - t.rpe) : 2);
 const BREAK_DAYS = 21; // ab dann gilt es als Pause von der Übung
-const OVER_REPS = 5; // so weit über den Bereich, wenn der nächste Gewichtsschritt zu groß ist
+const OVER_REPS = 5; // ab so vielen über dem Bereich darf ein großer Schritt auch mit weniger Wiederholungen beginnen
 /* Leistung im Schnitt über alle Arbeitssätze. Sätze vor dem schwersten sind Aufwärmen, leichtere danach werden umgerechnet.
    extra = so viel mehr Tank annehmen, als eingetragen ist.
    can = Wiederholungen, die mit Gewicht `at` (sonst dem schwersten) und tRir im Tank drin gewesen wären */
@@ -383,7 +383,7 @@ function suggestion(ex, p, at) {
     const long = away >= 2 * BREAK_DAYS && topW > lad.min;
     return out({ weight: topW ? (long ? Math.min(topW, roundW(topW * 0.9)) : topW) : null, reps: inRange(Math.floor(cur.reps)), reason: `${Math.floor(away / 7)} Wochen Pause bei dieser Übung: ${long ? 'etwas leichter wieder einsteigen' : 'erst wieder auf den alten Stand kommen'}, dann steigern.` });
   }
-  const reach = (w) => 30 * (cur.e1 / w - 1) - tRir + 0.05; // geschätzte Wiederholungen mit Gewicht w bei diesem Wochenziel
+  const reach = (w, e1 = cur.e1) => 30 * (e1 / w - 1) - tRir + 0.05; // geschätzte Wiederholungen mit Gewicht w bei diesem Wochenziel
   const repsAt = (w) => { const r = Math.floor(reach(w)); return r >= range.lo - 1 ? inRange(r) : r; };
   const slack = range && range.lo >= 10 ? 2 : 1; // so weit darf ein neues Gewicht anfangs unter dem Bereich liegen
   if (range && topW && lad.own && !lad.own.some((v) => Math.abs(v - topW) < 0.01)) { // letztes Gewicht gibt es an diesem Gerät nicht
@@ -394,7 +394,7 @@ function suggestion(ex, p, at) {
   if (range && topW && p && p.repeat && pos.cycle > 1 && src.cycle < pos.cycle) {
     const ref = lastPerformance(ex.name, (w) => (w.cycle || 1) === pos.cycle - 1 && w.week === pos.week, 'kraft', near);
     const rtop = ref ? Math.max(0, ...ref.sets.filter((s) => !s.drop).map((s) => s.weight || 0)) : 0, w = lad.up(rtop);
-    if (rtop > 0 && w > rtop && w >= topW && reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop)} kg).` });
+    if (rtop > 0 && w > rtop && w >= topW && reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: `Neuer Zyklus: etwas mehr als in Woche ${pos.week} des letzten Zyklus (${fmt(rtop, 2)} kg).` });
   }
   const spare = !quick && cur.rir - (src.target && src.target.rpe != null ? Math.max(0, 10 - src.target.rpe) : tRir) >= 1; // mehr Luft als geplant
   const lessTank = !quick && cur.rir - tRir >= 1; // diese Woche weniger im Tank als letztes Mal
@@ -414,35 +414,47 @@ function suggestion(ex, p, at) {
     let w = lad.up(topW);
     if (w <= topW) return out({ weight: topW, reps: Math.min(30, Math.max(range.hi, more)), reason: `${fmt(topW, 2)} kg ist das schwerste Gewicht in deiner Liste. Steigere dich mit mehr Wiederholungen oder langsamerem Ablassen.` });
     while (lad.up(w) > w && lad.up(w) <= cap && reach(lad.up(w)) >= range.lo) w = lad.up(w);
-    if (reach(w) >= range.lo - slack) return out({ weight: w, reps: repsAt(w), reason: light && w >= two - 1e-9 && w > lad.up(topW) - 1e-9 ? `${fmt(topW)} kg waren klar zu leicht, deshalb gleich ein größerer Schritt.` : `${fmt(topW)} kg schaffst du in allen Sätzen, also mehr Gewicht.` });
-    const past = cur.can >= range.hi + OVER_REPS, next = `Der nächste Schritt (${fmt(w)} kg) ist groß`;
-    if (past && reach(w) >= Math.max(4, range.lo - 4)) return out({ weight: w, reps: Math.floor(reach(w)), reason: `${next}: Fang mit ${Math.floor(reach(w))} Wiederholungen an und arbeite dich wieder hoch.` });
-    // Eigene Liste: dazwischen gibt es nichts. Bis etwa 30 Wiederholungen wächst der Muskel genauso, also so lange weiter sammeln
-    if (past && lad.own) return out({ weight: topW, reps: Math.min(30, more), reason: `${next}: Sammle bei ${fmt(topW, 2)} kg weiter Wiederholungen, bis du ihn schaffst.` });
-    if (past) return out({ weight: topW, reps: range.hi + OVER_REPS, reason: `${next}. Nimm ein Gewicht dazwischen, wenn es eins gibt, oder mach die Wiederholungen langsamer.` });
-    const r = Math.max(range.hi + 1, more);
-    return out({ weight: topW, reps: r, reason: `${next}: Schaff bei ${fmt(topW)} kg erst ${r} Wiederholungen in jedem Satz.` });
+    if (reach(w) >= range.lo - slack) {
+      const r = repsAt(w);
+      return out({ weight: w, reps: r, reason: (light && w >= two - 1e-9 && w > lad.up(topW) - 1e-9 ? `${fmt(topW, 2)} kg waren klar zu leicht, deshalb gleich ein größerer Schritt.` : `${fmt(topW, 2)} kg schaffst du in allen Sätzen, also mehr Gewicht.`)
+        + (r < range.lo ? ` Weniger als ${range.lo} Wiederholungen sind am Anfang ok.` : '') });
+    }
+    // Großer Schritt, oft bei leichten Hanteln: mit dem alten Gewicht über den Bereich hinaus, bis das neue sicher geht.
+    // Bis etwa 30 Wiederholungen wächst der Muskel genauso. Der Text sagt immer, dass das Absicht ist und ab wann der Schritt kommt
+    const few = Math.max(4, range.lo - 4), big = `Der Schritt auf ${fmt(w, 2)} kg ist groß (+${Math.round((w / topW - 1) * 100)} %)`;
+    if (cur.can >= range.hi + OVER_REPS && reach(w) >= few) return out({ weight: w, reps: Math.floor(reach(w)), reason: `${big}: Fang mit ${Math.floor(reach(w))} Wiederholungen an und arbeite dich wieder hoch.` });
+    const needs = (n) => Math.ceil(30 * ((w / topW) * (1 + (n + tRir - 0.05) / 30) - 1) - tRir - 1e-6); // so viele mit dem alten Gewicht entsprechen n mit dem neuen
+    // e1rm zählt höchstens 30, ab da geht es nach den geschafften Wiederholungen weiter
+    const r = Math.min(30, Math.max(range.hi + 1, more, cur.can + tRir > 29.9 ? Math.floor(cur.reps) + 1 : 0));
+    const goal = Math.max(r, Math.min(needs(range.lo - slack), Math.max(range.hi + OVER_REPS, needs(few))));
+    const known = lad.own || (S.exset[exSlug(ex.name)] || {}).step; // sonst kennt die App nur den üblichen Schritt, vielleicht gibt es etwas dazwischen
+    const when = goal + tRir <= 30 ? `Er kommt, sobald du etwa ${goal} in jedem Satz schaffst.${known || cur.reps > range.hi ? '' : ' Gibt es etwas dazwischen? Dann trag es über ••• bei „Notiz & kg“ ein.'}`
+      : `${known ? 'Steigere' : 'Nimm ein Gewicht dazwischen, wenn es eins gibt. Sonst steigere'} dich bis 30, danach senk das Gewicht langsamer ab oder probier ${fmt(w, 2)} kg.`;
+    return out({ weight: topW, reps: r, reason: `Mit Absicht mehr als ${range.hi}: ${big}. ${when}` });
   }
   if (cur.reps < range.lo && cur.can < range.lo) {
     // Unter dem Bereich: leichter erst, wenn es kein einzelner schwacher Tag und kein frisch erhöhtes Gewicht ist
     const old = before && effortOf(before, tRir, topW);
     const again = Math.min(range.lo, Math.max(1, more));
     if (old && old.w >= topW && old.reps >= range.lo) return out({ weight: topW, reps: range.lo, reason: 'Letztes Mal lief es schwächer als sonst. Ein Tag zählt noch nicht, also gleiches Gewicht noch einmal.' });
-    if (old && old.w > 0 && old.w < topW && cur.can >= range.lo - 4) return out({ weight: topW, reps: again, reason: `${fmt(topW)} kg sind noch neu für dich. Bleib dabei und versuch ${again} Wiederholungen in jedem Satz.` });
+    if (old && old.w > 0 && old.w < topW && cur.can >= range.lo - 4) return out({ weight: topW, reps: again, reason: `${fmt(topW, 2)} kg sind noch neu für dich. Bleib dabei und versuch ${again} Wiederholungen in jedem Satz.` });
     if (old && old.w === topW && cur.can > old.can + 0.3) return out({ weight: topW, reps: again, reason: `Es geht aufwärts. Versuch ${again} Wiederholungen in jedem Satz.` });
-    // Großer Sprung in der eigenen Liste: Wäre das leichtere Gewicht zu leicht, lohnt sich das Pendeln nicht
-    if (lad.own && cur.can >= Math.max(3, range.lo - 5) && reach(lad.down(topW)) > range.hi + 1) return out({ weight: topW, reps: again, reason: `${fmt(lad.down(topW), 2)} kg wären zu leicht. Bleib bei ${fmt(topW, 2)} kg und versuch ${again} Wiederholungen in jedem Satz.` });
-    let w = lad.down(topW);
+    // Wäre das leichtere Gewicht schon wieder am oberen Ende, lohnt sich das Pendeln nicht. Es zählt das bessere der letzten beiden Trainings
+    const low = lad.down(topW), best = old && old.w === topW ? Math.max(cur.e1, old.e1) : cur.e1;
+    if (low < topW && cur.can >= 3 && reach(low, best) >= range.hi - 1) return out({ weight: topW, reps: again, reason: `${fmt(low, 2)} kg wären zu leicht. Bleib bei ${fmt(topW, 2)} kg und versuch ${again} Wiederholungen in jedem Satz.` });
+    let w = low;
     while (lad.down(w) < w && reach(w) < range.lo) w = lad.down(w);
-    if (w < topW) return out({ weight: w, reps: range.lo, reason: `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür mindestens ${range.lo} Wiederholungen.` });
+    // Mit so vielen Wiederholungen, wie damit wirklich drin sind, sonst ist es viel zu leicht
+    const r = Math.max(range.lo, Math.min(30, Math.floor(reach(w))));
+    if (w < topW) return out({ weight: w, reps: r, reason: r > range.hi ? `${fmt(topW, 2)} kg sind noch zu schwer: zurück auf ${fmt(w, 2)} kg, dafür ${r} Wiederholungen in jedem Satz.` : `Unter dem Zielbereich (${range.lo}–${range.hi}) geblieben: etwas leichter, dafür ${r} Wiederholungen.` });
     return out({ weight: topW, reps: again, reason: why(again) });
   }
   const r = inRange(more);
   return out({ weight: topW, reps: r, reason: 'Gleiches Gewicht. ' + (r > cur.reps ? why(r) : `Peil ${r} Wiederholungen in jedem Satz an.`) });
 }
-const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight) + ' kg' : ''].filter(Boolean).join(' · ')
+const sugText = (s, mode) => mode === 'zeit' ? [s.sec ? fmtDur(s.sec) : '', s.weight ? fmt(s.weight, 2) + ' kg' : ''].filter(Boolean).join(' · ')
   : mode === 'strecke' ? (s.sec ? `${s.dist ? fmtDist(s.dist) + ' in ' : ''}≤ ${fmtTime(s.sec)}` : '')
-  : [s.weight ? fmt(s.weight) + ' kg' : '', s.reps ? String(s.reps) : ''].filter(Boolean).join(' × ');
+  : [s.weight ? fmt(s.weight, 2) + ' kg' : '', s.reps ? String(s.reps) : ''].filter(Boolean).join(' × ');
 
 /* ---------- session ---------- */
 function buildActiveEx(ex, p) {
@@ -581,10 +593,10 @@ function findPlanEx(planId, dayId, exId) { const p = planById(planId), d = p && 
 /* default values for a set: what the app would fill in when you just tick it */
 function setDefaults(e) {
   const sug = e.sug || {}, mode = e.mode || 'kraft', km = targetKm(e.target.reps);
-  if (mode === 'zeit') { const rg = parseRangeSec(e.target.reps); const sec = sug.sec || (rg ? rg.lo : null); return { t: sec ? (sec < 60 ? String(sec) : fmtTime(sec)) : '', w: sug.weight ? fmt(sug.weight) : '' }; }
+  if (mode === 'zeit') { const rg = parseRangeSec(e.target.reps); const sec = sug.sec || (rg ? rg.lo : null); return { t: sec ? (sec < 60 ? String(sec) : fmtTime(sec)) : '', w: sug.weight ? fmt(sug.weight, 2) : '' }; }
   if (mode === 'strecke') { const d = parseDist(e.target.reps) || sug.dist; return { d: d ? (km ? fmt(d / 1000, 2) : String(d)) : '', t: sug.sec ? fmtTime(sug.sec) : '' }; }
   const r = parseRange(e.target.reps);
-  return { w: sug.weight ? fmt(sug.weight) : '', r: sug.reps ? String(sug.reps) : r ? String(r.lo) : '' };
+  return { w: sug.weight ? fmt(sug.weight, 2) : '', r: sug.reps ? String(sug.reps) : r ? String(r.lo) : '' };
 }
 /* returns the id of an input that still needs a value, or null when the set could be ticked */
 function completeSet(e, i) {
@@ -1240,9 +1252,9 @@ function viewHistory() {
 /* ---------- gespeichertes Training bearbeiten ---------- */
 function draftSet(s, mode, km) {
   const rpe = s.rpe != null ? String(s.rpe) : '';
-  if (mode === 'zeit') return { t: s.sec ? (s.sec < 60 ? String(s.sec) : fmtTime(s.sec)) : '', w: s.weight ? fmt(s.weight) : '', rpe };
+  if (mode === 'zeit') return { t: s.sec ? (s.sec < 60 ? String(s.sec) : fmtTime(s.sec)) : '', w: s.weight ? fmt(s.weight, 2) : '', rpe };
   if (mode === 'strecke') return { d: s.dist ? (km ? fmt(s.dist / 1000, 3) : String(s.dist)) : '', t: s.sec ? fmtTime(s.sec) : '', rpe };
-  return Object.assign({ w: s.weight ? fmt(s.weight) : '', r: s.reps ? String(s.reps) : '', rpe }, s.drop ? { drop: true } : {});
+  return Object.assign({ w: s.weight ? fmt(s.weight, 2) : '', r: s.reps ? String(s.reps) : '', rpe }, s.drop ? { drop: true } : {});
 }
 function histDraft(w) {
   return { id: w.id, date: dayKey(w.startedAt), newEx: '', exercises: (w.exercises || []).map((e) => {
