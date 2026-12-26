@@ -19,7 +19,10 @@ const PAGES = {
   begriffe: { title: 'Begriffe', nav: '', up: 'profil' },
   chat: { title: 'Coach', nav: '', up: 'start' },
   konto: { title: 'Konto', nav: '', up: 'profil' },
-  datenschutz: { title: 'Datenschutz', nav: '', up: 'profil' }
+  mitteilungen: { title: 'Mitteilungen', nav: '', up: 'profil' },
+  datenschutz: { title: 'Datenschutz', nav: '', up: 'profil' },
+  quellen: { title: 'Quellen', nav: '', up: 'profil' },
+  installieren: { title: 'Als App', nav: '', up: 'profil' }
 };
 function backTarget() {
   const pg = PAGES[S.view], from = (S.ui.back || {})[S.view];
@@ -29,8 +32,8 @@ function backTarget() {
 function renderHead() {
   const pg = PAGES[S.view] || PAGES.start, now = new Date();
   $('#page-title').textContent = pg.title;
-  $('#page-sub').textContent = pg.up ? (S.view === 'verlauf' && S.workouts.length ? `${S.workouts.length} ${S.workouts.length === 1 ? 'Einheit' : 'Einheiten'}` : '')
-    : `${weekday(now)}, ${now.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`;
+  $('#page-sub').textContent = pg.up ? (S.view === 'verlauf' && S.workouts.length ? `${S.workouts.length} ${S.workouts.length === 1 ? 'Training' : 'Trainings'}` : '')
+    : dayFull(now.getTime());
   $('#nav-back').hidden = !pg.up;
   // Oben rechts: überall das Profil, auf der Profilseite die Einstellungen
   const me = $('#head-me'), onProfile = S.view === 'profil';
@@ -50,17 +53,43 @@ function tileBtn(icon, label, sub, attrs) {
   return `<button class="tile-btn" type="button" ${attrs}>${svgI(icon, 27)}<span><strong>${esc(label)}</strong>${sub ? `<small class="num">${esc(sub)}</small>` : ''}</span></button>`;
 }
 function rowLink(icon, label, sub, to) {
-  return `<button class="row-link" type="button" data-act="go" data-to="${to}">${svgI(icon, 24)}<strong>${esc(label)}</strong><small class="num">${esc(sub || '')}</small>${svgI('chev', 16)}</button>`;
+  return `<button class="row-link" type="button" data-act="go" data-to="${to}">${svgI(icon, 24)}<strong>${brk(label)}</strong><small class="num">${esc(sub || '')}</small>${svgI('chev', 16)}</button>`;
 }
 /* Einheiten des Plans in dieser Kalenderwoche und wie viele Tage er pro Woche hat */
 function weekCount(p) {
-  const nd = nextDay(p), monday = weekStart(Date.now()), cur = weekLabels(p).length && nd && nd.week ? nd.week : '';
-  return { n: S.workouts.filter((w) => w.planId === p.id && weekStart(w.startedAt) === monday).length, of: (cur ? p.days.filter((d) => d.week === cur) : p.days).length };
+  const nd = nextDay(p), monday = weekStart(Date.now()), labels = weekLabels(p), cur = labels.length ? (nd && nd.week) || labels[0] : '';
+  return { n: S.workouts.filter((w) => w.planId === p.id && !w.again && weekStart(w.startedAt) === monday).length, of: p.days.filter((d) => (!cur || !d.week || d.week === cur) && d.exercises.length).length };
 }
+/* Pläne, die gerade wirklich laufen: der gewählte und jeder, der in letzter Zeit dran war. Nach acht Tagen ohne Training zählt einer nur noch mit, wenn er sich vorher mit einem anderen abgewechselt hat */
+function usedPlans() {
+  const cur = curPlan(), l = activePlans(); if (l.length < 2) return cur ? [cur] : [];
+  return l.filter((p) => {
+    if (p === cur) return true;
+    const i = S.workouts.findIndex((w) => w.planId === p.id); if (i < 0 || planOver(p)) return false;
+    const days = (Date.now() - S.workouts[i].startedAt) / DAY, newer = S.workouts.slice(0, i).map((w) => w.planId);
+    return days < 8 || (days < 14 && S.workouts.slice(i + 1).some((w) => newer.includes(w.planId)));
+  });
+}
+/* Diese Woche über alle laufenden Pläne. Ein Training zu viel im einen gleicht den anderen nicht aus */
+function weekAll() {
+  const l = usedPlans().map(weekCount);
+  return l.length < 2 ? l[0] || null : { n: l.reduce((a, x) => a + Math.min(x.n, x.of), 0), of: l.reduce((a, x) => a + x.of, 0) };
+}
+/* Welcher Plan ist dran? Der diese Woche am weitesten zurückliegt, bei Gleichstand der, der sonst an diesem Wochentag dran war, dann der länger nicht benutzte. Dehnen drängelt sich nicht vor. Wer heute selbst umgeschaltet hat, bleibt dabei */
+function duePlan() {
+  const l = usedPlans(), pick = S.ui.planPick; if (l.length < 2) return curPlan();
+  const own = pick && pick.day === dayKey(Date.now()) && activePlans().find((p) => p.id === pick.id); if (own) return own;
+  const rate = (p) => { const x = weekCount(p), r = Math.min(1, x.n / Math.max(1, x.of)); return p.type === 'mobility' ? Math.max(0.99, r) : r; }, last = (p) => (S.workouts.find((w) => w.planId === p.id) || { startedAt: 0 }).startedAt;
+  const wd = new Date().getDay(), usual = (p) => S.workouts.filter((w) => w.planId === p.id && Date.now() - w.startedAt < 29 * DAY && new Date(w.startedAt).getDay() === wd).length;
+  return l.map((p) => ({ p, r: rate(p), d: usual(p), t: last(p) })).sort((a, b) => a.r - b.r || b.d - a.d || a.t - b.t)[0].p;
+}
+/* Beim Öffnen, an einem neuen Tag und nach dem Training: den Plan zeigen, der als Nächstes dran ist */
+function pickPlan() { if (S.active) return; const p = duePlan(); if (p) S.sel = p.id; }
 /* Gibt es vor dem Start etwas zu entscheiden (Pause, müde Muskeln, Zyklus zu Ende)? Dann führt die Startseite erst ins Training. */
 function startHint(p, nd) {
-  if (!p.repeat && planWeek(p) > (p.weeks || 6)) return 'Dein Zyklus ist durch';
-  const g = gapInfo(p); if (g) return g.busy ? `${g.days} Tage nicht mit diesem Plan trainiert` : `${g.days} Tage Pause, willkommen zurück`;
+  const g = gapInfo(p); if (!g && planOver(p)) return overTitle(p);
+  if (g) return g.busy ? `${g.days} Tage nicht mit diesem Plan trainiert` : `${g.idle} Tage Pause, willkommen zurück`;
+  if (tooMany(p)) return 'Heute ist frei das Beste';
   const r = recoveryCheck(p, nd); if (r) return `${r.tired.map(muscleLabel).join(', ')} noch müde`;
   return '';
 }
@@ -70,47 +99,48 @@ function homeNext(p) {
   const a = S.active;
   if (a) {
     const sets = a.exercises.flatMap((e) => e.sets);
-    return `<section class="panel home-next"><div><p class="next-tag">${isStale(a) ? `Noch offen vom ${dateShort(a.startedAt)}` : 'Training läuft'}</p><h2>${esc(a.dayName)}</h2><p class="small muted num">${sets.filter((s) => s.done).length} von ${sets.length} Sätzen</p></div>
+    return `<section class="panel home-next"><div><p class="next-tag">${isStale(a) ? `Noch offen vom ${dateShort(a.startedAt)}` : 'Training läuft'}</p><h2>${brk(a.dayName)}</h2><p class="small muted num">${sets.filter((s) => s.done).length} von ${sets.length} Sätzen</p></div>
       <button class="play-btn" type="button" data-act="go" data-to="training" aria-label="Training ${esc(a.dayName)} fortsetzen">${svgI('play', 26)}</button></section>`;
   }
-  if (!p) return `<section class="panel home-next"><div><p class="next-tag">Training</p><h2>Noch kein Plan</h2><p class="small muted">In einer Minute erstellt</p></div>
+  if (!p) return `<section class="panel home-next"><div><p class="next-tag">Training</p><h2>${S.plans.length ? 'Gerade kein Plan aktiv' : 'Noch kein Plan'}</h2><p class="small muted">${S.plans.length ? 'Neuen erstellen oder einen alten zurückholen' : 'In einer Minute erstellt'}</p></div>
       <button class="play-btn" type="button" data-act="go-create" data-tab="new" aria-label="Plan erstellen">${svgI('plus', 26)}</button></section>`;
   const nd = nextDay(p); if (!nd) return '';
   const hint = startHint(p, nd);
-  return `<section class="panel home-next"><div><p class="next-tag">Als Nächstes</p><h2>${esc(nd.name)}</h2>
-      ${hint ? `<p class="small home-hint">${esc(hint)}</p>` : `<p class="small muted num">${nd.exercises.length} Übungen${nd.focus ? ' · ' + esc(nd.focus) : ''}</p>`}</div>
+  return `<section class="panel home-next"><div><p class="next-tag">Als Nächstes${usedPlans().length > 1 ? ` · ${esc(p.name)}` : ''}</p><h2>${brk(nd.name)}</h2>
+      ${hint ? `<p class="small home-hint">${esc(hint)}</p>` : `<p class="small muted num">${nOf(nd.exercises.length, 'Übung', 'Übungen')}${nd.focus ? ' · ' + esc(nd.focus) : ''}</p>`}</div>
       ${hint ? `<button class="play-btn soft" type="button" data-act="go" data-to="training" aria-label="${esc(nd.name)} ansehen">${svgI('chev', 24)}</button>`
         : `<button class="play-btn" type="button" data-act="start-day" data-plan="${esc(p.id)}" data-day="${esc(nd.id)}" aria-label="Training ${esc(nd.name)} starten">${svgI('play', 26)}</button>`}</section>`;
 }
 function viewStart() {
   const p = curPlan();
-  if (!p && !S.workouts.length && !S.active) return viewWelcome();
-  const wc = p ? weekCount(p) : null, g = goals(), tot = daySum(dayKey(Date.now())), left = g.kcal - tot.kcal;
+  // Ohne Plan erst die Begrüßung. Wer schon Essen oder Gewicht einträgt, bekommt die normale Startseite
+  if (!p && !S.workouts.length && !S.active && !S.body.length && !S.nut.goals && !Object.keys(S.nut.days).length) return viewWelcome();
+  const wc = p ? weekAll() : null, g = goals(), tot = daySum(dayKey(Date.now())), left = g.kcal - tot.kcal;
   const body = bodyLatest('weight'), n = S.workouts.length, last = S.workouts[0];
-  return `${flash()}${accNotice()}${weekStrip()}
+  return `${flash()}${accNotice()}${homeHint()}${pushHint()}${weekStrip()}
   <div class="duo">
-    <button class="sq" type="button" data-act="go" data-to="training"><span><strong>Training</strong><small class="num">${wc ? `${wc.n} von ${wc.of} diese Woche` : 'Plan auswählen'}</small></span>
+    <button class="sq" type="button" data-act="go" data-to="training"><span><strong>Training</strong><small class="num">${wc ? (wc.n > wc.of ? `${nOf(wc.n, 'Training', 'Trainings')} diese Woche` : `${wc.n} von ${wc.of} diese Woche`) : S.plans.length ? 'Plan auswählen' : 'Plan erstellen'}</small></span>
       <span class="sq-foot">${ring(96, wc ? wc.n / wc.of : 0, 9, '', svgI('dumb', 38))}${svgI('chev', 18)}</span></button>
-    <button class="sq" type="button" data-act="nut-open"><span><strong>Ernährung</strong><small class="num">${fmt(Math.abs(left), 0)} kcal ${left >= 0 ? 'übrig' : 'drüber'}</small></span>
-      <span class="sq-foot">${ring(96, tot.kcal / g.kcal, 9, kcalState(tot, g) === 'high' ? 'warn' : 'good', svgI('apple', 38))}${svgI('chev', 18)}</span></button>
+    <button class="sq" type="button" data-act="nut-open"><span><strong>Ernährung</strong><small class="num">${S.me.hide ? 'Heute ansehen' : g.kcal ? `${fmt(Math.abs(left), 0)} kcal ${left >= 0 ? 'übrig' : 'drüber'}` : `${fmt(tot.kcal, 0)} kcal heute`}</small></span>
+      <span class="sq-foot">${ring(96, g.kcal ? tot.kcal / g.kcal : 0, 9, kcalMark(tot, g).cls, svgI('apple', 38))}${svgI('chev', 18)}</span></button>
   </div>
   ${S.active ? '' : deloadNote(p)}${homeNext(p)}${chatRow()}
-  <div class="duo">
-    ${tileBtn('plan', 'Pläne', S.plans.length === 1 ? '1 Plan' : `${S.plans.length} Pläne`, 'data-act="go" data-to="plan"')}
-    ${tileBtn('cal', 'Verlauf', n === 1 ? '1 Einheit' : `${n} Einheiten`, 'data-act="go" data-to="verlauf"')}
-    ${tileBtn('body', 'Körper', body ? `${fmt(body.weight, 1)} kg` : 'Messen', 'data-act="go" data-to="koerper"')}
-    ${tileBtn('bars', 'Auswertung', last ? `${last.dayName}, ${weekday(last.startedAt)}` : 'Nach dem Training', last ? `data-act="feedback-open" data-id="${esc(last.id)}"` : 'disabled')}
+  <div class="duo links4">
+    ${tileBtn('plan', 'Pläne', S.plans.length && !p ? 'Keiner aktiv' : nOf(activePlans().length, 'Plan', 'Pläne'), 'data-act="go" data-to="plan"')}
+    ${tileBtn('cal', 'Verlauf', n === 1 ? '1 Training' : `${n} Trainings`, 'data-act="go" data-to="verlauf"')}
+    ${tileBtn('body', 'Körper', body ? (S.me.hide ? 'Ansehen' : `${fmt(body.weight, 1)} kg`) : 'Messen', 'data-act="go" data-to="koerper"')}
+    ${tileBtn('bars', 'Auswertung', last ? `${last.dayName}, ${Date.now() - last.startedAt > 6 * DAY ? dateShort(last.startedAt) : weekday(last.startedAt)}` : 'Nach dem Training', last ? `data-act="feedback-open" data-id="${esc(last.id)}"` : 'disabled')}
   </div>`;
 }
 
 /* ---------- Unterseiten des Fortschritts ---------- */
-const viewBody = () => `${flash()}${bodyPanel()}`;
+const viewBody = () => `${flash()}${S.ui.bodyEdit ? '' : goalHint('koerper')}${bodyPanel()}`;
 const viewMuscles = () => musclePanel();
 const viewRecovery = () => recoveryPanel();
 function bodyCard() {
   const e = bodyLatest('weight');
   if (!e) return '';
-  const pts = S.body.filter((x) => x.weight != null).map((x) => ({ x: x.at, y: x.weight })).reverse().slice(-12), first = pts[0], lastP = pts[pts.length - 1];
+  const pts = S.body.filter((x) => x.weight != null).map((x) => ({ x: x.at, y: x.weight })).reverse(), first = pts[0], lastP = pts[pts.length - 1];
   const diff = Math.round((lastP.y - first.y) * 10) / 10, days = Math.floor((Date.now() - S.body[0].at) / DAY);
   let spark = '';
   if (pts.length >= 2 && lastP.x > first.x) {

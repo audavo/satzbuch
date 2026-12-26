@@ -76,6 +76,20 @@ Der Coach kostet pro Frage Geld. Abgerechnet wird über ein eigenes Konto bei An
 
 Abschalten geht sofort: den Schlüssel bei Anthropic löschen oder die Funktion bei Supabase entfernen.
 
+## 9. Benachrichtigungen aufs Handy
+
+Damit meldet sich das Handy, wenn die Pause vorbei ist, und erinnert auf Wunsch ans Training. Das kostet nichts extra, und es gibt keinen Schlüssel einzutragen: Die Funktion legt ihr Schlüsselpaar beim ersten Aufruf selbst an.
+
+1. Im **SQL Editor** den Inhalt von `schema_push.sql` ausführen. Steht dort eine andere Projektadresse oder ein anderer öffentlicher Schlüssel als in `js/account.js`, vorher anpassen. Meldet Supabase, dass `pg_cron` oder `pg_net` fehlt, beide unter **Database → Extensions** einschalten und noch einmal ausführen.
+2. Unter **Edge Functions → Deploy a new function → Via Editor** den Namen `push` vergeben, den Inhalt von `functions/push/index.ts` einfügen und auf **Deploy function** klicken.
+3. Eine Minute warten, dann im SQL Editor prüfen: `select k from push.config;` Es müssen vier Zeilen dastehen: `url`, `apikey`, `secret` und `keys` (`tokens` kommt mit der ersten Nachricht dazu). Fehlt `keys`, zeigt `select status_code, content from net._http_response order by id desc limit 5;`, was die Funktion geantwortet hat. „Verify JWT“ kann eingeschaltet bleiben, der öffentliche Schlüssel genügt dafür. Nur wenn dort trotzdem 401 steht, die Prüfung in den Einstellungen der Funktion ausschalten, sie prüft den Aufruf selbst.
+4. In `js/account.js` `push: true` setzen und veröffentlichen.
+5. Auf einem echten iPhone testen: Satzbuch vom Home-Bildschirm öffnen, im Profil „Mitteilungen aufs Handy“ einschalten, „Probe schicken“ tippen und das Handy sperren.
+
+So läuft es: Alle 10 Sekunden schaut die Datenbank, ob gleich etwas fällig ist. Nur dann ruft sie die Funktion, die bis zur genauen Sekunde wartet und die Nachricht verschlüsselt an Apple, Google oder Mozilla gibt. Kommt lange nichts an, stehen Fehler unter **Edge Functions → push → Logs**. Bei Apple heißt `BadJwtToken`, dass der Ausweis des Servers nicht stimmt, `BadDeviceToken`, dass es die Adresse des Handys nicht gibt.
+
+Abschalten: `select cron.unschedule('satzbuch-push');`. Das Schlüsselpaar in `push.config` nicht löschen, sonst müssen alle ihre Benachrichtigungen neu einschalten (die App macht das beim nächsten Öffnen von allein).
+
 ## Vor dem ersten Einsatz prüfen
 
 - Registrieren mit falschem und mit bereits benutztem Code muss scheitern.

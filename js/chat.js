@@ -28,11 +28,12 @@ function chatContext() {
   const me = [a.age ? `${a.age} Jahre` : '', a.sex ? pairLabel(SEXES, a.sex) : '', a.height ? `${fmt(a.height)} cm` : '', body ? `${fmt(body.weight, 1)} kg (${day(body.at)})` : ''].filter(Boolean); if (me.length) L.push(`Körper: ${me.join(', ')}`);
   if (p) {
     const pos = cyclePos(p), d = cycleDef(p, pos.cycle), r = weekRir(p, pos.week, pos.cycle), nd = nextDay(p);
-    L.push('', `Plan „${p.name}“: Zyklus ${pos.cycle}, Woche ${pos.week} von ${d.weeks}${r ? (r.deload ? ', Deload' : `, Ziel ${r.label} im Tank`) : ''}.${d.rir && d.rir.length ? ` Im Tank pro Woche: ${d.rir.map((v) => (v == null ? '-' : v)).join(', ')} (D = Deload).` : ''}`);
-    p.days.forEach((x) => L.push(`- ${x.name}${nd && nd.id === x.id ? ' (als Nächstes dran)' : ''}: ${x.exercises.map((e) => { const s = nd && nd.id === x.id ? suggestion(Object.assign({}, e, { rpe: targetRpe(e, p) }), p) : null; return `${e.name} ${e.sets}×${e.reps}${s && (s.weight || s.reps) ? ` [Vorschlag ${sugText(s, modeOf(e))}]` : ''}`; }).join('; ')}`));
+    L.push('', p.flat ? `Plan „${p.name}“: ${p.flat === 2 ? 'ohne Wochen, alles bleibt gleich, nicht steigern' : 'ohne Wochen, jede Woche gleich'}.` : `Plan „${p.name}“: Zyklus ${pos.cycle}, Woche ${pos.week} von ${d.weeks}${pos.easy ? ', gerade ruhige Wochen zum Halten' : ''}${r ? (r.deload ? ', Deload' : `, Ziel ${r.label} im Tank`) : ''}.${d.rir && d.rir.length ? ` Im Tank pro Woche: ${d.rir.map((v) => (v == null ? '-' : v)).join(', ')} (D = Deload).` : ''}`);
+    const rec = recoveryCheck(p, nd);
+    p.days.forEach((x) => L.push(`- ${x.name}${nd && nd.id === x.id ? ' (als Nächstes dran)' : ''}: ${x.exercises.map((e) => { const s = nd && nd.id === x.id ? suggestion(Object.assign({}, e, { rpe: targetRpe(e, p) }), p, null, holdEx(rec, e.name)) : null; return `${e.name} ${e.sets}×${e.reps}${s && (s.weight || s.reps) ? ` [Vorschlag ${sugText(s, modeOf(e))}]` : ''}`; }).join('; ')}`));
   }
   if (S.workouts.length) {
-    L.push('', 'Letzte Trainings (Gewicht×Wiederholungen, T = im Tank):');
+    L.push('', 'Letzte Trainings (Gewicht×Wiederholungen, T = im Tank, bei assistierten Übungen ist das Gewicht die Hilfe):');
     S.workouts.slice(0, 8).forEach((w) => L.push(`- ${day(w.startedAt)} ${w.dayName}${w.deload ? ' (Deload)' : ''}${minutesOf(w) ? `, ${minutesOf(w)} min` : ''}: ${(w.exercises || []).map((e) => `${e.name} ${e.sets.map((s) => setShort(s, e.mode || 'kraft') + (s.rpe != null && (e.mode || 'kraft') === 'kraft' ? ` T${fmt(10 - s.rpe)}` : '')).join(', ')}`).join('; ')}`));
   }
   if (S.active) L.push('', `Läuft gerade: ${S.active.dayName}. ${S.active.exercises.map((e) => `${e.name} ${e.sets.filter((s) => s.done).map((s) => [s.w ? `${s.w} kg` : '', s.r ? `${s.r} Wdh.` : '', s.t, s.d].filter(Boolean).join(' ')).join(', ') || 'noch offen'}`).join('; ')}`);

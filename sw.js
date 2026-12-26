@@ -2,10 +2,10 @@
    Each version is cached as one complete set, so old and new files never mix.
    A new version is loaded fresh from the network (bypassing the HTTP cache) and
    the page reloads once when it takes over. */
-const CACHE = 'satzbuch-v30';
+const CACHE = 'satzbuch-v32';
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/training.js', 'js/nutrition.js', 'js/body.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/main.js',
-  'vendor/zxing.min.js', 'data/bls.json', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
+  'vendor/zxing.min.js', 'data/bls.json', 'data/alltag.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 
@@ -59,4 +59,21 @@ self.addEventListener('fetch', (event) => {
       return res;
     }));
   }
+});
+
+/* Benachrichtigungen (js/push.js): {t: Titel, b: Text, v: Ansicht, k: Art}. Es muss immer etwas erscheinen,
+   sonst nimmt das iPhone der App die Erlaubnis wieder weg. Gleiche Art ersetzt die alte Nachricht. */
+self.addEventListener('push', (event) => {
+  let d = {}; try { d = event.data.json() || {}; } catch (e) { /* ohne lesbaren Inhalt */ }
+  event.waitUntil(self.registration.showNotification(d.t || 'Satzbuch', { body: d.b || 'Schau kurz in die App.', tag: d.k || 'satzbuch', renotify: true, icon: 'icons/icon-192.png', lang: 'de', data: { view: d.v || 'start' } }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const view = (event.notification.data || {}).view || 'start';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (!open) return self.clients.openWindow('./#' + view);
+    open.postMessage({ type: 'oeffnen', view });
+    return open.focus();
+  }));
 });

@@ -4,7 +4,7 @@ window.SATZ_GUIDES = [
     name: 'Schrägbankdrücken KH',
     muscles: 'Obere Brust, vordere Schulter, Trizeps',
     setup: 'Bank auf 30 bis 45 Grad stellen. Hanteln auf die Oberschenkel stellen und beim Zurücklehnen mit den Knien in die Startposition bringen. Schulterblätter zusammen und nach unten ziehen, Füße fest auf den Boden.',
-    steps: ['Hanteln über der oberen Brust strecken, Handflächen zeigen nach vorn oder leicht zueinander.', 'Kontrolliert absenken, bis die Hanteln neben der Brust sind. Ellbogen etwa 45 bis 60 Grad vom Körper.', 'Kurz unten halten, dann in einem leichten Bogen nach oben und innen drücken.', 'Oben nicht durchschlagen, die Spannung bleibt in der Brust.'],
+    steps: ['Hanteln über der oberen Brust strecken, Handflächen zeigen nach vorn oder leicht zueinander.', 'Kontrolliert absenken, bis die Hanteln neben der Brust sind. Ellbogen etwa 45 bis 60 Grad vom Körper.', 'Kurz unten halten, dann in einem leichten Bogen nach oben und innen drücken.', 'Die Arme oben nicht ganz durchdrücken, die Spannung bleibt in der Brust.', 'Zum Ablegen die Hanteln zur Brust holen, die Knie anziehen, die Hanteln auf die Oberschenkel setzen und dich mit Schwung aus den Beinen aufsetzen.'],
     cues: ['Schulterblätter bleiben die ganze Zeit fixiert.', 'Unterarme stehen senkrecht unter den Hanteln.', 'Po bleibt auf der Bank.'],
     mistakes: ['Bank zu steil: Dann arbeitet vor allem die Schulter.', 'Ellbogen weit seitlich ausgestellt.', 'Hanteln oben zusammenschlagen und die Spannung verlieren.'],
     breathing: 'Beim Absenken einatmen, beim Drücken ausatmen.'
@@ -21,7 +21,7 @@ window.SATZ_GUIDES = [
   {
     name: 'Cable Fly tief → hoch',
     muscles: 'Obere Brust, vordere Schulter',
-    setup: 'Beide Seilzüge ganz unten einstellen, Einzelgriffe. Mittig zwischen die Türme stellen, ein Schritt nach vorn, Oberkörper leicht nach vorn, Arme leicht gebeugt.',
+    setup: 'Beide Seilzüge ganz unten einstellen, Einzelgriffe. Mittig zwischen die Türme stellen, einen Schritt nach vorn, Oberkörper leicht nach vorn, Arme leicht gebeugt.',
     steps: ['Griffe neben den Hüften, Handflächen zeigen nach vorn oben.', 'In einem Bogen nach vorn oben führen, bis sich die Hände auf Kinnhöhe vor dem Körper treffen.', 'Oben die Brust bewusst anspannen.', 'Langsam im gleichen Bogen zurück, bis du eine Dehnung spürst.'],
     cues: ['Der Ellbogenwinkel bleibt die ganze Zeit gleich.', 'Die Bewegung kommt aus der Schulter, nicht aus dem Ellbogen.', 'Brust raus, Schultern unten.'],
     mistakes: ['Arme beugen und strecken: Dann wird es eine Drückbewegung.', 'Zu viel Gewicht und Schwung aus dem Oberkörper.', 'Hände über den Kopf hinaus führen.'],
@@ -32,10 +32,11 @@ window.SATZ_GUIDES = [
     muscles: 'Seitliche Schulter',
     setup: 'Seilzug ganz unten, Einzelgriff. Seitlich zum Turm stellen und mit der Hand greifen, die weiter vom Turm weg ist. Das Kabel läuft vor dem Körper.',
     steps: ['Arm leicht gebeugt, Griff vor der Hüfte.', 'Arm seitlich anheben, bis er etwa waagerecht ist.', 'Kurz halten, dann langsam absenken, ohne das Gewicht abzulegen.'],
-    cues: ['Der Ellbogen führt, die Hand ist nicht höher als der Ellbogen.', 'Oberkörper ruhig, leicht zum Turm geneigt ist in Ordnung.', 'Schulter bleibt unten.'],
+    cues: ['Der Ellbogen führt, die Hand ist nicht höher als der Ellbogen.', 'Oberkörper ruhig halten. Leicht zum Turm geneigt ist in Ordnung.', 'Schulter bleibt unten.'],
     mistakes: ['Mit dem Oberkörper Schwung holen.', 'Schulter hochziehen, dann übernimmt der Nacken.', 'Zu schnell absenken.'],
     breathing: 'Beim Anheben ausatmen, beim Absenken einatmen.',
-    extra: 'Dropset: Nach dem letzten Satz sofort das Gewicht um etwa 25 % reduzieren und ohne Pause weitermachen, bis die Technik nicht mehr sauber ist.'
+    adv: 'Dropsatz: Nimm nach dem letzten Satz sofort etwa 25 % weniger Gewicht und mach ohne Pause weiter, bis fast nichts mehr sauber geht. Freiwillig und nur in harten Wochen.',
+    sit: 'Auch im Sitzen möglich: seitlich zum Turm, Bremsen fest, leichtes Gewicht, und den Arm neben dem Rad seitlich anheben.'
   },
   {
     name: 'Overhead-Trizepsextension Kabel',
@@ -45,7 +46,8 @@ window.SATZ_GUIDES = [
     steps: ['Ellbogen zeigen nach vorn, Hände hinter dem Kopf, der Trizeps ist gedehnt.', 'Unterarme nach vorn oben strecken, bis die Arme gerade sind.', 'Oben die Seilenden leicht auseinanderziehen.', 'Langsam zurück in die Dehnung.'],
     cues: ['Oberarme bleiben ruhig, nur die Unterarme bewegen sich.', 'Ellbogen eher eng, nicht weit ausstellen.', 'Bauch fest, kein Hohlkreuz.'],
     mistakes: ['Ellbogen wandern nach unten, dann helfen Brust und Schultern mit.', 'Nur halbe Bewegung ohne Dehnung.', 'Mit dem Oberkörper wippen.'],
-    breathing: 'Beim Strecken ausatmen, beim Zurückgehen einatmen.'
+    breathing: 'Beim Strecken ausatmen, beim Zurückgehen einatmen.',
+    sit: 'Auch im Sitzen möglich: mit dem Rücken zum Turm, Bremsen fest, Seil tief genug einstellen und leicht anfangen, damit der Stuhl nicht kippt.'
   },
   {
     name: 'Trizepsdrücken Seil',
@@ -54,11 +56,12 @@ window.SATZ_GUIDES = [
     steps: ['Seil auf Brusthöhe greifen, Ellbogen am Körper.', 'Nach unten drücken, bis die Arme gestreckt sind. Unten die Seilenden nach außen ziehen.', 'Kurz anspannen, dann langsam zurück bis etwa 90 Grad im Ellbogen.'],
     cues: ['Ellbogen bleiben am Körper fixiert.', 'Handgelenke gerade.', 'Schultern unten.'],
     mistakes: ['Ellbogen wandern nach vorn und hinten.', 'Oberkörper drückt mit.', 'Seil kommt beim Zurückgehen bis vors Gesicht.'],
-    breathing: 'Beim Drücken ausatmen, beim Zurückgehen einatmen.'
+    breathing: 'Beim Drücken ausatmen, beim Zurückgehen einatmen.',
+    sit: 'Auch im Sitzen möglich: nah mit Blick zum Turm, Bremsen fest, die Ellbogen am Körper und das Seil neben die Oberschenkel drücken.'
   },
   {
     name: 'Klimmzüge',
-    muscles: 'Latissimus, oberer Rücken, Bizeps',
+    muscles: 'Breiter Rücken, oberer Rücken, Bizeps',
     setup: 'Stange etwas mehr als schulterbreit im Obergriff fassen. Frei hängen, Beine ruhig, Bauch angespannt. Zu schwer? Mit Widerstandsband oder an der Klimmzugmaschine mit Unterstützung.',
     steps: ['Zuerst die Schulterblätter nach unten ziehen.', 'Ellbogen Richtung Hüfte ziehen, bis das Kinn über der Stange ist.', 'Kontrolliert ablassen, bis die Arme fast gestreckt sind.'],
     cues: ['Brust Richtung Stange, nicht nur das Kinn.', 'Kein Schwung aus den Beinen.', 'Unten nicht passiv in die Schultern fallen.'],
@@ -67,7 +70,7 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Einarmiger Latzug',
-    muscles: 'Latissimus',
+    muscles: 'Breiter Rücken',
     setup: 'Einzelgriff am oberen Kabelzug. Am Latzug sitzen oder seitlich knien, Oberkörper leicht zur Arbeitsseite geneigt.',
     steps: ['Arm oben gestreckt, der Lat ist gedehnt.', 'Ellbogen nach unten zur Hüfte ziehen, die Hand kommt neben die Schulter.', 'Kurz halten, dann langsam nach oben in die Dehnung.'],
     cues: ['Der Ellbogen führt die Bewegung.', 'Oberkörper bleibt ruhig.', 'Schulter unten halten.'],
@@ -76,7 +79,7 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Enges Kabelrudern',
-    muscles: 'Mittlerer Rücken, Latissimus, hintere Schulter, Bizeps',
+    muscles: 'Mittlerer Rücken, breiter Rücken, hintere Schulter, Bizeps',
     setup: 'V-Griff am unteren Kabelzug. Füße auf die Stützen, Knie leicht gebeugt, Oberkörper aufrecht.',
     steps: ['Griff mit gestreckten Armen, Schultern leicht nach vorn gedehnt.', 'Griff zum Bauchnabel ziehen, Ellbogen eng am Körper, Schulterblätter zusammen.', 'Kurz halten, dann langsam nach vorn zurück.'],
     cues: ['Oberkörper bleibt fast senkrecht.', 'Brust raus.', 'Ellbogen eng am Körper.'],
@@ -85,12 +88,13 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Straight-Arm-Pulldown',
-    muscles: 'Latissimus',
+    muscles: 'Breiter Rücken',
     setup: 'Gerade Stange oder Seil am oberen Kabelzug. Einen Schritt zurück, Hüfte leicht gebeugt, Arme fast gestreckt vor dem Körper.',
     steps: ['Griff auf Augenhöhe, Arme leicht gebeugt.', 'Mit gestreckten Armen in einem Bogen bis zu den Oberschenkeln ziehen.', 'Unten den Lat anspannen, dann langsam zurück bis auf Kopfhöhe.'],
     cues: ['Der Ellbogenwinkel bleibt fix.', 'Schultern unten, Brust raus.', 'Die Bewegung kommt aus der Schulter.'],
     mistakes: ['Arme beugen: Dann wird es Trizepsdrücken.', 'Mit dem Oberkörper wippen.', 'Zu schwer und dabei rund werden.'],
-    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.'
+    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.',
+    sit: 'Auch im Sitzen möglich: mit Blick zum Turm, Bremsen fest, und die Arme nur so weit ziehen, wie Räder und Armlehnen Platz lassen.'
   },
   {
     name: 'Reverse Fly Maschine',
@@ -117,22 +121,23 @@ window.SATZ_GUIDES = [
     steps: ['Hantel im neutralen Griff hochcurlen.', 'Oben kurz halten.', 'Langsam absenken, bis der Arm fast gestreckt ist.'],
     cues: ['Ellbogen bleiben am Körper.', 'Handgelenk gerade.', 'Kein Schwung aus der Hüfte.'],
     mistakes: ['Oberkörper schwingt mit.', 'Ellbogen wandern nach vorn.', 'Zu schnell ablassen.'],
-    breathing: 'Beim Hochcurlen ausatmen, beim Absenken einatmen.'
+    breathing: 'Beim Hochcurlen ausatmen, beim Absenken einatmen.',
+    sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen, die Hanteln hängen mit den Daumen nach vorn neben den Rädern.'
   },
   {
     name: 'Kniebeuge',
-    muscles: 'Oberschenkel vorn, Gesäß, Adduktoren, Rumpf',
-    setup: 'Langhantel im Rack auf Schulterhöhe. Stange auf den oberen Rücken legen, Hände etwas mehr als schulterbreit, Schulterblätter zusammen. Ausheben, zwei Schritte zurück, Füße etwa schulterbreit, Zehen leicht nach außen. Sicherheitsablagen auf passende Höhe stellen.',
-    steps: ['Tief einatmen und den Bauch fest anspannen.', 'Hüfte und Knie gleichzeitig beugen, Knie in Richtung der Zehen schieben.', 'So tief gehen, wie du den Rücken gerade halten kannst, idealerweise Hüfte mindestens auf Kniehöhe.', 'Aus der Fußmitte kraftvoll nach oben drücken.'],
+    muscles: 'Oberschenkel vorn, Po, Adduktoren, Rumpf',
+    setup: 'Langhantel im Rack auf Schulterhöhe. Vor dem Ausheben die Sicherheitsablagen auf passende Höhe stellen, knapp unter den tiefsten Punkt der Stange. Stange auf den oberen Rücken legen, Hände etwas mehr als schulterbreit, Schulterblätter zusammen. Ausheben, zwei Schritte zurück, Füße etwa schulterbreit, Zehen leicht nach außen.',
+    steps: ['Tief einatmen und den Bauch fest anspannen.', 'Hüfte und Knie gleichzeitig beugen, Knie in Richtung der Zehen schieben.', 'So tief gehen, wie du den Rücken gerade halten kannst, idealerweise Hüfte mindestens auf Kniehöhe.', 'Aus der Fußmitte kraftvoll nach oben drücken.', 'Zum Ablegen nah an die Ständer gehen, erst mit beiden Seiten anlegen, dann ablegen. Nicht nach den Haken schielen.'],
     cues: ['Der ganze Fuß bleibt am Boden.', 'Knie folgen den Zehen und fallen nicht nach innen.', 'Brust bleibt oben, Blick nach vorn.'],
     mistakes: ['Knie fallen nach innen.', 'Fersen heben ab.', 'Unten rund werden oder viel zu flach bleiben.'],
     breathing: 'Vor jeder Wiederholung tief einatmen und halten, oben ausatmen.'
   },
   {
     name: 'Beinpresse',
-    muscles: 'Oberschenkel vorn, Gesäß',
-    setup: 'Rücken und Po fest ans Polster. Füße schulterbreit mittig auf die Plattform.',
-    steps: ['Sicherung lösen, die Beine sind fast gestreckt.', 'Plattform kontrolliert absenken, bis die Knie etwa 90 Grad oder tiefer gebeugt sind, solange der Po am Polster bleibt.', 'Über die ganze Fußsohle nach oben drücken, Knie nicht ganz durchstrecken.'],
+    muscles: 'Oberschenkel vorn, Po',
+    setup: 'Sitz oder Lehne so einstellen, dass die Knie unten etwa 90 Grad gebeugt sind und der Po am Polster bleibt. Füße schulterbreit mittig auf die Plattform.',
+    steps: ['Sicherung lösen, die Beine sind fast gestreckt.', 'Plattform kontrolliert absenken, bis die Knie etwa 90 Grad oder tiefer gebeugt sind, solange der Po am Polster bleibt.', 'Über die ganze Fußsohle nach oben drücken, Knie nicht ganz durchstrecken.', 'Zum Schluss die Sicherung wieder einrasten. Erst dann die Füße wegnehmen.'],
     cues: ['Po und unterer Rücken bleiben am Polster.', 'Knie zeigen in Richtung der Zehen.', 'Gleichmäßiges Tempo.'],
     mistakes: ['Knie oben durchdrücken.', 'So tief gehen, dass das Becken abkippt.', 'Knie fallen nach innen.'],
     breathing: 'Beim Absenken einatmen, beim Drücken ausatmen.'
@@ -151,17 +156,17 @@ window.SATZ_GUIDES = [
     muscles: 'Beinbeuger (Oberschenkelrückseite)',
     setup: 'Knie an der Drehachse, das Polster über den Oberschenkeln fest einstellen. Unterschenkelpolster knapp über den Fersen.',
     steps: ['Aus gestreckten Beinen die Fersen nach unten hinten ziehen.', 'So weit beugen wie möglich, kurz halten.', 'Langsam wieder strecken.'],
-    cues: ['Oberkörper leicht nach vorn lehnen verstärkt die Dehnung.', 'Oberschenkel bleiben fest unter dem Polster.', 'Volle Streckung am Ende.'],
+    cues: ['Lehnst du den Oberkörper leicht nach vorn, wird die Dehnung stärker.', 'Oberschenkel bleiben fest unter dem Polster.', 'Volle Streckung am Ende.'],
     mistakes: ['Nur halbe Bewegung.', 'Mit dem Oberkörper reißen.', 'Zu schnell zurück.'],
     breathing: 'Beim Beugen ausatmen, beim Strecken einatmen.'
   },
   {
     name: 'Wadenheben an der Beinpresse',
     muscles: 'Waden (Zwillingswadenmuskel)',
-    setup: 'In der Beinpresse sitzen, nur die Fußballen unten an der Plattform, Fersen frei. Beine fast gestreckt, Knie nicht durchgedrückt. Sicherung griffbereit lassen.',
+    setup: 'In der Beinpresse sitzen, nur die Fußballen unten an der Plattform, Fersen frei. Beine fast gestreckt, Knie nicht durchgedrückt. Die Sicherung bleibt beim Wadenheben eingerastet oder so eingestellt, dass der Schlitten nicht herunterfallen kann. Denn nur deine Fußballen stehen auf der Platte.',
     steps: ['Fersen tief sinken lassen und die Wade dehnen.', 'Über die Fußballen die Plattform wegdrücken, so weit wie möglich.', 'Oben 1 Sekunde halten, dann langsam zurück in die Dehnung.'],
     cues: ['Unten 1 bis 2 Sekunden in der Dehnung bleiben.', 'Knie bleiben im gleichen Winkel.', 'Kraft über den großen Zeh.'],
-    mistakes: ['Wippen ohne volle Bewegung.', 'Mit den Knien mitdrücken.', 'Füße rutschen ab, deshalb nie ohne Sicherung schwer arbeiten.'],
+    mistakes: ['Wippen ohne volle Bewegung.', 'Mit den Knien mitdrücken.', 'Ohne Sicherung schwer arbeiten: Rutschen die Füße ab, kann der Schlitten herunterfallen.'],
     breathing: 'Beim Hochdrücken ausatmen, beim Absenken einatmen.'
   },
   {
@@ -171,7 +176,8 @@ window.SATZ_GUIDES = [
     steps: ['Griff im Untergriff, Arme gestreckt.', 'Hochcurlen bis kurz vor die Schultern, Ellbogen bleiben am Körper.', 'Langsam ablassen bis zur vollen Streckung.'],
     cues: ['Das Kabel hält die Spannung, also auch unten nicht locker lassen.', 'Handgelenke gerade.', 'Oberkörper ruhig.'],
     mistakes: ['Mit dem Rücken Schwung holen.', 'Ellbogen wandern nach vorn.', 'Oben ausruhen und Spannung verlieren.'],
-    breathing: 'Beim Hochcurlen ausatmen, beim Absenken einatmen.'
+    breathing: 'Beim Hochcurlen ausatmen, beim Absenken einatmen.',
+    sit: 'Auch im Sitzen möglich: mit Blick zum Turm, Bremsen fest, Einzelgriff und leichtes Gewicht, damit dich der Zug nicht nach vorn zieht.'
   },
   {
     name: 'Schulterdrücken KH',
@@ -180,13 +186,14 @@ window.SATZ_GUIDES = [
     steps: ['Bauch fest, Rücken an der Lehne.', 'Hanteln über den Kopf drücken, bis die Arme fast gestreckt sind.', 'Kontrolliert zurück auf Kinn- bis Schulterhöhe.'],
     cues: ['Unterarme stehen senkrecht.', 'Kein starkes Hohlkreuz.', 'Hanteln oben nah zusammen, aber nicht zusammenschlagen.'],
     mistakes: ['Zu tief absenken, sodass die Schulter nach vorn kippt.', 'Hohlkreuz oder Brücke machen.', 'Mit den Beinen Schwung holen.'],
-    breathing: 'Beim Drücken ausatmen, beim Absenken einatmen.'
+    breathing: 'Beim Drücken ausatmen, beim Absenken einatmen.',
+    sit: 'Auch im Sitzen möglich: Bremsen fest, Rücken an eine ausreichend hohe Lehne, und die Hanteln von den Schultern nach oben drücken.'
   },
   {
     name: 'Flachbank KH',
     muscles: 'Brust, vordere Schulter, Trizeps',
     setup: 'Flachbank. Hanteln auf die Oberschenkel stellen und beim Hinlegen mit den Knien in die Startposition bringen. Schulterblätter zusammen und nach unten, Füße fest auf den Boden.',
-    steps: ['Hanteln über der Brust strecken.', 'Kontrolliert absenken, bis die Hanteln seitlich auf Brusthöhe sind. Ellbogen etwa 45 bis 60 Grad vom Körper.', 'In einem leichten Bogen nach oben und innen drücken.'],
+    steps: ['Hanteln über der Brust strecken.', 'Kontrolliert absenken, bis die Hanteln seitlich auf Brusthöhe sind. Ellbogen etwa 45 bis 60 Grad vom Körper.', 'In einem leichten Bogen nach oben und innen drücken.', 'Zum Ablegen die Hanteln zur Brust holen, die Knie anziehen, die Hanteln auf die Oberschenkel setzen und dich mit Schwung aus den Beinen aufsetzen.'],
     cues: ['Schulterblätter fixiert lassen.', 'Unten eine Dehnung in der Brust spüren.', 'Unterarme senkrecht.'],
     mistakes: ['Ellbogen ganz seitlich ausstellen.', 'Hanteln unten zu weit absenken, bis die Schulter nach vorn rollt.', 'Po hebt von der Bank ab.'],
     breathing: 'Beim Absenken einatmen, beim Drücken ausatmen.'
@@ -199,7 +206,8 @@ window.SATZ_GUIDES = [
     cues: ['Ellbogen führt, die kleinen Finger sind nicht höher als die Daumen.', 'Schultern bleiben unten.', 'Kontrolliertes Tempo, kein Schwung.'],
     mistakes: ['Mit Hüfte und Oberkörper Schwung holen.', 'Schultern zu den Ohren ziehen.', 'Arme weit über Schulterhöhe heben.'],
     breathing: 'Beim Anheben ausatmen, beim Absenken einatmen.',
-    extra: 'Myo-Reps: Nach dem letzten regulären Satz 3 bis 5 tiefe Atemzüge Pause, dann 3 bis 5 Wiederholungen. Das 3- bis 4-mal wiederholen, bis du keine 3 mehr schaffst.'
+    adv: 'Kurze Zusatzsätze (Myo-Reps): Nach dem letzten Satz 3 bis 5 tiefe Atemzüge Pause, dann noch 3 bis 5 Wiederholungen. Das 3- bis 4-mal, bis du keine 3 mehr schaffst. Freiwillig und nur in harten Wochen.',
+    sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen, die Hanteln hängen seitlich neben den Rädern.'
   },
   {
     name: 'Pec Deck',
@@ -239,8 +247,8 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Rudern mit Brustauflage',
-    muscles: 'Oberer und mittlerer Rücken, Latissimus, hintere Schulter',
-    setup: 'Brust fest ans Polster, an der Maschine oder auf einer Schrägbank mit Kurzhanteln. Füße fest, Arme hängen gestreckt.',
+    muscles: 'Oberer und mittlerer Rücken, breiter Rücken, hintere Schulter',
+    setup: 'Maschine: Sitz so hoch, dass die Griffe etwa auf Höhe der unteren Rippen sind, und das Brustpolster so weit weg, dass du die Griffe mit gestreckten Armen gerade noch erreichst. Mit Kurzhanteln: bäuchlings auf eine Schrägbank legen, die Arme hängen gestreckt. Brust immer fest ans Polster, Füße fest.',
     steps: ['Schulterblätter leicht nach vorn, Arme gestreckt.', 'Ellbogen nach hinten ziehen und die Schulterblätter zusammenführen.', 'Kurz halten, dann langsam zurück bis zur vollen Streckung.'],
     cues: ['Brust bleibt am Polster.', 'Ellbogen etwa 45 Grad vom Körper für den oberen Rücken, enger für den Lat.', 'Kein Schwung.'],
     mistakes: ['Brust hebt vom Polster ab.', 'Schultern zu den Ohren ziehen.', 'Nur halbe Bewegung.'],
@@ -248,7 +256,7 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Latzug Neutralgriff',
-    muscles: 'Latissimus, Bizeps, oberer Rücken',
+    muscles: 'Breiter Rücken, Bizeps, oberer Rücken',
     setup: 'Neutralgriff (Handflächen zeigen zueinander) am Latzug. Oberschenkel fest unter das Polster, Oberkörper leicht zurückgelehnt.',
     steps: ['Arme gestreckt, die Schultern sind oben gedehnt.', 'Griff zur oberen Brust ziehen, Ellbogen nach unten.', 'Langsam nach oben zurück.'],
     cues: ['Brust raus, Schulterblätter nach unten.', 'Ellbogen zeigen nach unten, nicht nach hinten.', 'Oberkörper bleibt im gleichen Winkel.'],
@@ -257,12 +265,13 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Einarmiges Kabelrudern',
-    muscles: 'Latissimus, mittlerer Rücken',
+    muscles: 'Breiter Rücken, mittlerer Rücken',
     setup: 'Einzelgriff am Kabelzug auf Brust- oder Hüfthöhe, im Sitzen oder in Schrittstellung.',
     steps: ['Arm gestreckt, eine leichte Drehung zum Kabel ist erlaubt.', 'Ellbogen nah am Körper nach hinten zur Hüfte ziehen.', 'Langsam zurück, die Schulter darf nach vorn in die Dehnung.'],
     cues: ['Ellbogen führt.', 'Oberkörper dreht nur wenig mit.', 'Hinten kurz halten.'],
     mistakes: ['Mit dem ganzen Körper ziehen.', 'Schulter hochziehen.', 'Keine volle Dehnung vorn.'],
-    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.'
+    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.',
+    sit: 'Auch im Sitzen möglich: mit Blick zum Turm, Bremsen fest, und dich mit der freien Hand am Stuhl halten.'
   },
   {
     name: 'Face Pulls',
@@ -271,12 +280,13 @@ window.SATZ_GUIDES = [
     steps: ['Arme gestreckt, leicht zurückgelehnt.', 'Seil zum Gesicht ziehen, Hände auseinander, Ellbogen hoch und nach außen.', 'Am Ende die Hände nach hinten drehen, kurz halten, langsam zurück.'],
     cues: ['Ellbogen auf Schulterhöhe oder höher.', 'Leichtes Gewicht, saubere Bewegung.', 'Schultern unten.'],
     mistakes: ['Zu schwer und mit dem Körper ziehen.', 'Ellbogen sinken ab, dann wird es Rudern.', 'Am Ende nicht nach hinten drehen.'],
-    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.'
+    breathing: 'Beim Ziehen ausatmen, beim Zurückgehen einatmen.',
+    sit: 'Auch im Sitzen möglich: mit Blick zum Turm, Bremsen fest, Seil auf Gesichtshöhe und aufrecht sitzen.'
   },
   {
     name: 'Bayesian Curls',
     muscles: 'Bizeps, in gedehnter Position',
-    setup: 'Einzelgriff am unteren Kabelzug. Mit dem Rücken zum Turm stellen, ein Schritt nach vorn, der Arm ist hinter dem Körper.',
+    setup: 'Einzelgriff am unteren Kabelzug. Mit dem Rücken zum Turm stellen, einen Schritt nach vorn, der Arm ist hinter dem Körper.',
     steps: ['Arm hängt leicht hinter dem Körper, der Bizeps ist gedehnt.', 'Hochcurlen, der Oberarm bleibt hinter der Körperlinie.', 'Langsam zurück in die Dehnung.'],
     cues: ['Oberarm bleibt fix.', 'Unten volle Dehnung.', 'Aufrecht bleiben.'],
     mistakes: ['Ellbogen nach vorn ziehen.', 'Schulter rollt nach vorn.', 'Zu viel Gewicht.'],
@@ -293,7 +303,7 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Rumänisches Kreuzheben',
-    muscles: 'Beinbeuger, Gesäß, unterer Rücken',
+    muscles: 'Beinbeuger, Po, unterer Rücken',
     setup: 'Langhantel oder Kurzhanteln hüftbreit im Obergriff, aufrecht stehen, Knie leicht gebeugt.',
     steps: ['Hüfte nach hinten schieben, die Stange gleitet nah an den Oberschenkeln nach unten.', 'Absenken, bis du eine starke Dehnung in den Beinbeugern spürst, meist knapp unter dem Knie.', 'Hüfte nach vorn bringen und aufrichten, oben den Po anspannen.'],
     cues: ['Der Rücken bleibt gerade.', 'Knie bleiben im gleichen leichten Winkel.', 'Stange bleibt nah am Körper.'],
@@ -302,10 +312,10 @@ window.SATZ_GUIDES = [
   },
   {
     name: 'Bulgarian Split Squats',
-    muscles: 'Oberschenkel vorn, Gesäß',
+    muscles: 'Oberschenkel vorn, Po',
     setup: 'Rücken zur Bank, einen Fuß mit dem Spann hinten auf die Bank legen. Der vordere Fuß steht so weit vorn, dass das Knie unten etwa über dem Fuß ist. Kurzhanteln seitlich halten.',
     steps: ['Aufrecht stehen, das Gewicht liegt auf dem vorderen Bein.', 'Senkrecht nach unten gehen, bis das hintere Knie fast den Boden berührt.', 'Über die ganze Fußsohle vorn nach oben drücken.'],
-    cues: ['Vorderes Knie folgt den Zehen.', 'Oberkörper leicht nach vorn heißt mehr Gesäß, aufrecht heißt mehr Oberschenkel.', 'Das hintere Bein bleibt locker.'],
+    cues: ['Vorderes Knie folgt den Zehen.', 'Oberkörper leicht nach vorn heißt mehr Po, aufrecht heißt mehr Oberschenkel.', 'Das hintere Bein bleibt locker.'],
     mistakes: ['Vorderer Fuß zu nah an der Bank.', 'Knie fällt nach innen.', 'Mit dem hinteren Bein drücken.'],
     breathing: 'Beim Absenken einatmen, beim Hochdrücken ausatmen.'
   },
@@ -331,25 +341,25 @@ window.SATZ_GUIDES = [
     name: 'Wadenheben sitzend',
     muscles: 'Waden, vor allem der Schollenmuskel',
     setup: 'Knie unter das Polster, Fußballen auf die Stufe, Fersen frei.',
-    steps: ['Sicherung lösen und die Fersen tief absenken.', 'Auf die Zehenspitzen hochdrücken, so weit wie möglich.', 'Oben halten, dann langsam in die Dehnung.'],
+    steps: ['Sicherung lösen und die Fersen tief absenken.', 'Auf die Zehenspitzen hochdrücken, so weit wie möglich.', 'Oben halten, dann langsam in die Dehnung.', 'Zum Schluss die Sicherung wieder einrasten. Erst dann die Füße wegnehmen.'],
     cues: ['Unten 1 bis 2 Sekunden in der Dehnung bleiben.', 'Volle Bewegung statt Wippen.', 'Kraft über den großen Zeh.'],
     mistakes: ['Nur im oberen Bereich wippen.', 'Zu schnell.', 'Mit den Händen am Polster mitdrücken.'],
     breathing: 'Beim Hochdrücken ausatmen, beim Absenken einatmen.'
   }
 ];
 
-/* Weitere Anleitungen in Kurzform: Name, Muskeln, Aufbau, Schritte, Achte auf, Fehler, Atmung, andere Namen */
+/* Weitere Anleitungen in Kurzform: Name, Muskeln, Aufbau, Schritte, Achte auf, Fehler, Atmung, andere Namen, Zusatz (sit: im Sitzen, race: Maße im Hyrox-Rennen) */
 (function (add) {
   /* ---------- Brust ---------- */
   add('Bankdrücken (Langhantel)', 'Brust, vordere Schulter, Trizeps',
-    'Flach auf die Bank legen, Augen unter der Stange. Füße fest auf den Boden, Schulterblätter zusammen und nach unten ziehen. Griff etwas breiter als die Schultern, Daumen um die Stange. Bei schweren Sätzen Sicherungen einstellen oder jemanden zum Helfen holen.',
-    ['Stange aus der Halterung heben und über die Schultern bringen.', 'Kontrolliert zur unteren Brust absenken, Ellbogen etwa 45 bis 70 Grad vom Körper.', 'Die Brust leicht berühren, nicht abprallen lassen.', 'Nach oben und leicht nach hinten drücken, bis die Arme gestreckt sind.'],
+    'Flach auf die Bank legen, Augen unter der Stange. Füße fest auf den Boden, Schulterblätter zusammen und nach unten ziehen. Griff etwas breiter als die Schultern, Daumen um die Stange. Vor dem Ausheben die Sicherheitsablagen einstellen, knapp unter Brusthöhe. Allein ohne Ablagen: keine Klemmen, damit du die Scheiben abkippen kannst, oder bitte jemanden um Hilfe.',
+    ['Stange aus der Halterung heben und über die Schultern bringen.', 'Kontrolliert zur unteren Brust absenken, Ellbogen etwa 45 bis 70 Grad vom Körper.', 'Die Brust leicht berühren, nicht abprallen lassen.', 'Nach oben und leicht nach hinten drücken, bis die Arme gestreckt sind.', 'Zum Ablegen die Arme gestreckt lassen, erst mit beiden Seiten an die Ständer anlegen, dann in die Haken senken. Nicht nach den Haken schielen.'],
     ['Handgelenke gerade über den Unterarmen.', 'Schulterblätter bleiben hinten, Po bleibt auf der Bank.', 'Beine aktiv in den Boden drücken.'],
     ['Stange auf der Brust abprallen lassen.', 'Ellbogen ganz nach außen: Das belastet die Schulter unnötig.', 'Ohne Daumen um die Stange greifen: Sie kann abrutschen.'],
     'Vor dem Absenken einatmen, beim Drücken ausatmen.');
   add('Schrägbankdrücken (Langhantel)', 'Obere Brust, vordere Schulter, Trizeps',
-    'Bank auf 30 bis 45 Grad stellen. Schulterblätter zusammen und nach unten, Füße fest auf den Boden. Griff etwas breiter als die Schultern. Sicherungen einstellen.',
-    ['Stange herausheben und über die obere Brust bringen.', 'Langsam zur oberen Brust absenken, knapp unter das Schlüsselbein.', 'Kurz berühren, dann senkrecht nach oben drücken.'],
+    'Bank auf 30 bis 45 Grad stellen. Schulterblätter zusammen und nach unten, Füße fest auf den Boden. Griff etwas breiter als die Schultern. Vor dem Ausheben die Sicherheitsablagen einstellen. Allein ohne Ablagen: keine Klemmen, damit du die Scheiben abkippen kannst, oder bitte jemanden um Hilfe.',
+    ['Stange herausheben und über die obere Brust bringen.', 'Langsam zur oberen Brust absenken, knapp unter das Schlüsselbein.', 'Kurz berühren, dann senkrecht nach oben drücken.', 'Zum Ablegen die Arme gestreckt lassen, erst mit beiden Seiten an die Ständer anlegen, dann in die Haken senken. Nicht nach den Haken schielen.'],
     ['Unterarme stehen unten senkrecht.', 'Schulterblätter bleiben fest an der Bank.', 'Weniger Gewicht als beim flachen Bankdrücken nehmen.'],
     ['Bank zu steil: Dann arbeitet vor allem die Schulter.', 'Po hebt ab, um mehr Gewicht zu schaffen.', 'Stange zu tief Richtung Bauch ablassen.'],
     'Beim Absenken einatmen, beim Drücken ausatmen.');
@@ -365,6 +375,30 @@ window.SATZ_GUIDES = [
     ['Körper bleibt steif wie ein Brett.', 'Blick zum Boden, Nacken lang.', 'Zu leicht? Füße erhöhen oder langsamer absenken.'],
     ['Hüfte hängt durch.', 'Nur halbe Wiederholungen.', 'Ellbogen ganz nach außen gestellt.'],
     'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Liegestütze erhöht', 'Brust, vordere Schulter, Trizeps, Bauch',
+    'Hände etwas breiter als die Schultern auf eine stabile Bank, einen Tisch oder eine Treppenstufe. Füße so weit zurück, bis der Körper eine gerade Linie bildet. Je höher die Hände, desto leichter.',
+    ['Bauch und Po anspannen.', 'Absenken, bis die Brust knapp über der Kante ist. Ellbogen zeigen schräg nach hinten.', 'Wegdrücken, bis die Arme gestreckt sind.'],
+    ['Körper bleibt gerade wie ein Brett.', 'Nur etwas nutzen, das nicht wegrutscht.', 'Zu leicht? Hände Stufe für Stufe tiefer setzen, bis zum Boden.'],
+    ['Hüfte hängt durch.', 'Nur halbe Wiederholungen.', 'Schultern zu den Ohren ziehen.'],
+    'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Liegestütze an der Wand', 'Brust, vordere Schulter, Trizeps',
+    'Eine Armlänge vor eine stabile Wand stellen. Hände auf Schulterhöhe an die Wand, etwas breiter als die Schultern. Schuhe oder Boden dürfen nicht rutschen.',
+    ['Bauch und Po anspannen.', 'Arme beugen und die Brust zur Wand bringen.', 'Wegdrücken, bis die Arme gestreckt sind.'],
+    ['Körper bleibt von Kopf bis Ferse gerade.', 'Ellbogen zeigen schräg nach unten.', 'Zu leicht? Füße weiter weg von der Wand stellen.'],
+    ['Nur in der Hüfte abknicken.', 'Schultern zu den Ohren ziehen.', 'Auf glattem Boden in Socken stehen.'],
+    'Beim Absenken einatmen, beim Wegdrücken ausatmen.');
+  add('Liegestütze auf den Knien', 'Brust, vordere Schulter, Trizeps, Bauch',
+    'Auf die Knie gehen, am besten auf einer Matte. Hände etwas breiter als die Schultern auf den Boden. Von Knie bis Kopf eine gerade Linie bilden.',
+    ['Bauch und Po anspannen.', 'Absenken, bis die Brust knapp über dem Boden ist.', 'Wegdrücken, bis die Arme gestreckt sind.'],
+    ['Hüfte bleibt gestreckt.', 'Ellbogen zeigen schräg nach hinten.', 'Zu leicht? Langsamer absenken oder auf den Füßen probieren.'],
+    ['Po nach hinten oben strecken.', 'Hüfte hängt durch.', 'Nur den Kopf zum Boden bewegen.'],
+    'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Liegestütze Füße erhöht', 'Obere Brust, vordere Schulter, Trizeps, Bauch',
+    'Füße auf eine Stufe oder Bank stellen, etwa 30 bis 60 cm hoch. Hände etwas breiter als die Schultern auf den Boden. Der Körper ist von Kopf bis Ferse gerade.',
+    ['Bauch und Po fest anspannen.', 'Absenken, bis die Nase knapp über dem Boden ist.', 'Kräftig wegdrücken, bis die Arme gestreckt sind.'],
+    ['Je höher die Füße, desto schwerer.', 'Blick zum Boden, Nacken lang.', 'Zu schwer? Füße tiefer stellen oder normale Liegestütze machen.'],
+    ['Ins Hohlkreuz fallen.', 'Po nach oben strecken.', 'Zu schnell absenken.'],
+    'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
   add('Dips', 'Untere Brust, Trizeps, vordere Schulter',
     'Am Barren hochdrücken, Arme gestreckt, Schultern weg von den Ohren. Für mehr Brust den Oberkörper leicht nach vorn neigen, für mehr Trizeps aufrecht bleiben.',
     ['Langsam absenken, bis die Oberarme etwa parallel zum Boden sind.', 'Kurz halten, ohne zu federn.', 'Hochdrücken, bis die Arme gestreckt sind.'],
@@ -372,11 +406,30 @@ window.SATZ_GUIDES = [
     ['Zu tief absinken und in der Schulter hängen.', 'Mit den Beinen Schwung holen.', 'Schultern zu den Ohren ziehen.'],
     'Beim Absenken einatmen, beim Drücken ausatmen.');
   add('Cable Fly', 'Brust, vordere Schulter',
-    'Beide Seilzüge etwa auf Schulterhöhe einstellen, Einzelgriffe. Mittig stehen, ein Schritt nach vorn, Oberkörper leicht nach vorn, Arme leicht gebeugt.',
+    'Beide Seilzüge etwa auf Schulterhöhe einstellen, Einzelgriffe. Mittig stehen, einen Schritt nach vorn, Oberkörper leicht nach vorn, Arme leicht gebeugt.',
     ['Arme seitlich geöffnet, Handflächen zeigen nach vorn.', 'In einem Bogen vor der Brust zusammenführen.', 'Brust kurz fest anspannen.', 'Langsam öffnen, bis du eine Dehnung spürst.'],
     ['Der Ellbogenwinkel bleibt gleich.', 'Stell dir vor, du umarmst einen Baum.', 'Brust raus, Schultern unten.'],
     ['Arme beugen und strecken: Dann wird es ein Drücken.', 'Schwung aus dem Oberkörper.', 'Arme zu weit nach hinten ziehen lassen.'],
-    'Beim Zusammenführen ausatmen, beim Öffnen einatmen.');
+    'Beim Zusammenführen ausatmen, beim Öffnen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: mittig mit dem Rücken zu den Türmen, Bremsen fest, Rollen auf Schulterhöhe im Sitzen und leichtes Gewicht.' });
+  add('Floor Press KH', 'Brust, Trizeps, vordere Schulter',
+    'Auf den Boden setzen, die Hanteln auf die Oberschenkel stellen und kontrolliert zurücklegen. Füße aufstellen, Schulterblätter zusammen.',
+    ['Hanteln über der Brust nach oben strecken.', 'Absenken, bis die Oberarme sanft den Boden berühren.', 'Kurz ruhen, dann wieder nach oben drücken.', 'Zum Schluss die Knie anziehen, die Hanteln auf die Oberschenkel setzen und dich aufsetzen.'],
+    ['Unterarme stehen senkrecht.', 'Ellbogen etwa 45 Grad vom Körper.', 'Der Boden begrenzt den Weg, das schont oft die Schulter.'],
+    ['Ellbogen auf den Boden fallen lassen.', 'Ellbogen ganz seitlich ausstellen.', 'Schwere Hanteln mit gestreckten Armen zur Seite ablegen.'],
+    'Beim Absenken einatmen, beim Drücken ausatmen.');
+  add('Floor Press (Langhantel)', 'Brust, Trizeps, vordere Schulter',
+    'Am sichersten im Rack: Halterung so niedrig stellen, dass du die Stange im Liegen erreichst. Sicherheitsablagen knapp unter den tiefsten Punkt stellen. Auf den Boden legen, Griff etwas breiter als die Schultern, Daumen um die Stange.',
+    ['Stange aus der Halterung heben und über die Schultern bringen.', 'Absenken, bis die Oberarme sanft den Boden berühren.', 'Kurz ruhen, dann nach oben drücken.', 'Zum Ablegen die Arme gestreckt lassen, erst mit beiden Seiten an die Ständer anlegen, dann in die Haken senken. Nicht nach den Haken schielen.'],
+    ['Handgelenke gerade.', 'Schulterblätter bleiben zusammen.', 'Beine angestellt oder lang, so wie du stabil liegst.'],
+    ['Ellbogen auf den Boden knallen lassen.', 'Ohne Daumen um die Stange greifen.', 'Allein ohne Ablagen oder Hilfe schwer drücken.'],
+    'Vor dem Absenken einatmen, beim Drücken ausatmen.');
+  add('Fliegende KH', 'Brust, vordere Schulter',
+    'Flach auf eine Bank legen, leichte Hanteln über der Brust, Handflächen zueinander. Arme leicht gebeugt, Füße fest auf dem Boden.',
+    ['Arme in einem großen Bogen seitlich absenken.', 'Stoppen, wenn du eine Dehnung in der Brust spürst, etwa auf Höhe der Bank.', 'Im gleichen Bogen wieder zusammenführen.', 'Zum Ablegen die Hanteln zur Brust holen, die Knie anziehen, die Hanteln auf die Oberschenkel setzen und dich mit Schwung aus den Beinen aufsetzen.'],
+    ['Der Ellbogenwinkel bleibt gleich.', 'Schulterblätter bleiben zusammen.', 'Deutlich leichter als beim Drücken.'],
+    ['Zu tief absenken: Das kann die Schulter überlasten.', 'Arme ganz durchstrecken.', 'Zu schwer und daraus ein Drücken machen.'],
+    'Beim Öffnen einatmen, beim Zusammenführen ausatmen.');
 
   /* ---------- Schulter ---------- */
   add('Schulterdrücken Maschine', 'Vordere und seitliche Schulter, Trizeps',
@@ -392,8 +445,8 @@ window.SATZ_GUIDES = [
     ['Hüfte sinkt ab: Dann wird es ein normaler Liegestütz.', 'Ellbogen weit nach außen.', 'Mit dem Kopf auf den Boden aufkommen.'],
     'Beim Absenken einatmen, beim Drücken ausatmen.');
   add('Military Press (Langhantel)', 'Vordere und seitliche Schulter, Trizeps, Rumpf',
-    'Stange auf Höhe der oberen Brust in die Halterung legen. Griff knapp breiter als die Schultern, hüftbreit stehen, Bauch und Po fest anspannen.',
-    ['Stange auf der oberen Brust ablegen, Ellbogen leicht vor der Stange.', 'Senkrecht nach oben drücken, den Kopf kurz leicht zurücknehmen.', 'Ist die Stange über der Stirn, den Kopf wieder unter die Stange bringen.', 'Kontrolliert zur oberen Brust absenken.'],
+    'Stange auf Höhe der oberen Brust in die Halterung legen. Vor dem Ausheben die Sicherheitsablagen knapp darunter einstellen. Griff knapp breiter als die Schultern, hüftbreit stehen, Bauch und Po fest anspannen.',
+    ['Stange auf der oberen Brust ablegen, Ellbogen leicht vor der Stange.', 'Senkrecht nach oben drücken, den Kopf kurz leicht zurücknehmen.', 'Ist die Stange über der Stirn, den Kopf wieder unter die Stange bringen.', 'Kontrolliert zur oberen Brust absenken.', 'Zum Ablegen nah an die Ständer gehen, erst mit beiden Seiten anlegen, dann ablegen. Nicht nach den Haken schielen.'],
     ['Die Stange läuft nah am Gesicht vorbei.', 'Rippen unten lassen, kein Hohlkreuz.', 'Oben steht die Stange über der Fußmitte.'],
     ['Weit nach hinten lehnen.', 'Mit den Beinen Schwung holen.', 'Stange vor dem Körper nach vorn drücken.'],
     'Vor dem Drücken einatmen und Bauch anspannen, oben ausatmen.');
@@ -402,7 +455,8 @@ window.SATZ_GUIDES = [
     ['Hanteln nach oben drücken und dabei die Handflächen nach vorn drehen.', 'Oben sind die Arme fast gestreckt.', 'Auf dem gleichen Weg zurück und die Handflächen wieder zu dir drehen.'],
     ['Drehung und Drücken fließen ineinander.', 'Rücken bleibt an der Lehne.', 'Etwas leichter als beim normalen Schulterdrücken.'],
     ['Zu schnell drehen und die Kontrolle verlieren.', 'Hohlkreuz machen.', 'Hanteln oben zusammenschlagen.'],
-    'Beim Drücken ausatmen, beim Absenken einatmen.');
+    'Beim Drücken ausatmen, beim Absenken einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht an der Lehne sitzen und mit leichten Hanteln drehen und drücken.' });
   add('Landmine Press', 'Vordere Schulter, obere Brust, Trizeps, Rumpf',
     'Ein Ende der Langhantel in die Halterung am Boden oder in eine Ecke stecken. Das andere Ende vor der Schulter halten, stabil im leichten Ausfallschritt oder auf einem Knie.',
     ['Stange vor der Schulter, Ellbogen nah am Körper.', 'Schräg nach vorn oben drücken, bis der Arm gestreckt ist.', 'Langsam zur Schulter zurück.'],
@@ -420,39 +474,99 @@ window.SATZ_GUIDES = [
     ['Arme hängen leicht gebeugt nach unten, Handflächen zueinander.', 'Arme seitlich anheben, bis sie etwa auf Schulterhöhe sind.', 'Oben kurz halten.', 'Langsam absenken.'],
     ['Nacken lang, Blick zum Boden.', 'Bewegung kommt aus der Schulter, nicht aus dem Rücken.', 'Lieber leicht und sauber.'],
     ['Oberkörper schwingt mit.', 'Arme nach hinten ziehen wie beim Rudern.', 'Rücken rund machen.'],
-    'Beim Heben ausatmen, beim Absenken einatmen.');
+    'Beim Heben ausatmen, beim Absenken einatmen.', null,
+    { sit: 'Auch im Sitzen möglich, wenn du dich sicher wieder aufrichten kannst: Bremsen fest, mit geradem Rücken nach vorn neigen und die Arme seitlich heben.' });
   add('Reverse Cable Fly', 'Hintere Schulter, oberer Rücken',
     'Beide Seilzüge auf Schulterhöhe einstellen. Das linke Seil mit der rechten Hand fassen und umgekehrt, am besten ohne Griff direkt am Seilende. Ein Schritt zurück.',
     ['Arme sind vor dir überkreuzt und fast gestreckt.', 'In einem Bogen nach außen ziehen, bis die Arme seitlich stehen.', 'Kurz halten, dann langsam zurück.'],
     ['Der Ellbogenwinkel bleibt gleich.', 'Schultern unten lassen.', 'Aufrecht und ruhig stehen.'],
     ['Zu viel Gewicht: Dann zieht der Rücken.', 'Arme beugen und rudern.', 'Zurückschnellen lassen.'],
-    'Beim Öffnen ausatmen, beim Zurückführen einatmen.');
+    'Beim Öffnen ausatmen, beim Zurückführen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: mit Blick zwischen die Türme, Bremsen fest, die Rollen auf Schulterhöhe im Sitzen.' });
 
+  add('Push Press', 'Vordere Schulter, seitliche Schulter, Trizeps, vorderer Oberschenkel, Rumpf',
+    'Stange auf Höhe der oberen Brust in die Halterung legen und vor dem Ausheben die Sicherheitsablagen knapp darunter einstellen. Griff knapp breiter als die Schultern, Füße hüftbreit.',
+    ['Stange vorn auf die Schultern nehmen, Bauch anspannen.', 'Ein kleines Stück in die Knie gehen, der Oberkörper bleibt aufrecht.', 'Kräftig aus den Beinen strecken und die Stange über den Kopf drücken.', 'Kontrolliert zur oberen Brust absenken und in den Knien abfedern.', 'Zum Ablegen nah an die Ständer gehen, erst mit beiden Seiten anlegen, dann ablegen. Nicht nach den Haken schielen.'],
+    ['Die Stange läuft nah am Gesicht vorbei.', 'Fersen bleiben am Boden.', 'Oben steht die Stange über der Fußmitte.'],
+    ['Eine tiefe Kniebeuge daraus machen.', 'Ins Hohlkreuz lehnen.', 'Stange hart auf die Schultern fallen lassen.'],
+    'Vor dem Schwung einatmen und Bauch anspannen, oben ausatmen.');
+  add('Frontheben KH', 'Vordere Schulter',
+    'Aufrecht stehen, leichte Hanteln vor den Oberschenkeln, Arme leicht gebeugt, Bauch fest.',
+    ['Arme nach vorn anheben, bis sie etwa waagerecht sind.', 'Oben kurz halten.', 'Langsam absenken.'],
+    ['Oberkörper bleibt ruhig.', 'Schultern bleiben unten.', 'Beide Arme gleichzeitig oder im Wechsel.'],
+    ['Mit dem Rücken Schwung holen.', 'Arme weit über Schulterhöhe heben.', 'Zu schwer und ins Hohlkreuz lehnen.'],
+    'Beim Anheben ausatmen, beim Absenken einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht an der Lehne sitzen und die leichten Hanteln neben den Beinen nach vorn heben.' });
+  add('Außenrotation am Kabel', 'Hintere Schulter',
+    'Seilzug auf Ellbogenhöhe, Einzelgriff. Seitlich zum Turm stellen und mit der Hand greifen, die weiter weg ist. Ellbogen 90 Grad gebeugt an der Seite, ein gerolltes Handtuch darunter hilft.',
+    ['Hand startet vor dem Bauch.', 'Unterarm langsam nach außen drehen, der Ellbogen bleibt am Körper.', 'Kurz halten, dann langsam zurück.', 'Danach die Seite wechseln.'],
+    ['Sehr leichtes Gewicht.', 'Handgelenk gerade.', 'Nur so weit, wie es angenehm ist.'],
+    ['Ellbogen löst sich vom Körper.', 'Mit dem Oberkörper mitdrehen.', 'Zu schwer und ruckartig ziehen.'],
+    'Beim Drehen nach außen ausatmen, zurück einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: seitlich zum Turm, Bremsen fest, Rolle auf Ellbogenhöhe im Sitzen.' });
   /* ---------- Rücken ---------- */
   add('Klimmzüge (assistiert)', 'Breiter Rücken, Bizeps, oberer Rücken',
     'Unterstützung an der Maschine einstellen: Mehr Gewicht bedeutet hier mehr Hilfe. Auf das Polster knien oder stellen, Griff etwas breiter als die Schultern. Ohne Maschine geht es mit einem Widerstandsband.',
     ['Aus den gestreckten Armen zuerst die Schultern nach unten ziehen.', 'Ellbogen Richtung Hüfte ziehen, bis das Kinn über den Griffen ist.', 'Langsam absenken, bis die Arme wieder gestreckt sind.'],
-    ['Brust zeigt zur Stange.', 'Kein Schwung aus den Beinen.', 'Wirst du stärker, stell weniger Hilfe ein. Schreib sie in deine Notiz, nicht ins Gewichtsfeld.'],
+    ['Brust zeigt zur Stange.', 'Kein Schwung aus den Beinen.', 'Trag die Hilfe im Feld ‚Hilfe‘ ein. Weniger Hilfe ist schwerer.'],
     ['Nur halb absenken.', 'Schultern hochziehen.', 'Kinn nach vorn strecken, um die Stange zu erreichen.'],
     'Beim Hochziehen ausatmen, beim Absenken einatmen.');
+  add('Klimmzüge mit Band', 'Breiter Rücken, Bizeps, oberer Rücken',
+    'Ein festes Widerstandsband über die Klimmzugstange schlaufen und das Band vor jedem Training auf Risse prüfen. Stange greifen, dann ein Knie oder einen Fuß ins Band setzen. Die Stärke schreibst du in deine Notiz.',
+    ['Frei hängen, zuerst die Schultern nach unten ziehen.', 'Ellbogen Richtung Hüfte ziehen, bis das Kinn über der Stange ist.', 'Langsam ablassen, bis die Arme fast gestreckt sind.', 'Zum Schluss vorsichtig aussteigen und das Band festhalten, es schnellt sonst hoch.'],
+    ['Ein dickeres Band hilft mehr.', 'Körper ruhig halten.', 'Mit dem Fuß gibt es mehr Hilfe als mit dem Knie, aber prüfe, dass er nicht abrutscht.'],
+    ['Aus dem Band mit Schwung federn.', 'Ein eingerissenes Band benutzen.', 'Schnell aus dem Band steigen.'],
+    'Beim Hochziehen ausatmen, beim Ablassen einatmen.');
+  add('Negative Klimmzüge', 'Breiter Rücken, Bizeps, oberer Rücken',
+    'Einen stabilen Hocker oder eine Bank unter die Stange stellen. Stange etwas breiter als die Schultern greifen.',
+    ['Mit dem Hocker hochkommen, bis das Kinn über der Stange ist.', 'Füße lösen und oben kurz halten.', '3 bis 5 Sekunden langsam ablassen, bis die Arme fast gestreckt sind.', 'Füße wieder auf den Hocker stellen und neu hochsteigen.'],
+    ['Schultern bleiben unten.', 'Gleichmäßig bremsen.', 'Wenige Wiederholungen reichen, der Muskelkater kann stark sein.'],
+    ['Sich nach unten fallen lassen.', 'Vom Hocker mit Schwung in die Stange springen.', 'Weitermachen, wenn du nicht mehr bremsen kannst.'],
+    'Beim Ablassen langsam ausatmen, beim Hochsteigen einatmen.');
   add('Latzug', 'Breiter Rücken, Bizeps, hintere Schulter',
     'Breite Stange am oberen Seilzug. Oberschenkel fest unter das Polster. Griff etwas breiter als die Schultern, Handflächen zeigen nach vorn, Oberkörper leicht zurückgelehnt.',
     ['Arme sind gestreckt, zuerst die Schultern nach unten ziehen.', 'Stange zur oberen Brust ziehen, Ellbogen gehen nach unten.', 'Kurz halten und den Rücken anspannen.', 'Langsam zurück, bis die Arme wieder gestreckt sind.'],
     ['Denk an die Ellbogen, nicht an die Hände.', 'Brust bleibt raus.', 'Oberkörper bleibt ruhig.'],
     ['Stange in den Nacken ziehen: Das belastet die Schulter unnötig.', 'Weit nach hinten lehnen und Schwung holen.', 'Oben nicht ganz ausstrecken.'],
     'Beim Ziehen ausatmen, beim Zurückführen einatmen.', ['Latziehen', 'Latzug breit', 'Lat Pulldown']);
+  add('Latzug mit Band', 'Breiter Rücken, Bizeps, oberer Rücken',
+    'Band oben mit einem Türanker oder an einer festen Stange befestigen und das Band vor jedem Training auf Risse prüfen. Davor knien oder sitzen, Arme gestreckt nach oben. Die Stärke schreibst du in deine Notiz.',
+    ['Zuerst die Schultern nach unten ziehen.', 'Ellbogen nach unten zu den Rippen ziehen.', 'Kurz halten.', 'Langsam zurück, bis die Arme gestreckt sind.'],
+    ['Brust bleibt raus.', 'Türanker nur an einer Tür, die von dir weg aufgeht. Vorher prüfen, ob er hält.', 'Weiter weg oder tiefer heißt mehr Zug.'],
+    ['Das Band Richtung Gesicht ziehen, obwohl es abrutschen könnte.', 'Weit zurücklehnen.', 'Zurückschnellen lassen.'],
+    'Beim Ziehen ausatmen, beim Zurückgehen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Band oben befestigen, Bremsen fest, aufrecht sitzen und die Ellbogen neben die Lehne ziehen.' });
   add('Einarmiges KH-Rudern', 'Breiter Rücken, oberer Rücken, Bizeps',
     'Ein Knie und eine Hand auf die Bank, der andere Fuß steht fest am Boden. Rücken gerade, fast parallel zum Boden. Die Hantel hängt am gestreckten Arm.',
     ['Schulter leicht nach unten sinken lassen, der Rücken wird gedehnt.', 'Ellbogen nah am Körper Richtung Hüfte ziehen.', 'Oben kurz halten.', 'Langsam absenken.'],
     ['Ziehe zur Hüfte, nicht zur Brust.', 'Oberkörper dreht nicht mit.', 'Nacken lang, Blick zum Boden.'],
     ['Hantel mit Schwung hochreißen.', 'Rücken rund machen.', 'Schulter zum Ohr ziehen.'],
     'Beim Ziehen ausatmen, beim Absenken einatmen.');
+  add('Rudern mit Rucksack', 'Breiter Rücken, oberer Rücken, Bizeps',
+    'Einen stabilen Rucksack mit Büchern oder Wasserflaschen füllen und schließen, die Riemen kurz stellen. Knie leicht beugen, Hüfte nach hinten, Rücken gerade, wie beim Kurzhantelrudern vorgebeugt.',
+    ['Rucksack an den Riemen oder am Griff fassen, Arme gestreckt.', 'Ellbogen nach hinten zur Hüfte ziehen.', 'Oben kurz halten.', 'Langsam absenken.'],
+    ['Oberkörper bleibt ruhig.', 'Nacken lang, Blick zum Boden.', 'Zu leicht? Mehr einpacken oder einarmig rudern.'],
+    ['Rücken rund machen.', 'Mit Schwung hochreißen.', 'Einen Rucksack mit lockeren Nähten überladen.'],
+    'Beim Ziehen ausatmen, beim Absenken einatmen.');
+  add('Rudern mit Band', 'Oberer Rücken, breiter Rücken, Bizeps',
+    'Band auf Bauchhöhe mit einem Türanker oder an einer festen Stange befestigen und das Band vor jedem Training auf Risse prüfen. Aufrecht sitzen oder stehen, Arme gestreckt, das Band leicht gespannt. Die Stärke schreibst du in deine Notiz.',
+    ['Schulterblätter zurückziehen.', 'Ellbogen nah am Körper nach hinten führen.', 'Kurz halten.', 'Langsam zurück, bis die Arme gestreckt sind.'],
+    ['Oberkörper bleibt aufrecht.', 'Schultern unten.', 'Weiter weg heißt schwerer.'],
+    ['Band an etwas befestigen, das sich bewegen kann.', 'Das Band Richtung Gesicht ziehen, obwohl es abrutschen könnte.', 'Nach hinten lehnen und reißen.'],
+    'Beim Ziehen ausatmen, beim Zurückgehen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: mit Blick zum Anker, Bremsen fest, und prüfen, dass dich das Band nicht nach vorn zieht.' });
   add('Rudern vorgebeugt (Langhantel)', 'Oberer Rücken, breiter Rücken, Bizeps, unterer Rücken',
     'Hüftbreit stehen, Griff etwas breiter als die Schultern. Knie leicht beugen, Hüfte nach hinten schieben, Oberkörper weit vorbeugen. Rücken gerade, Bauch fest.',
     ['Stange hängt an gestreckten Armen.', 'Zum unteren Bauch ziehen, Ellbogen gehen nach hinten.', 'Schulterblätter kurz zusammenziehen.', 'Kontrolliert absenken.'],
     ['Der Oberkörper bleibt im gleichen Winkel.', 'Die Stange bleibt nah am Körper.', 'Bauch die ganze Zeit anspannen.'],
     ['Rücken rund machen.', 'Sich bei jeder Wiederholung aufrichten.', 'Zu viel Gewicht und Schwung.'],
     'Vor dem Ziehen einatmen und Bauch anspannen, beim Ziehen ausatmen.');
+  add('Rudern vorgebeugt KH', 'Oberer Rücken, breiter Rücken, Bizeps',
+    'In jede Hand eine Kurzhantel. Knie leicht beugen, die Hüfte nach hinten schieben und den Oberkörper nach vorn neigen, bis er fast waagerecht ist. Rücken gerade, Arme hängen nach unten.',
+    ['Bauch anspannen.', 'Beide Hanteln seitlich zum Bauch ziehen, die Ellbogen gehen nach hinten.', 'Oben die Schulterblätter kurz zusammenziehen.', 'Langsam absenken, bis die Arme gestreckt sind.'],
+    ['Der Oberkörper bleibt ruhig.', 'Schultern weg von den Ohren.', 'Wird der untere Rücken zuerst müde? Leg die Stirn auf eine erhöhte Kante oder rudere einarmig mit Abstützen.'],
+    ['Rücken wird rund.', 'Mit Schwung aus den Beinen ziehen.', 'Bei jeder Wiederholung weiter aufrichten.'],
+    'Beim Ziehen ausatmen, beim Absenken einatmen.');
   add('T-Bar-Rudern', 'Oberer Rücken, breiter Rücken, Bizeps',
     'Über die Stange stellen oder an der Maschine Brust ans Polster legen. Freie Variante: Hüfte nach hinten, Rücken gerade, Knie leicht gebeugt, Griff fassen.',
     ['Mit gestreckten Armen starten.', 'Griff zum Bauch ziehen, Ellbogen nah am Körper.', 'Oben die Schulterblätter zusammenziehen.', 'Langsam absenken.'],
@@ -460,7 +574,7 @@ window.SATZ_GUIDES = [
     ['Oberkörper richtet sich mit auf.', 'Rücken rund machen.', 'Gewicht unten fallen lassen.'],
     'Beim Ziehen ausatmen, beim Absenken einatmen.');
   add('Australian Pull-ups', 'Oberer Rücken, breiter Rücken, Bizeps, Bauch',
-    'Eine Stange etwa auf Hüfthöhe nehmen, zum Beispiel in der Multipresse. Darunter legen, schulterbreit greifen, Körper gerade, Fersen am Boden. Zu Hause nur etwas nutzen, das sicher steht und nicht kippen kann.',
+    'Eine Stange etwa auf Hüfthöhe nehmen, zum Beispiel in der Multipresse. Darunter legen, schulterbreit greifen, Körper gerade, Fersen am Boden. Zu Hause nur etwas nutzen, das sicher steht und nicht kippen kann. Keine Tischkante, ein Tisch kann umkippen.',
     ['Bauch und Po anspannen.', 'Brust zur Stange ziehen, Ellbogen gehen nach hinten.', 'Oben kurz halten.', 'Langsam absenken, bis die Arme gestreckt sind.'],
     ['Körper bleibt gerade wie ein Brett.', 'Leichter: Stange höher oder Knie beugen.', 'Schwerer: Füße erhöhen.'],
     ['Hüfte hängt durch.', 'Nur mit den Armen ziehen.', 'Kinn statt Brust zur Stange bringen.'],
@@ -472,13 +586,34 @@ window.SATZ_GUIDES = [
     ['Nach hinten lehnen und reißen.', 'Nur halb ausstrecken.', 'Handgelenke abknicken.'],
     'Beim Ziehen ausatmen, beim Zurückführen einatmen.');
 
+  add('Face Pulls mit Band', 'Hintere Schulter, oberer Rücken',
+    'Band etwas über Kopfhöhe mit einem Türanker oder an einer festen Stange befestigen und das Band vor jedem Training auf Risse prüfen. Beide Enden fassen, so weit zurück, bis es leicht spannt. Die Stärke schreibst du in deine Notiz.',
+    ['Arme gestreckt nach vorn.', 'Zur Stirn ziehen, Hände auseinander, Ellbogen hoch.', 'Kurz halten und die Hände nach hinten drehen.', 'Langsam zurück.'],
+    ['Leichtes Band, saubere Bewegung.', 'Schultern unten.', 'Anker vor dem ersten Satz mit einem festen Ruck prüfen.'],
+    ['Ein Band nehmen, das sich lösen und ins Gesicht schnellen könnte.', 'Ins Hohlkreuz lehnen.', 'Zurückschnellen lassen.'],
+    'Beim Ziehen ausatmen, beim Zurückgehen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: mit Blick zum Anker, Bremsen fest, das Band auf Stirnhöhe befestigen.' });
+  add('Überzüge KH', 'Breiter Rücken, Brust, Trizeps',
+    'Flach auf eine Bank legen, Füße fest am Boden. Eine Kurzhantel mit beiden Händen am oberen Ende über der Brust halten. Vorher prüfen, ob Schrauben und Scheiben fest sind.',
+    ['Arme leicht gebeugt.', 'Hantel im Bogen langsam hinter den Kopf absenken.', 'Stoppen, wenn du eine Dehnung spürst.', 'Im gleichen Bogen zurück über die Brust.'],
+    ['Ellbogenwinkel bleibt gleich.', 'Rippen unten lassen.', 'Leicht anfangen.'],
+    ['Zu tief gehen: Das kann die Schulter überlasten.', 'Starkes Hohlkreuz.', 'Hantel über dem Gesicht locker greifen.'],
+    'Beim Absenken einatmen, beim Zurückführen ausatmen.');
+  add('Shrugs', 'Oberer Rücken',
+    'Aufrecht stehen, Kurzhanteln seitlich oder eine Langhantel vor den Oberschenkeln, Arme gestreckt.',
+    ['Schultern gerade nach oben Richtung Ohren ziehen.', 'Oben 1 Sekunde halten.', 'Langsam ganz absenken.'],
+    ['Arme bleiben gestreckt.', 'Kopf gerade.', 'Voller Weg nach oben und unten.'],
+    ['Schultern kreisen lassen.', 'Mit den Beinen Schwung holen.', 'Kopf nach vorn schieben.'],
+    'Beim Hochziehen ausatmen, beim Absenken einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, die Kurzhanteln hängen neben den Rädern und die Schultern ziehen gerade nach oben.' });
   /* ---------- Arme ---------- */
   add('Kurzhantel-Curls', 'Bizeps, Unterarm',
     'Aufrecht stehen oder sitzen, Hanteln neben dem Körper, Handflächen zeigen nach vorn. Ellbogen nah am Körper.',
     ['Hanteln nach oben beugen, der Oberarm bleibt still.', 'Oben den Bizeps kurz anspannen.', 'Langsam absenken, bis die Arme fast gestreckt sind.'],
     ['Ellbogen bleiben an der Seite.', 'Absenken etwa 2 bis 3 Sekunden.', 'Beide Arme gleichzeitig oder im Wechsel.'],
     ['Mit dem Rücken Schwung holen.', 'Ellbogen wandern nach vorn.', 'Unten nicht ausstrecken.'],
-    'Beim Beugen ausatmen, beim Absenken einatmen.');
+    'Beim Beugen ausatmen, beim Absenken einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen und die Arme neben den Rädern beugen, bei Bedarf im Wechsel.' });
   add('Langhantel-Curls', 'Bizeps, Unterarm',
     'Hüftbreit stehen, Stange schulterbreit von unten greifen. Arme gestreckt, Ellbogen nah am Körper, Bauch fest.',
     ['Stange in einem Bogen nach oben beugen.', 'Auf Höhe der oberen Brust kurz halten.', 'Langsam absenken, bis die Arme gestreckt sind.'],
@@ -492,11 +627,18 @@ window.SATZ_GUIDES = [
     ['Schwung aus der Hüfte.', 'Ellbogen nach außen drehen.', 'Nur halbe Wege machen.'],
     'Beim Beugen ausatmen, beim Absenken einatmen.');
   add('Enges Bankdrücken', 'Trizeps, Brust, vordere Schulter',
-    'Wie beim Bankdrücken hinlegen, aber schulterbreit greifen. Schulterblätter zusammen, Füße fest auf den Boden. Sicherungen einstellen.',
-    ['Stange über die Schultern bringen.', 'Zur unteren Brust absenken, Ellbogen nah am Körper.', 'Nach oben drücken, bis die Arme gestreckt sind.'],
+    'Wie beim Bankdrücken hinlegen, aber schulterbreit greifen. Schulterblätter zusammen, Füße fest auf den Boden. Vor dem Ausheben die Sicherheitsablagen einstellen. Allein ohne Ablagen: keine Klemmen, damit du die Scheiben abkippen kannst, oder bitte jemanden um Hilfe.',
+    ['Stange über die Schultern bringen.', 'Zur unteren Brust absenken, Ellbogen nah am Körper.', 'Nach oben drücken, bis die Arme gestreckt sind.', 'Zum Ablegen die Arme gestreckt lassen, erst mit beiden Seiten an die Ständer anlegen, dann in die Haken senken. Nicht nach den Haken schielen.'],
     ['Handgelenke gerade.', 'Ellbogen zeigen Richtung Füße, nicht nach außen.', 'Schulterblätter bleiben hinten.'],
     ['Zu enger Griff: Das belastet die Handgelenke.', 'Ellbogen nach außen gestellt.', 'Stange abprallen lassen.'],
     'Beim Absenken einatmen, beim Drücken ausatmen.');
+  add('Trizepsstrecken über Kopf KH', 'Trizeps, vor allem der lange Kopf',
+    'Aufrecht sitzen oder stehen. Eine Kurzhantel mit beiden Händen am oberen Ende umfassen und über den Kopf strecken.',
+    ['Bauch anspannen.', 'Hantel hinter dem Kopf langsam absenken, bis die Unterarme den Oberarm fast berühren.', 'Arme wieder ganz strecken.'],
+    ['Die Oberarme bleiben neben dem Kopf und bewegen sich kaum.', 'Schrauben und Scheiben der Hantel vorher prüfen.', 'Drückt es im Ellbogen? Nimm weniger Gewicht oder geh weniger tief.'],
+    ['Ellbogen klappen weit nach außen.', 'Ins Hohlkreuz fallen.', 'Zu schweres Gewicht zu Beginn.'],
+    'Beim Absenken einatmen, beim Strecken ausatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen und darauf achten, dass die Hantel hinter der Lehne frei ist.' });
   add('Trizeps-Dips an der Bank', 'Trizeps, vordere Schulter, untere Brust',
     'Hände neben der Hüfte auf die Kante einer stabilen Bank, Finger zeigen nach vorn. Po vor die Bank schieben, Beine gebeugt, Füße am Boden.',
     ['Arme beugen und den Po nah an der Bank absenken.', 'Stoppen, wenn die Ellbogen etwa 90 Grad haben.', 'Hochdrücken, bis die Arme gestreckt sind.'],
@@ -504,10 +646,16 @@ window.SATZ_GUIDES = [
     ['Zu tief gehen: Das belastet die Schulter.', 'Po weit weg von der Bank.', 'Mit den Beinen hochdrücken.'],
     'Beim Absenken einatmen, beim Drücken ausatmen.');
 
+  add('Trizeps-Kickbacks KH', 'Trizeps',
+    'Eine Hand und ein Knie auf die Bank, Rücken gerade. Leichte Hantel in der freien Hand, Oberarm neben dem Körper fast waagerecht.',
+    ['Ellbogen ist 90 Grad gebeugt.', 'Unterarm nach hinten strecken, bis der Arm gerade ist.', 'Kurz anspannen, dann langsam zurück.', 'Danach die Seite wechseln.'],
+    ['Oberarm bleibt still.', 'Oberkörper dreht nicht mit.', 'Lieber leicht und sauber.'],
+    ['Mit Schwung schleudern.', 'Ellbogen sinkt ab.', 'Rücken rund machen.'],
+    'Beim Strecken ausatmen, beim Zurückgehen einatmen.');
   /* ---------- Beine ---------- */
   add('Hackenschmidt-Kniebeuge', 'Vorderer Oberschenkel, Po',
-    'Rücken und Schultern fest an die Polster. Füße etwa schulterbreit auf die Platte, Zehen leicht nach außen. Sicherung lösen.',
-    ['Langsam in die Knie gehen, bis die Oberschenkel mindestens parallel zur Platte sind.', 'Unten kurz stoppen.', 'Über den ganzen Fuß hochdrücken, Knie oben nicht hart durchdrücken.'],
+    'Den unteren Anschlag so einstellen, dass der Schlitten kurz unter deiner tiefsten Stelle stoppt. Rücken und Schultern fest an die Polster, Füße etwa schulterbreit auf die Platte, Zehen leicht nach außen. Dann die Sicherung lösen.',
+    ['Langsam in die Knie gehen, bis die Oberschenkel mindestens parallel zur Platte sind.', 'Unten kurz stoppen.', 'Über den ganzen Fuß hochdrücken, Knie oben nicht hart durchdrücken.', 'Zum Schluss die Sicherung wieder einrasten. Erst dann die Füße wegnehmen.'],
     ['Fersen bleiben auf der Platte.', 'Knie zeigen in Richtung der Zehen.', 'Po und Rücken bleiben am Polster.'],
     ['Knie fallen nach innen.', 'Nur halbe Tiefe mit zu viel Gewicht.', 'Fersen heben ab: Füße etwas höher stellen.'],
     'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
@@ -529,15 +677,57 @@ window.SATZ_GUIDES = [
     ['Brust bleibt aufrecht.', 'Knie zeigen in Richtung der Zehen.', 'Zu leicht? Langsamer absenken und unten 2 Sekunden halten.'],
     ['Fersen heben ab.', 'Knie fallen nach innen.', 'Nur halbe Tiefe.'],
     'Beim Absenken einatmen, beim Aufstehen ausatmen.');
+  add('Kniebeuge auf den Stuhl', 'Vorderer Oberschenkel, Po',
+    'Einen stabilen Stuhl ohne Rollen an die Wand stellen. Davor stehen, Füße etwa schulterbreit, Arme nach vorn.',
+    ['Hüfte nach hinten schieben und langsam hinsetzen.', 'Kurz den Stuhl berühren, ohne dich fallen zu lassen.', 'Über den ganzen Fuß wieder aufstehen.'],
+    ['Knie zeigen in Richtung der Zehen.', 'Brust bleibt aufrecht.', 'Zu schwer? Höherer Sitz oder mit den Händen leicht abstützen.'],
+    ['In den Stuhl plumpsen.', 'Einen Stuhl nutzen, der rutscht oder rollt.', 'Knie fallen nach innen.'],
+    'Beim Hinsetzen einatmen, beim Aufstehen ausatmen.');
+  add('Wandsitz', 'Vorderer Oberschenkel, Po',
+    'Mit dem Rücken an eine glatte Wand lehnen, Füße hüftbreit ein Stück davor. Schuhe dürfen nicht rutschen.',
+    ['An der Wand nach unten gleiten, bis die Knie höchstens 90 Grad gebeugt sind.', 'Position halten.', 'Zum Schluss mit den Händen abstützen und langsam hochschieben.'],
+    ['Knie etwa über den Füßen.', 'Unterer Rücken an der Wand.', 'Leichter: nicht so tief gehen.'],
+    ['Luft anhalten.', 'Hände auf die Oberschenkel drücken.', 'Halten, bis du zu Boden fällst.'],
+    'Ruhig und gleichmäßig weiteratmen.');
   add('Ausfallschritte (Kurzhantel)', 'Vorderer Oberschenkel, Po, hinterer Oberschenkel',
     'Aufrecht stehen, Hanteln neben dem Körper, Füße hüftbreit. Genug Platz nach vorn lassen.',
     ['Einen großen Schritt nach vorn machen.', 'Gerade nach unten absenken, bis das hintere Knie fast den Boden berührt.', 'Über den vorderen Fuß zurück in den Stand drücken.', 'Seite wechseln.'],
     ['Oberkörper bleibt aufrecht.', 'Vorderer Fuß bleibt ganz am Boden.', 'Füße hüftbreit, dann stehst du sicherer.'],
     ['Zu kurzer Schritt: Die vordere Ferse hebt ab.', 'Vorderes Knie fällt nach innen.', 'Hinteres Knie auf den Boden schlagen.'],
     'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Ausfallschritte ohne Gewicht', 'Vorderer Oberschenkel, Po, hinterer Oberschenkel',
+    'Aufrecht stehen, Füße hüftbreit, Hände in die Hüfte. Genug Platz nach vorn lassen.',
+    ['Einen großen Schritt nach vorn machen.', 'Gerade absenken, bis das hintere Knie fast den Boden berührt.', 'Über den vorderen Fuß zurück in den Stand drücken.', 'Seite wechseln. Die Zahl im Plan gilt pro Bein.'],
+    ['Oberkörper bleibt aufrecht.', 'Vorderer Fuß bleibt ganz am Boden.', 'Wacklig? Halte dich an einer Wand oder einem Stuhl fest.'],
+    ['Zu kurzer Schritt: Die vordere Ferse hebt ab.', 'Vorderes Knie fällt nach innen.', 'Hinteres Knie auf den Boden schlagen.'],
+    'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Step-ups', 'Vorderer Oberschenkel, Po',
+    'Eine stabile, rutschfeste Bank oder Stufe etwa auf Kniehöhe oder niedriger. Davor stehen, auf Wunsch mit Kurzhanteln seitlich.',
+    ['Einen Fuß ganz auf die Stufe setzen.', 'Über diesen Fuß hochdrücken, bis das Bein gestreckt ist.', 'Langsam wieder heruntersteigen.', 'Erst alle Wiederholungen, dann das Bein wechseln.'],
+    ['Knie zeigt in Richtung der Zehen.', 'Das untere Bein hilft möglichst wenig.', 'Niedrig anfangen.'],
+    ['Nur die Fußspitze aufsetzen.', 'Unten mit Schwung abspringen.', 'Eine wackelige Kiste oder einen Stuhl nutzen.'],
+    'Beim Hochsteigen ausatmen, beim Absteigen einatmen.', ['Step-ups KH']);
+  add('Bulgarian Split Squats ohne Gewicht', 'Vorderer Oberschenkel, Po',
+    'Rücken zu einer Bank oder einem Stuhl, einen Fuß mit dem Spann hinten ablegen. Der vordere Fuß steht so weit vorn, dass das Knie unten etwa über dem Fuß ist.',
+    ['Aufrecht stehen, das Gewicht liegt auf dem vorderen Bein.', 'Senkrecht absenken, bis das hintere Knie fast den Boden berührt.', 'Über den ganzen vorderen Fuß hochdrücken.', 'Erst alle Wiederholungen, dann das Bein wechseln.'],
+    ['Vorderes Knie zeigt in Richtung der Zehen.', 'Der Stuhl muss fest stehen, am besten an der Wand.', 'Zu leicht? Langsamer absenken oder einen Rucksack tragen.'],
+    ['Vorderer Fuß zu nah an der Bank.', 'Knie fällt nach innen.', 'Mit dem hinteren Bein drücken.'],
+    'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
+  add('Kreuzheben einbeinig ohne Gewicht', 'Hinterer Oberschenkel, Po, unterer Rücken',
+    'Auf einem Bein stehen, Knie leicht gebeugt. Zum Üben mit einer Hand an einer Wand oder einem Stuhl festhalten.',
+    ['Oberkörper nach vorn neigen und das freie Bein gerade nach hinten strecken.', 'Geh so tief, bis du hinten im Oberschenkel eine Dehnung spürst.', 'Über den Po wieder aufrichten.', 'Erst alle Wiederholungen, dann das Bein wechseln.'],
+    ['Rücken bleibt gerade.', 'Die Hüfte zeigt zum Boden und dreht nicht auf.', 'Langsam bewegen, dann hältst du das Gleichgewicht.'],
+    ['Rücken wird rund.', 'Knie ganz durchstrecken.', 'Nur den Oberkörper beugen, ohne die Hüfte nach hinten zu schieben.'],
+    'Beim Vorneigen einatmen, beim Aufrichten ausatmen.');
+  add('Beinbeuger mit Handtuch', 'Hinterer Oberschenkel, Po',
+    'Auf den Rücken legen, die Fersen stehen auf einem Handtuch auf glattem Boden (auf Teppich nimm zwei glatte Teller aus Plastik). Knie gebeugt, Arme liegen neben dem Körper.',
+    ['Hüfte anheben, bis Schulter, Hüfte und Knie eine Linie bilden.', 'Fersen langsam nach vorn schieben, bis die Beine fast gestreckt sind.', 'Fersen wieder zum Po ziehen.', 'Die Hüfte bleibt die ganze Zeit oben.'],
+    ['Langsam hinausschieben, etwa 3 Sekunden.', 'Zu schwer? Nur hinausschieben, dann ablegen und neu starten.', 'Zu leicht? Mach es mit einem Bein.'],
+    ['Hüfte sackt ab.', 'Zu schnell hinausrutschen.', 'Ins Hohlkreuz fallen.'],
+    'Beim Hinausschieben einatmen, beim Heranziehen ausatmen.');
   add('Sissy Squats', 'Vorderer Oberschenkel',
     'Neben etwas Stabilem stehen und mit einer Hand festhalten. Füße hüftbreit, auf die Ballen gehen. Nur machen, wenn deine Knie schmerzfrei sind.',
-    ['Knie nach vorn schieben und den Oberkörper gleichzeitig nach hinten lehnen.', 'Von Knie bis Schulter bleibst du eine gerade Linie.', 'So tief gehen, wie du es kontrollieren kannst.', 'Aus dem Oberschenkel wieder hochdrücken.'],
+    ['Knie nach vorn schieben und den Oberkörper gleichzeitig nach hinten lehnen.', 'Von den Knien bis zu den Schultern bildet dein Körper eine gerade Linie.', 'So tief gehen, wie du es kontrollieren kannst.', 'Aus dem Oberschenkel wieder hochdrücken.'],
     ['Hüfte bleibt gestreckt.', 'Am Anfang nur kleine Wege.', 'Langsam und ohne Ruck.'],
     ['In der Hüfte abknicken.', 'Zu früh zu tief gehen.', 'Unten ins Knie fallen lassen.'],
     'Beim Absenken einatmen, beim Hochdrücken ausatmen.');
@@ -548,11 +738,29 @@ window.SATZ_GUIDES = [
     ['In der Hüfte einknicken.', 'Einfach nach vorn fallen.', 'Füße sind nicht sicher fixiert.'],
     'Beim Absenken langsam ausatmen, oben einatmen.');
   add('Kreuzheben (Langhantel)', 'Po, hinterer Oberschenkel, unterer Rücken, oberer Rücken',
-    'Füße hüftbreit, die Stange steht über der Fußmitte. Hüfte nach hinten, Stange knapp außerhalb der Beine greifen. Rücken gerade, Brust raus, Schultern leicht vor der Stange.',
-    ['Bauch fest anspannen und Spannung auf die Stange bringen.', 'Den Boden wegdrücken, die Stange gleitet nah an den Beinen hoch.', 'Oben aufrecht stehen, Po anspannen.', 'Hüfte nach hinten schieben und die Stange kontrolliert absenken.'],
+    'Füße hüftbreit, die Stange steht über der Fußmitte. Hüfte nach hinten, dann die Knie beugen, bis die Schienbeine die Stange berühren. Stange knapp außerhalb der Beine greifen. Rücken gerade, Brust raus, Schultern leicht vor der Stange.',
+    ['Bauch fest anspannen und Spannung auf die Stange bringen.', 'Den Boden wegdrücken, die Stange gleitet nah an den Beinen hoch.', 'Oben aufrecht stehen, Po anspannen.', 'Hüfte nach hinten schieben, und sobald die Stange unter den Knien ist, die Knie beugen.'],
     ['Rücken bleibt die ganze Zeit gerade.', 'Stange bleibt am Körper.', 'Hüfte und Schultern gehen gleichzeitig hoch.'],
     ['Rücken wird rund: Sofort Gewicht reduzieren.', 'An der Stange reißen.', 'Oben ins Hohlkreuz lehnen.'],
     'Vor dem Heben einatmen und Bauch anspannen, oben ausatmen.');
+  add('Rack Pulls', 'Oberer Rücken, unterer Rücken, Po, hinterer Oberschenkel',
+    'Sicherheitsablagen etwa auf Kniehöhe stellen und die Stange darauf legen. Sehr leicht anfangen. Füße hüftbreit, nah an die Stange, Rücken gerade.',
+    ['Griff knapp außerhalb der Beine, Bauch fest anspannen.', 'Stange nah am Körper hochziehen.', 'Oben aufrecht stehen, Po anspannen.', 'Kontrolliert wieder auf die Ablagen absenken.'],
+    ['Rücken bleibt gerade.', 'Arme bleiben gestreckt.', 'Vor jeder Wiederholung neu Spannung aufbauen.'],
+    ['Zu viel Gewicht, weil der Weg kurz ist.', 'Stange auf die Ablagen fallen lassen.', 'Oben ins Hohlkreuz lehnen.'],
+    'Vor dem Heben einatmen und Bauch anspannen, oben ausatmen.');
+  add('Good Mornings', 'Hinterer Oberschenkel, Po, unterer Rücken',
+    'Sicherheitsablagen einstellen. Sehr leicht anfangen, am besten nur mit der Stange. Stange auf den oberen Rücken legen wie bei der Kniebeuge, Füße hüftbreit, Knie leicht gebeugt.',
+    ['Bauch fest anspannen.', 'Hüfte nach hinten schieben und den Oberkörper mit geradem Rücken neigen.', 'Stoppen, wenn du hinten im Oberschenkel eine deutliche Dehnung spürst.', 'Hüfte nach vorn bringen und aufrichten.', 'Zum Ablegen nah an die Ständer gehen, erst mit beiden Seiten anlegen, dann ablegen. Nicht nach den Haken schielen.'],
+    ['Rücken bleibt gerade.', 'Knie behalten ihren Winkel.', 'Langsam bewegen.'],
+    ['Rücken rund machen.', 'Zu schwer anfangen.', 'Stange auf dem Nacken ablegen.'],
+    'Vor dem Neigen einatmen, beim Aufrichten ausatmen.');
+  add('Kettlebell Swings', 'Po, hinterer Oberschenkel, unterer Rücken, Rumpf',
+    'Füße etwas breiter als die Hüfte, Kettlebell ein Stück vor dir. Geht auch mit einer Kurzhantel, mit beiden Händen an einem Ende gehalten. Ringsum Platz lassen.',
+    ['Hüfte nach hinten, Rücken gerade, Griff fassen und zwischen die Beine zurückschwingen.', 'Hüfte kräftig nach vorn strecken, das Gewicht schwingt bis etwa Brusthöhe.', 'Zurückschwingen lassen und die Hüfte wieder nach hinten schieben.', 'Zum Schluss ausschwingen und vor dir abstellen.'],
+    ['Die Kraft kommt aus der Hüfte, nicht aus Knien oder Armen.', 'Oben Po und Bauch anspannen.', 'Fest greifen, bei der Kurzhantel Schrauben prüfen.'],
+    ['Eine Kniebeuge daraus machen.', 'Mit den Armen hochheben.', 'Rücken rund machen.'],
+    'Beim Strecken der Hüfte kurz und kräftig ausatmen, zurück einatmen.');
   add('Trap-Bar-Kreuzheben', 'Po, vorderer und hinterer Oberschenkel, unterer Rücken',
     'Mittig in die Stange stellen, Füße hüftbreit. Hüfte nach hinten unten, Griffe mittig fassen, Rücken gerade, Brust raus.',
     ['Bauch anspannen, Arme lang.', 'Den Boden wegdrücken und aufstehen.', 'Oben Po anspannen, nicht nach hinten lehnen.', 'Kontrolliert absenken.'],
@@ -561,7 +769,7 @@ window.SATZ_GUIDES = [
     'Vor dem Heben einatmen und Bauch anspannen, oben ausatmen.');
   add('Rumänisches Kreuzheben KH', 'Hinterer Oberschenkel, Po, unterer Rücken',
     'Aufrecht stehen, Hanteln vor den Oberschenkeln, Füße hüftbreit. Knie leicht gebeugt, Schultern zurück.',
-    ['Hüfte nach hinten schieben, die Hanteln gleiten nah an den Beinen nach unten.', 'So tief gehen, bis du eine deutliche Dehnung hinten im Oberschenkel spürst.', 'Hüfte nach vorn bringen und aufrichten, Po anspannen.'],
+    ['Hüfte nach hinten schieben, die Hanteln gleiten nah an den Beinen nach unten.', 'Geh so tief, bis du hinten im Oberschenkel eine deutliche Dehnung spürst.', 'Hüfte nach vorn bringen und aufrichten, Po anspannen.'],
     ['Rücken bleibt gerade.', 'Die Knie bleiben fast im gleichen Winkel.', 'Stell dir vor, du schließt mit dem Po eine Tür.'],
     ['Eine Kniebeuge daraus machen.', 'Rücken rund machen, um tiefer zu kommen.', 'Hanteln weit vom Körper weg.'],
     'Beim Absenken einatmen, beim Aufrichten ausatmen.');
@@ -595,8 +803,20 @@ window.SATZ_GUIDES = [
     ['Druck über die Fersen.', 'Knie bleiben hüftbreit.', 'Zu leicht? Einbeinig oder mit Hantel auf der Hüfte.'],
     ['Hohlkreuz statt Po-Spannung.', 'Füße zu weit weg: Dann krampft der hintere Oberschenkel.', 'Zu schnell arbeiten.'],
     'Beim Anheben ausatmen, beim Absenken einatmen.');
+  add('Hip Thrust KH', 'Po, hinterer Oberschenkel',
+    'Schulterblätter an die Kante einer Bank oder eines stabilen Sofas lehnen. Füße hüftbreit aufstellen. Eine Kurzhantel quer auf die Hüfte legen, am besten mit einem Handtuch darunter, und mit beiden Händen festhalten.',
+    ['Bauch anspannen, Kinn leicht zur Brust.', 'Über die Fersen hochdrücken, bis Oberkörper und Oberschenkel eine Linie bilden.', 'Po oben 1 Sekunde fest anspannen.', 'Langsam absenken.'],
+    ['Oben stehen die Unterschenkel senkrecht.', 'Das Sofa steht am besten an der Wand, damit es nicht wegrutscht.', 'Zu leicht? Mach die Übung mit einem Bein.'],
+    ['Ins Hohlkreuz drücken.', 'Nur halb hochkommen.', 'Hantel mit den Armen anheben.'],
+    'Beim Hochdrücken ausatmen, beim Absenken einatmen.');
+  add('Glute Bridge einbeinig', 'Po, hinterer Oberschenkel',
+    'Auf den Rücken legen, ein Fuß steht nah am Po auf dem Boden. Das andere Bein ist gestreckt oder angewinkelt in der Luft. Arme liegen neben dem Körper.',
+    ['Bauch anspannen.', 'Über die Ferse hochdrücken, bis Schulter, Hüfte und Knie eine Linie bilden.', 'Po oben 1 Sekunde fest anspannen.', 'Langsam absenken. Erst alle Wiederholungen, dann das Bein wechseln.'],
+    ['Die Hüfte bleibt gerade und kippt nicht zur Seite.', 'Druck über die Ferse.', 'Zu schwer? Beide Füße am Boden lassen.'],
+    ['Hohlkreuz am obersten Punkt.', 'Mit Schwung arbeiten.', 'Fuß zu weit weg vom Po.'],
+    'Beim Hochdrücken ausatmen, beim Absenken einatmen.');
   add('Abduktoren Maschine', 'Seitlicher Po',
-    'Rücken an die Lehne, Knie innen an die Polster. Startposition so einstellen, dass die Beine fast geschlossen sind.',
+    'Rücken an die Lehne. Die Polster liegen außen an den Knien. Startposition so einstellen, dass die Beine fast geschlossen sind.',
     ['Beine gegen die Polster nach außen drücken.', 'Außen kurz halten.', 'Langsam zurück, ohne das Gewicht abzulegen.'],
     ['Becken bleibt ruhig auf dem Sitz.', 'Druck kommt aus dem Knie, nicht aus dem Fuß.', 'Rückweg etwa 2 bis 3 Sekunden.'],
     ['Mit Schwung arbeiten.', 'Zu viel Gewicht und kleine Wege.', 'Beine zurückschnellen lassen.'],
@@ -606,9 +826,9 @@ window.SATZ_GUIDES = [
     ['Bein nach hinten führen, bis der Po fest angespannt ist.', 'Kurz halten.', 'Langsam nach vorn zurück.', 'Danach die Seite wechseln.'],
     ['Bauch fest, Becken bleibt gerade.', 'Die Bewegung kommt aus der Hüfte.', 'Lieber leicht und kontrolliert.'],
     ['Hohlkreuz machen, um höher zu kommen.', 'Schwung holen.', 'Becken zur Seite drehen.'],
-    'Beim Zurückführen des Beins ausatmen, nach vorn einatmen.');
+    'Ausatmen, wenn das Bein nach hinten geht, einatmen auf dem Weg nach vorn.');
   add('Copenhagen Plank', 'Innerer Oberschenkel, seitlicher Bauch',
-    'Seitlich neben eine Bank legen, Unterarm unter der Schulter. Das obere Bein auf die Bank legen, für den Anfang mit dem Knie statt mit dem Fuß.',
+    'Seitlich neben eine Bank legen, Unterarm unter der Schulter. Das obere Bein auf die Bank legen. Mit 15 bis 20 Sekunden anfangen, das Knie auf der Bank.',
     ['Hüfte anheben, bis der Körper eine gerade Linie bildet.', 'Das untere Bein nach oben an die Bank ziehen oder frei halten.', 'Position halten, danach die Seite wechseln.'],
     ['Hüfte bleibt oben.', 'Schulter steht direkt über dem Ellbogen.', 'Mit kurzen Zeiten anfangen.'],
     ['Hüfte sinkt ab.', 'Sofort mit dem Fuß auf der Bank starten.', 'Bei Schmerzen in der Leiste weitermachen.'],
@@ -619,12 +839,24 @@ window.SATZ_GUIDES = [
     ['Voller Weg von ganz unten bis ganz oben.', 'Gewicht über dem großen Zeh.', 'Zu leicht? Einbeinig oder mit Hantel.'],
     ['Wippen statt kontrolliert bewegen.', 'Nur kleine Wege.', 'Knie beugen und strecken.'],
     'Beim Hochdrücken ausatmen, beim Absenken einatmen.');
+  add('Wadenheben einbeinig', 'Waden',
+    'Mit einem Fußballen auf eine Stufe oder ein festes Brett stellen, die Ferse ist frei. Eine Hand an die Wand, in die andere kommt später eine Kurzhantel.',
+    ['Ferse langsam absenken, bis die Wade deutlich gedehnt ist.', 'Auf den Fußballen hochdrücken, so hoch es geht.', 'Oben 1 Sekunde halten, dann langsam absenken.', 'Erst alle Wiederholungen mit einem Bein, danach das andere.'],
+    ['Knie fast gestreckt lassen.', 'Gewicht über dem großen Zeh.', 'Zu leicht? Kurzhantel in die freie Hand nehmen.'],
+    ['Mit Schwung wippen.', 'Unten zu früh umkehren.', 'Den Fuß nach außen kippen.'],
+    'Beim Hochdrücken ausatmen, beim Absenken einatmen.');
+  add('Wadenheben an der Maschine', 'Waden',
+    'Schultern unter die Polster oder, im Sitzen, Knie darunter. Fußballen auf die Platte, Fersen frei. Sitz oder Polster passend einstellen.',
+    ['Sicherung lösen und die Fersen langsam absenken.', 'So hoch wie möglich auf die Fußballen drücken.', 'Oben 1 Sekunde halten, dann langsam absenken.', 'Zum Schluss die Sicherung wieder einrasten. Erst dann die Füße wegnehmen.'],
+    ['Voller Weg statt Wippen.', 'Gewicht über dem großen Zeh.', 'Unten kurz in der Dehnung bleiben.'],
+    ['Zu schwer und nur kleine Wege.', 'Knie mitbeugen und nachhelfen.', 'Füße wegnehmen, bevor die Sicherung eingerastet ist.'],
+    'Beim Hochdrücken ausatmen, beim Absenken einatmen.');
 
   /* ---------- Bauch und Rumpf ---------- */
   add('Unterarmstütz (Plank)', 'Bauch, seitlicher Bauch, Schulter',
     'Auf die Unterarme stützen, Ellbogen unter den Schultern. Beine gestreckt, Zehen am Boden.',
     ['Bauch und Po fest anspannen.', 'Den Körper in einer geraden Linie halten.', 'Die Zeit halten, solange die Form stimmt.'],
-    ['Becken leicht nach vorn kippen, als ziehst du den Gürtel zum Kinn.', 'Nacken lang, Blick zum Boden.', 'Zu schwer? Knie ablegen.'],
+    ['Becken aufrichten, als ziehst du den Gürtel zum Kinn.', 'Nacken lang, Blick zum Boden.', 'Zu schwer? Knie ablegen.'],
     ['Hüfte hängt durch.', 'Po viel zu hoch.', 'Luft anhalten.'],
     'Ruhig und gleichmäßig weiteratmen.');
   add('Seitstütz', 'Seitlicher Bauch, Schulter, seitlicher Po',
@@ -633,9 +865,15 @@ window.SATZ_GUIDES = [
     ['Schulter weg vom Ohr drücken.', 'Hüfte zeigt gerade nach vorn.', 'Zu schwer? Unteres Knie ablegen.'],
     ['Hüfte sinkt ab.', 'Oberkörper dreht nach vorn.', 'Ellbogen weit weg von der Schulter.'],
     'Ruhig und gleichmäßig weiteratmen.');
+  add('Einbeinstand', 'Füße, Unterschenkel, Po',
+    'Neben eine Wand, einen Tisch oder ein festes Gerät stellen, sodass du dich jederzeit festhalten kannst. Flache Schuhe oder barfuß.',
+    ['Gewicht auf ein Bein verlagern, den anderen Fuß ein Stück anheben.', 'Das Standbein leicht beugen, nach vorn auf einen festen Punkt schauen.', 'Ruhig stehen, so lange es sicher geht. Danach das Bein wechseln.'],
+    ['Lieber kurz festhalten als wackeln und stürzen.', 'Wird es leicht: die Arme vor der Brust verschränken.', 'Noch schwerer: den Kopf langsam nach links und rechts drehen.'],
+    ['Frei im Raum üben, ohne etwas zum Festhalten.', 'Die Augen schließen: Das ist viel schwerer und nur etwas mit einer Hand an der Wand.', 'Das Standbein ganz durchdrücken.'],
+    'Ruhig weiteratmen.');
   add('Hängendes Beinheben', 'Bauch, Hüftbeuger, Unterarm',
     'Schulterbreit an eine Klimmzugstange hängen, Schultern leicht nach unten ziehen, Beine hängen frei.',
-    ['Becken nach vorn kippen und die Beine anheben, mindestens bis zur Hüfte.', 'Oben kurz halten.', 'Langsam absenken, ohne zu schwingen.'],
+    ['Becken aufrichten, als ziehst du den Gürtel zum Kinn, und die Beine anheben, mindestens bis zur Hüfte.', 'Oben kurz halten.', 'Langsam absenken, ohne zu schwingen.'],
     ['Der Bauch rollt das Becken ein, nicht nur die Beine heben.', 'Leichter: Knie anziehen.', 'Jede Wiederholung aus der Ruhe starten.'],
     ['Mit dem ganzen Körper schwingen.', 'Beine fallen lassen.', 'Schultern zu den Ohren ziehen lassen.'],
     'Beim Anheben ausatmen, beim Absenken einatmen.');
@@ -663,6 +901,30 @@ window.SATZ_GUIDES = [
     ['Rücken leicht rund halten.', 'Arme bleiben gestreckt.', 'Am Anfang gegen eine Wand rollen, sie stoppt dich.'],
     ['Ins Hohlkreuz fallen: Bewegung kürzer machen.', 'Nur aus der Hüfte zurückziehen.', 'Zu früh zu weit rollen.'],
     'Beim Vorrollen einatmen, beim Zurückziehen ausatmen.');
+  add('Beinheben liegend', 'Bauch, Hüftbeuger',
+    'Auf den Rücken legen, Beine gestreckt, Hände neben oder unter dem Po. Den unteren Rücken in den Boden drücken.',
+    ['Beine langsam anheben, bis sie senkrecht stehen.', 'Langsam absenken, nur so weit, wie der Rücken am Boden bleibt.', 'Kurz vor dem Boden stoppen und wieder anheben.'],
+    ['Der untere Rücken bleibt immer am Boden.', 'Langsam ist schwerer und besser.', 'Zu schwer? Knie anwinkeln.'],
+    ['Hohlkreuz beim Absenken.', 'Mit Schwung arbeiten.', 'Beine ganz ablegen.'],
+    'Beim Anheben ausatmen, beim Absenken einatmen.');
+  add('Crunches', 'Bauch',
+    'Auf den Rücken legen, Füße aufgestellt. Hände an die Schläfen oder vor die Brust.',
+    ['Unteren Rücken leicht in den Boden drücken.', 'Kopf und Schultern ein Stück einrollen.', 'Oben kurz halten, dann langsam ablegen.'],
+    ['Die Rippen Richtung Becken bringen.', 'Blick schräg nach oben.', 'Langsam ist besser als viel.'],
+    ['Am Kopf ziehen.', 'Mit Schwung hochreißen.', 'Kinn fest auf die Brust drücken.'],
+    'Beim Einrollen ausatmen, beim Ablegen einatmen.');
+  add('Sit-ups', 'Bauch',
+    'Auf den Rücken legen, Knie angewinkelt, Füße auf dem Boden. Arme vor der Brust.',
+    ['Bauch anspannen.', 'Den Oberkörper Wirbel für Wirbel bis zum Sitzen aufrollen.', 'Langsam wieder abrollen.'],
+    ['Ohne Schwung arbeiten.', 'Füße bleiben möglichst am Boden.', 'Zu schwer oder tut der Rücken weh? Mach Crunches.'],
+    ['Am Nacken ziehen.', 'Mit geradem Rücken hochreißen.', 'Sich nach hinten fallen lassen.'],
+    'Beim Aufrollen ausatmen, beim Abrollen einatmen.');
+  add('Russian Twist', 'Seitlicher Bauch, Bauch',
+    'Auf den Boden setzen, Knie angewinkelt, Fersen am Boden. Oberkörper mit geradem Rücken etwas zurücklehnen.',
+    ['Hände vor der Brust, auf Wunsch mit einem leichten Gewicht.', 'Den Oberkörper zu einer Seite drehen.', 'Langsam über die Mitte zur anderen Seite.'],
+    ['Die Drehung kommt aus dem Oberkörper, nicht nur aus den Armen.', 'Brust raus.', 'Leichter: aufrechter sitzen.'],
+    ['Rücken rund machen.', 'Schnell hin und her schleudern.', 'Trotz Schmerzen im Rücken weitermachen.'],
+    'Beim Drehen ausatmen, in der Mitte einatmen.');
   add('Dead Bug', 'Bauch, tiefe Rumpfmuskeln',
     'Auf den Rücken legen, Arme zur Decke strecken, Knie und Hüfte im rechten Winkel anheben. Den unteren Rücken in den Boden drücken.',
     ['Rechten Arm nach hinten und linkes Bein nach vorn strecken.', 'Kurz über dem Boden stoppen.', 'Zurück zur Mitte und die Seite wechseln.'],
@@ -674,7 +936,8 @@ window.SATZ_GUIDES = [
     ['Bauch anspannen, der Zug will dich zum Gerät drehen.', 'Arme gerade nach vorn strecken.', '1 bis 2 Sekunden halten.', 'Zurück zur Brust. Nach dem Satz die Seite wechseln.'],
     ['Hüfte und Schultern zeigen gerade nach vorn.', 'Knie leicht gebeugt.', 'Je weiter weg vom Gerät, desto schwerer.'],
     ['Oberkörper dreht sich mit.', 'Zu viel Gewicht.', 'Schultern hochziehen.'],
-    'Beim Strecken ausatmen, beim Heranziehen einatmen.');
+    'Beim Strecken ausatmen, beim Heranziehen einatmen.', null,
+    { sit: 'Auch im Sitzen möglich: seitlich zum Turm, Bremsen fest, Griff auf Brusthöhe und sehr leicht anfangen.' });
 
   /* ---------- Ausdauer ---------- */
   add('Laufen', 'Beine, Herz und Kreislauf',
@@ -689,6 +952,18 @@ window.SATZ_GUIDES = [
     ['Langsam ist hier richtig.', 'Kurze, leichte Schritte.', 'Am Ende solltest du noch weiterlaufen können.'],
     ['Aus jedem lockeren Lauf einen schnellen machen.', 'Auf das Tempo anderer achten.', 'Strecke zu schnell verlängern.'],
     'Ruhig, Reden muss noch möglich sein.');
+  add('Laufen und Gehen im Wechsel', 'Beine, Herz und Kreislauf',
+    'Bequeme Laufschuhe, ebene Strecke. Stell dir einen Timer oder schau auf die Uhr. Geh zum Warmwerden zuerst ein paar Minuten zügig.',
+    ['Ganz locker laufen.', 'Dann zügig gehen.', 'Immer im Wechsel, bis die Strecke geschafft ist.', 'Wie viele Minuten, steht in deinem Plan und beim Training.'],
+    ['So langsam laufen, dass du noch reden kannst.', 'Kurze, leichte Schritte.', 'Zwischen zwei Lauftagen mindestens einen Tag Pause lassen.'],
+    ['Zu schnell loslaufen.', 'Die Gehpausen weglassen, weil es gerade gut läuft.', 'Trotz Schmerzen weiterlaufen.'],
+    'Ruhig, Reden muss noch möglich sein.');
+  add('Zügiges Gehen', 'Beine, Herz und Kreislauf',
+    'Bequeme Schuhe, draußen oder auf dem Laufband. Geh so schnell, als hättest du es ein bisschen eilig.',
+    ['Aufrecht gehen, Blick nach vorn.', 'Arme locker im rechten Winkel mitschwingen.', 'Mit der Ferse aufsetzen und über die Zehen abrollen.', 'In den letzten Minuten langsamer werden.'],
+    ['Du atmest tiefer, kannst aber noch in ganzen Sätzen reden.', 'Lieber etwas länger als viel schneller.', 'Zu leicht? Such dir eine Strecke mit Steigung.'],
+    ['Nur schlendern, dann fehlt der Reiz.', 'Mit hängenden Schultern gehen.', 'In neuen Schuhen gleich eine lange Strecke gehen.'],
+    'Ruhig und tief.');
   add('Intervall-Läufe', 'Beine, Herz und Kreislauf',
     'Mindestens 10 Minuten locker einlaufen. Ebene Strecke oder Laufbahn wählen und die Abschnitte vorher festlegen.',
     ['Den schnellen Abschnitt zügig, aber kontrolliert laufen.', 'In der Pause locker traben oder gehen.', 'Alle Abschnitte etwa gleich schnell laufen.', 'Zum Schluss 5 bis 10 Minuten auslaufen.'],
@@ -696,7 +971,7 @@ window.SATZ_GUIDES = [
     ['Den ersten Abschnitt viel zu schnell laufen.', 'Ohne Einlaufen starten.', 'Mehrere harte Läufe an Tagen hintereinander.'],
     'In den schnellen Abschnitten kräftig ausatmen.');
   add('Tempolauf', 'Beine, Herz und Kreislauf',
-    '10 Minuten locker einlaufen. Das Tempo ist zügig: Du kannst nur noch einzelne Wörter sagen.',
+    '10 Minuten locker einlaufen. Das Tempo ist zügig: Du kannst nur noch kurze Sätze sagen.',
     ['Auf das zügige Tempo steigern.', 'Das Tempo gleichmäßig halten.', 'Am Ende locker auslaufen.'],
     ['Gleichmäßig statt wechselnd schnell.', 'Schultern und Hände locker.', 'Lieber etwas zu langsam anfangen.'],
     ['Daraus einen Wettkampf machen.', 'Am Anfang zu schnell sein und hinten einbrechen.', 'Einlaufen weglassen.'],
@@ -712,7 +987,8 @@ window.SATZ_GUIDES = [
     ['Zuerst mit den Beinen abdrücken.', 'Dann den Oberkörper leicht nach hinten lehnen.', 'Zuletzt den Griff zum unteren Brustkorb ziehen.', 'Zurück in umgekehrter Reihenfolge: Arme, Oberkörper, Beine.'],
     ['Die meiste Kraft kommt aus den Beinen.', 'Zurückrollen dauert etwa doppelt so lang wie der Zug.', 'Rücken bleibt gerade, Schultern unten.'],
     ['Mit den Armen zuerst ziehen.', 'Rücken rund machen.', 'Griff über die Knie heben, statt erst die Arme zu strecken.'],
-    'Beim Abdrücken ausatmen, beim Zurückrollen einatmen.', ['Rudergerät (Hyrox)']);
+    'Beim Abdrücken ausatmen, beim Zurückrollen einatmen.', ['Rudergerät (Hyrox)'],
+    { race: '1000 m.' });
   add('Radfahren', 'Vorderer Oberschenkel, Po, Herz und Kreislauf',
     'Sattelhöhe einstellen: Ist das Pedal unten, ist dein Knie noch leicht gebeugt. Draußen Helm tragen.',
     ['5 bis 10 Minuten locker einfahren.', 'Gleichmäßig treten, etwa 80 bis 90 Umdrehungen pro Minute.', 'Zum Schluss locker ausfahren.'],
@@ -750,25 +1026,113 @@ window.SATZ_GUIDES = [
     ['Auf den Griffen abstützen: Dann arbeiten die Beine kaum.', 'Nur mit den Zehenspitzen auftreten.', 'Weit nach vorn beugen.'],
     'Ruhig und gleichmäßig.');
 
+  add('Box Jumps', 'Po, vorderer Oberschenkel, Waden',
+    'Eine stabile, rutschfeste Box wählen und niedrig anfangen. Kurz davor stehen, Füße hüftbreit, gut aufgewärmt.',
+    ['Hüfte nach hinten, Arme zurückschwingen.', 'Kräftig abspringen und mit dem ganzen Fuß leise auf der Box landen.', 'Oben ganz aufrichten.', 'Heruntersteigen, nicht springen.'],
+    ['Knie beim Landen gebeugt.', 'Höhe erst steigern, wenn jede Landung sicher ist.', 'Qualität vor Tempo.'],
+    ['Zu hohe Box: Du kannst hängen bleiben und stürzen.', 'Rückwärts herunterspringen.', 'Müde weiterspringen.'],
+    'Beim Absprung ausatmen.');
+  add('Jump Squats', 'Vorderer Oberschenkel, Po, Waden',
+    'Füße schulterbreit auf rutschfestem Boden. Gut aufgewärmt und nur, wenn Knie und Füße schmerzfrei sind.',
+    ['In eine halbe Kniebeuge gehen.', 'Kräftig nach oben springen.', 'Weich auf dem Vorfuß landen und in die Knie federn.'],
+    ['Leise landen.', 'Knie zeigen in Richtung der Zehen.', 'Wenige saubere Sprünge.'],
+    ['Mit steifen Knien landen.', 'Knie fallen nach innen.', 'Zusatzgewicht, bevor die Landung sicher ist.'],
+    'Beim Absprung ausatmen, beim Landen einatmen.');
+  add('Slam Balls', 'Bauch, breiter Rücken, Po, Herz und Kreislauf',
+    'Einen Slam Ball nehmen, der nicht zurückspringt. Füße schulterbreit, Ball vor den Füßen, fester Boden.',
+    ['Ball mit geradem Rücken aufheben und über den Kopf strecken.', 'Kräftig vor den Füßen auf den Boden werfen.', 'In die Hocke gehen, aufnehmen und wiederholen.'],
+    ['Bauch fest.', 'Aus den Beinen aufheben.', 'Genug Platz um dich herum.'],
+    ['Einen springenden Medizinball nehmen: Er kann ins Gesicht prallen.', 'Mit rundem Rücken aufheben.', 'Ins Hohlkreuz lehnen.'],
+    'Beim Werfen kräftig ausatmen.');
+  add('Battle Ropes', 'Vordere Schulter, Unterarm, Rumpf, Herz und Kreislauf',
+    'In jede Hand ein Seilende, Füße schulterbreit, Knie leicht gebeugt, Rücken gerade.',
+    ['Arme abwechselnd schnell heben und senken, sodass Wellen entstehen.', 'Die Wellen bis zum Befestigungspunkt laufen lassen.', 'Bis zum Ende der Zeit gleichmäßig bleiben.'],
+    ['Bauch fest.', 'Schultern weg von den Ohren.', 'Weiter weg vom Befestigungspunkt ist leichter.'],
+    ['Rücken rund machen.', 'Mit ganz steifen Knien stehen.', 'Zu schnell starten.'],
+    'Gleichmäßig weiteratmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen und kleine, schnelle Wellen aus den Armen machen.' });
+  add('Marschieren auf der Stelle', 'Beine, Herz und Kreislauf',
+    'Aufrecht stehen, Schuhe mit gutem Halt. Bei Bedarf in der Nähe einer Wand oder eines stabilen Stuhls.',
+    ['Abwechselnd die Knie anheben.', 'Die Arme locker mitschwingen.', 'Gleichmäßig weitergehen, bis die Zeit um ist.'],
+    ['Aufrecht bleiben.', 'Weich auftreten.', 'Zu leicht? Knie höher oder schneller.'],
+    ['Zurücklehnen.', 'Luft anhalten.', 'Auf rutschigem Boden in Socken üben.'],
+    'Ruhig und gleichmäßig.');
+  add('Schattenboxen', 'Vordere Schulter, Rumpf, Herz und Kreislauf',
+    'Etwas versetzt stehen, Knie leicht gebeugt, Fäuste vor dem Kinn. Genug Platz um dich herum.',
+    ['Abwechselnd gerade nach vorn schlagen.', 'Die Hand sofort zurück ans Kinn.', 'In Bewegung bleiben, bis die Zeit um ist.'],
+    ['Bauch fest, Hüfte dreht leicht mit.', 'Schultern locker.', 'Arme nie ganz durchschlagen.'],
+    ['Ellbogen hart durchstrecken.', 'Luft anhalten.', 'Ohne Aufwärmen voll zuschlagen.'],
+    'Bei jedem Schlag kurz ausatmen.', null,
+    { sit: 'Auch im Sitzen möglich: Bremsen fest, aufrecht sitzen und über den Rädern nach vorn und schräg oben boxen.' });
+  add('Armkurbel-Ergometer', 'Vordere Schulter, Bizeps, Trizeps, Herz und Kreislauf',
+    'Sitz oder Rollstuhl mittig vor das Gerät, Bremsen fest. Die Kurbelachse etwa auf Schulterhöhe oder etwas darunter, die Arme werden vorn nicht ganz gestreckt.',
+    ['Mit wenig Widerstand locker anfangen.', 'Gleichmäßig kurbeln.', 'Widerstand oder Tempo langsam steigern.', 'Zum Schluss locker auskurbeln.'],
+    ['Schultern bleiben unten.', 'Griffe locker fassen.', 'Aufrecht sitzen.'],
+    ['Zu viel Widerstand von Anfang an.', 'Schultern hochziehen.', 'Bei Schmerzen in Schulter oder Handgelenk weitermachen.'],
+    'Ruhig und gleichmäßig.');
+  add('Einlaufen', 'Beine, Herz und Kreislauf',
+    'Laufschuhe an. Es geht darum, vor dem harten Teil ruhig warm zu werden und danach langsam herunterzukommen.',
+    ['Sehr locker loslaufen oder zügig gehen.', 'Nach und nach etwas schneller werden.', 'Nach dem harten Teil wieder langsam traben oder gehen.'],
+    ['Reden geht mühelos.', 'Kurze, leichte Schritte.', 'Auch an kalten Tagen nicht weglassen.'],
+    ['Schnell starten.', 'Nach dem harten Teil abrupt stehen bleiben.', 'Daraus eine eigene Trainingseinheit machen.'],
+    'Ruhig und gleichmäßig.', ['Auslaufen']);
+  add('Einrollen', 'Beine, Herz und Kreislauf',
+    'Sattelhöhe prüfen. Es geht darum, vor dem harten Teil ruhig warm zu werden und danach langsam herunterzukommen.',
+    ['Mit leichtem Gang locker treten.', 'Nach und nach etwas zügiger werden.', 'Nach dem harten Teil wieder leicht und ruhig treten.'],
+    ['Wenig Druck auf den Pedalen.', 'Schultern locker.', 'Reden geht mühelos.'],
+    ['Mit schwerem Gang anfangen.', 'Direkt nach dem harten Teil anhalten.', 'Schon beim Einrollen sprinten.'],
+    'Ruhig und gleichmäßig.', ['Ausrollen']);
+  add('Einrudern', 'Beine, Rücken, Arme, Herz und Kreislauf',
+    'Widerstand niedrig, Füße in die Schlaufen. Es geht darum, vor dem harten Teil ruhig warm zu werden und danach langsam herunterzukommen.',
+    ['Ruhige Züge: erst Beine, dann Oberkörper, dann Arme.', 'Nach und nach etwas kräftiger werden.', 'Nach dem harten Teil wieder locker weiterrudern.'],
+    ['Saubere Technik üben.', 'Rücken gerade.', 'Langsam zurückrollen.'],
+    ['Gleich mit voller Kraft ziehen.', 'Mit rundem Rücken rudern.', 'Direkt nach dem harten Teil aufstehen.'],
+    'Beim Abdrücken ausatmen, beim Zurückrollen einatmen.', ['Ausrudern']);
+  add('Einschwimmen', 'Rücken, Schultern, Brust, Beine, Herz und Kreislauf',
+    'Eine Schwimmart wählen, die du sicher kannst. Es geht darum, vor dem harten Teil ruhig warm zu werden und danach langsam herunterzukommen.',
+    ['Locker und mit langen Zügen schwimmen.', 'Nach und nach etwas zügiger werden.', 'Nach dem harten Teil noch ein paar ruhige Bahnen schwimmen.'],
+    ['Ruhig ins Wasser ausatmen.', 'Lange gleiten.', 'Am Rand pausieren ist in Ordnung.'],
+    ['Kalt ins Becken springen und sofort sprinten.', 'Luft anhalten.', 'Direkt nach dem harten Teil aufhören.'],
+    'Ins Wasser ausatmen, beim Auftauchen einatmen.', ['Ausschwimmen']);
   /* ---------- Hyrox ---------- */
   add('SkiErg', 'Breiter Rücken, Trizeps, Bauch, Herz und Kreislauf',
     'Hüftbreit vor das Gerät stellen, Griffe über dem Kopf fassen. Arme fast gestreckt, Körper lang.',
     ['Bauch anspannen und die Griffe kräftig nach unten ziehen.', 'Gleichzeitig die Hüfte nach hinten schieben und die Knie leicht beugen.', 'Die Hände gehen an den Oberschenkeln vorbei.', 'Wieder lang nach oben aufrichten.'],
     ['Der Oberkörper und der Bauch ziehen, nicht nur die Arme.', 'Gleichmäßiger Rhythmus.', 'Auf dem Rückweg kurz entspannen.'],
     ['Nur mit den Armen ziehen.', 'Eine tiefe Kniebeuge daraus machen.', 'Viel zu schnell starten.'],
-    'Beim Ziehen ausatmen, beim Aufrichten einatmen.');
+    'Beim Ziehen ausatmen, beim Aufrichten einatmen.', null,
+    { race: '1000 m, die erste Station.' });
   add('Kabelzug stehend (SkiErg-Ersatz)', 'Breiter Rücken, Trizeps, Bauch',
     'Seil am oberen Seilzug befestigen. Hüftbreit stehen, ein Schritt Abstand, Arme fast gestreckt nach oben.',
     ['Bauch anspannen und das Seil kräftig nach unten ziehen.', 'Hüfte nach hinten schieben, Knie leicht beugen.', 'Hände gehen an den Oberschenkeln vorbei.', 'Kontrolliert nach oben zurück.'],
     ['Zügig ziehen, langsam zurück.', 'Arme bleiben fast gestreckt.', 'Rücken gerade.'],
     ['Nur die Arme beugen.', 'Gewicht zurückschnellen lassen.', 'Rücken rund machen.'],
     'Beim Ziehen ausatmen, beim Zurückführen einatmen.');
+  add('Mountain Climbers', 'Bauch, vorderer Oberschenkel, Schulter, Herz und Kreislauf',
+    'In die Liegestützposition gehen: Hände unter den Schultern, Arme gestreckt, der Körper bildet eine gerade Linie.',
+    ['Bauch anspannen.', 'Ein Knie zügig Richtung Brust ziehen.', 'Beine im Sprung oder Schritt wechseln.', 'Gleichmäßig weiterlaufen, bis die Zeit um ist.'],
+    ['Die Hüfte bleibt auf Höhe der Schultern.', 'Hände fest in den Boden drücken.', 'Leichter: langsam gehen statt springen oder die Hände auf eine Bank stellen.'],
+    ['Po weit nach oben schieben.', 'Hüfte hängt durch.', 'Zu schnell starten und nach 15 Sekunden aufhören.'],
+    'Gleichmäßig weiteratmen, nicht die Luft anhalten.', ['Bergsteiger']);
+  add('Hampelmänner', 'Waden, Schulter, Herz und Kreislauf',
+    'Aufrecht stehen, Füße zusammen, Arme neben dem Körper. Etwas Platz zu beiden Seiten.',
+    ['Mit einem kleinen Sprung die Füße breiter als die Schultern setzen.', 'Dabei die Arme seitlich nach oben führen.', 'Zurückspringen, Arme wieder nach unten.'],
+    ['Weich auf dem Vorfuß landen, Knie leicht gebeugt.', 'Bauch fest, Oberkörper aufrecht.', 'Leiser und gelenkschonender: abwechselnd ein Bein zur Seite setzen statt springen.'],
+    ['Mit steifen Knien landen.', 'Auf den Fersen aufkommen.', 'Ins Hohlkreuz fallen, wenn die Arme oben sind.'],
+    'Gleichmäßig weiteratmen.', ['Hampelmann', 'Jumping Jacks']);
+  add('Seilspringen', 'Waden, Schulter, Unterarm, Herz und Kreislauf',
+    'Das Seil passt, wenn die Griffe bis unter die Achseln reichen, während du in der Mitte draufstehst. Aufrecht stehen, Ellbogen nah am Körper.',
+    ['Das Seil aus den Handgelenken drehen.', 'Mit beiden Füßen nur wenige Zentimeter hoch springen.', 'Weich auf dem Vorfuß landen und direkt weiterspringen.'],
+    ['Blick nach vorn, nicht auf die Füße.', 'Schultern locker.', 'Am Anfang kurze Runden, die Waden brauchen Zeit.'],
+    ['Zu hoch springen.', 'Das Seil mit den ganzen Armen drehen.', 'Mit steifen Knien landen.'],
+    'Gleichmäßig weiteratmen.', ['Springseil', 'Rope Jumping']);
   add('Sled Push', 'Vorderer Oberschenkel, Po, Waden, Rumpf',
     'Hände an die Holme, Arme gestreckt oder Schultern nah an den Schlitten. Körper weit nach vorn geneigt, Rücken gerade, Bauch fest.',
     ['Mit dem ersten Schritt kräftig aus dem Bein drücken.', 'Kurze, schnelle Schritte auf dem Ballen machen.', 'Den Schlitten in Bewegung halten.'],
     ['Hüfte bleibt tief.', 'Der Körper bildet eine schräge Linie.', 'Gewicht so wählen, dass du nicht stehen bleibst.'],
     ['Zu aufrecht schieben.', 'Zu große Schritte.', 'Rücken rund machen.'],
-    'Kurz und gleichmäßig weiteratmen, nicht die Luft anhalten.', ['Prowler Push']);
+    'Kurz und gleichmäßig weiteratmen, nicht die Luft anhalten.', ['Prowler Push'],
+    { race: '50 m. Mit Schlitten 102 kg (Frauen), 152 kg (Frauen Pro und Männer) oder 202 kg (Männer Pro).' });
   add('Laufband schieben (Motor aus)', 'Vorderer Oberschenkel, Po, Waden',
     'Vorher im Studio fragen, ob das Laufband dafür geeignet ist. Band ausschalten, Griff vorn fassen, Körper nach vorn neigen, Arme fast gestreckt.',
     ['Mit den Füßen das Band nach hinten drücken.', 'Kurze, kräftige Schritte auf dem Ballen machen.', 'Die geplante Zeit oder Strecke durchhalten.'],
@@ -778,7 +1142,7 @@ window.SATZ_GUIDES = [
   add('Bergsprints', 'Po, vorderer Oberschenkel, Waden, Herz und Kreislauf',
     'Einen griffigen Anstieg suchen, mittelsteil. Mindestens 10 Minuten einlaufen und ein paar schnelle Schritte zum Aufwärmen machen.',
     ['Kräftig vom Ballen abdrücken.', 'Knie hochziehen, Arme schwingen aktiv mit.', 'Oben langsam auslaufen.', 'Zur Erholung bergab gehen.'],
-    ['Oberkörper leicht nach vorn, aus dem ganzen Körper.', 'Kurze Schritte.', 'Nach jedem Sprint wirklich erholen.'],
+    ['Den ganzen Körper leicht nach vorn neigen, nicht in der Hüfte abknicken.', 'Kurze Schritte.', 'Nach jedem Sprint wirklich erholen.'],
     ['Ohne Aufwärmen sprinten.', 'Bergab rennen.', 'So viele Sprints, dass die Technik leidet.'],
     'Kräftig ausatmen, in der Pause ruhig werden.');
   add('Sled Pull', 'Oberer Rücken, breiter Rücken, Bizeps, Beine',
@@ -786,7 +1150,8 @@ window.SATZ_GUIDES = [
     ['Seil mit gestreckten Armen greifen.', 'Gewicht nach hinten verlagern und Hand über Hand ziehen.', 'Beine und Hüfte helfen mit.', 'Das Seil neben dir ablegen.'],
     ['Lange, kräftige Züge.', 'Bauch fest, Brust raus.', 'Fester Stand.'],
     ['Nur aus den Armen ziehen.', 'Rücken rund machen.', 'Auf dem Seil stehen.'],
-    'Bei jedem Zug ausatmen.');
+    'Bei jedem Zug ausatmen.', null,
+    { race: '50 m. Mit Schlitten 78 kg (Frauen), 103 kg (Frauen Pro und Männer) oder 153 kg (Männer Pro).' });
   add('Seilzug rückwärts gehen', 'Vorderer Oberschenkel, oberer Rücken, Bizeps',
     'Griff oder Seil am Seilzug auf Hüft- bis Brusthöhe. Mit gestreckten Armen festhalten, Knie leicht gebeugt, hinter dir muss frei sein.',
     ['Bauch anspannen und langsam rückwärts gehen.', 'Mit dem Ballen abdrücken.', 'Am Ende kurz halten.', 'Kontrolliert wieder nach vorn gehen.'],
@@ -794,7 +1159,7 @@ window.SATZ_GUIDES = [
     ['Vom Gewicht nach vorn reißen lassen.', 'Rücken rund machen.', 'Nicht schauen, ob hinten frei ist.'],
     'Gleichmäßig weiteratmen.');
   add('Rope Pull', 'Oberer Rücken, breiter Rücken, Bizeps, Unterarm',
-    'Sitzend oder stehend vor das Gerät. Fester Stand, Rücken gerade, Seil mit beiden Händen fassen.',
+    'Setz oder stell dich vor das Gerät. Fester Stand, Rücken gerade, Seil mit beiden Händen fassen.',
     ['Mit einer Hand kräftig zum Körper ziehen.', 'Mit der anderen weit vorn nachgreifen.', 'Gleichmäßig weiterziehen.'],
     ['Lange Züge.', 'Ellbogen nah am Körper.', 'Schultern unten.'],
     ['Nur kurze, hektische Züge.', 'Mit dem Oberkörper stark schaukeln.', 'Seil durch die Hände rutschen lassen: Das kann die Haut verbrennen.'],
@@ -804,7 +1169,8 @@ window.SATZ_GUIDES = [
     ['Hände auf den Boden, Füße nach hinten, die Brust berührt den Boden.', 'Hochdrücken und die Füße wieder nach vorn zu den Händen setzen.', 'Mit beiden Beinen nach vorn springen.', 'Weich landen und direkt weitermachen.'],
     ['Gleichmäßiges Tempo statt schneller Start.', 'Mit gebeugten Knien landen.', 'Schritte statt Sprünge nach hinten sparen Kraft.'],
     ['Mit steifen Knien landen.', 'Viel zu weit springen und schnell müde werden.', 'Hohlkreuz beim Hochdrücken.'],
-    'Bei jedem Sprung ausatmen.');
+    'Bei jedem Sprung ausatmen.', null,
+    { race: '80 m.' });
   add('Burpees', 'Ganzer Körper, Herz und Kreislauf',
     'Hüftbreit stehen, etwas Platz vor und hinter dir.',
     ['In die Hocke gehen, Hände auf den Boden.', 'Füße nach hinten in den Liegestütz, Brust zum Boden.', 'Hochdrücken und die Füße zu den Händen holen.', 'Aufstehen und mit einem kleinen Sprung abschließen.'],
@@ -822,7 +1188,8 @@ window.SATZ_GUIDES = [
     ['Aufrecht stehen, Schultern nach hinten und unten.', 'Mit kurzen, zügigen Schritten gehen.', 'Am Ziel anhalten und die Gewichte mit geradem Rücken abstellen.'],
     ['Bauch fest, Blick nach vorn.', 'Gewichte schwingen nicht.', 'Fest zugreifen.'],
     ['Schultern nach vorn hängen lassen.', 'Zu große Schritte.', 'Mit rundem Rücken abstellen.'],
-    'Ruhig weiteratmen, der Bauch bleibt fest.');
+    'Ruhig weiteratmen, der Bauch bleibt fest.', null,
+    { race: '200 m mit 2 × 16 kg (Frauen), 2 × 24 kg (Frauen Pro und Männer) oder 2 × 32 kg (Männer Pro).' });
   add('Suitcase Carry', 'Seitlicher Bauch, Unterarm, oberer Rücken',
     'Ein Gewicht neben einen Fuß stellen, mit geradem Rücken aufnehmen. Der andere Arm ist frei.',
     ['Aufrecht stehen, nicht zur Seite kippen.', 'Mit ruhigen, kurzen Schritten gehen.', 'Abstellen und die Seite wechseln.'],
@@ -840,7 +1207,8 @@ window.SATZ_GUIDES = [
     ['Einen Schritt nach vorn machen.', 'Absenken, bis das hintere Knie den Boden leicht berührt.', 'Über den vorderen Fuß aufstehen und mit dem anderen Bein weitergehen.'],
     ['Oberkörper bleibt aufrecht.', 'Füße hüftbreit, dann stehst du sicherer.', 'Gleichmäßiger Rhythmus.'],
     ['Hinteres Knie auf den Boden schlagen.', 'Zu kurze Schritte, die vordere Ferse hebt ab.', 'Sack rutscht zur Seite.'],
-    'Beim Absenken einatmen, beim Aufstehen ausatmen.');
+    'Beim Absenken einatmen, beim Aufstehen ausatmen.', null,
+    { race: '100 m mit 10 kg (Frauen), 20 kg (Frauen Pro und Männer) oder 30 kg (Männer Pro).' });
   add('Walking Lunges KH', 'Vorderer Oberschenkel, Po, hinterer Oberschenkel',
     'Hanteln neben dem Körper halten, aufrecht stehen. Genug freie Strecke vor dir.',
     ['Einen großen Schritt nach vorn machen.', 'Gerade absenken, bis das hintere Knie fast den Boden berührt.', 'Hochdrücken und direkt mit dem anderen Bein weitergehen.'],
@@ -852,7 +1220,8 @@ window.SATZ_GUIDES = [
     ['In eine tiefe Kniebeuge gehen.', 'Kräftig aufstehen und den Ball aus dem Schwung an das Ziel werfen.', 'Ball mit weichen Armen fangen.', 'Direkt in die nächste Kniebeuge gehen.'],
     ['Die Kraft kommt aus den Beinen.', 'Brust bleibt aufrecht.', 'Früh in kleine Blöcke aufteilen.'],
     ['Nur aus den Armen werfen.', 'Zu flache Kniebeuge.', 'Ball vor dem Körper fallen lassen.'],
-    'Beim Runtergehen einatmen, beim Werfen ausatmen.');
+    'Beim Runtergehen einatmen, beim Werfen ausatmen.', null,
+    { race: '100 Wiederholungen mit 4 kg (Frauen), 6 kg (Frauen Pro und Männer) oder 9 kg (Männer Pro). Ziel auf 2,70 m bei Frauen, 3 m bei Männern.' });
   add('Thrusters KH', 'Vorderer Oberschenkel, Po, Schulter, Trizeps',
     'Hanteln auf Schulterhöhe halten, Füße schulterbreit, Bauch fest.',
     ['In eine tiefe Kniebeuge gehen.', 'Kräftig aufstehen und die Hanteln aus dem Schwung nach oben drücken.', 'Hanteln zu den Schultern absenken und direkt wieder in die Kniebeuge.'],
@@ -860,8 +1229,8 @@ window.SATZ_GUIDES = [
     ['Zu früh mit den Armen drücken.', 'Knie fallen nach innen.', 'Oberkörper kippt nach vorn.'],
     'Beim Runtergehen einatmen, beim Drücken ausatmen.');
   add('Front Squats', 'Vorderer Oberschenkel, Po, Rumpf',
-    'Stange vorn auf die Schultern legen, Ellbogen zeigen nach vorn und hoch. Finger locker unter der Stange oder Arme überkreuzt. Füße schulterbreit, Sicherungen einstellen.',
-    ['Stange aus der Halterung heben, Bauch anspannen.', 'Gerade nach unten gehen, bis die Oberschenkel mindestens parallel zum Boden sind.', 'Über den ganzen Fuß aufstehen.'],
+    'Vor dem Ausheben die Sicherheitsablagen einstellen. Stange vorn auf die Schultern legen, Ellbogen zeigen nach vorn und hoch. Finger locker unter der Stange oder Arme überkreuzt. Füße schulterbreit.',
+    ['Stange aus der Halterung heben, Bauch anspannen.', 'Gerade nach unten gehen, bis die Oberschenkel mindestens parallel zum Boden sind.', 'Über den ganzen Fuß aufstehen.', 'Zum Ablegen nah an die Ständer gehen, erst mit beiden Seiten anlegen, dann ablegen. Nicht nach den Haken schielen.'],
     ['Ellbogen bleiben die ganze Zeit hoch.', 'Oberkörper möglichst aufrecht.', 'Knie zeigen in Richtung der Zehen.'],
     ['Ellbogen sinken ab und die Stange rollt nach vorn.', 'Fersen heben ab.', 'Rücken wird rund.'],
     'Vor dem Absenken einatmen und Bauch anspannen, beim Aufstehen ausatmen.');
@@ -881,7 +1250,7 @@ window.SATZ_GUIDES = [
     'Ruhig weiteratmen.');
   add('Brustwirbelsäulen-Rotation', 'Oberer Rücken, Brust, Schulter',
     'In den Vierfüßlerstand gehen, Hände unter den Schultern, Knie unter der Hüfte. Eine Hand an den Hinterkopf legen.',
-    ['Den Ellbogen nach unten zum anderen Arm führen.', 'Dann den Ellbogen nach oben zur Decke drehen, der Blick geht mit.', 'Oben kurz halten.', 'Nach allen Wiederholungen die Seite wechseln.'],
+    ['Den Ellbogen nach unten zum anderen Arm führen.', 'Dann den Ellbogen nach oben zur Decke drehen, der Blick geht mit.', 'Oben kurz halten.', 'Mach erst die eine Seite ganz fertig, dann die andere.'],
     ['Die Hüfte bleibt ruhig.', 'Die Drehung kommt aus dem oberen Rücken.', 'Langsam bewegen.'],
     ['Aus der Hüfte mitdrehen.', 'Am Kopf ziehen.', 'Mit Schwung arbeiten.'],
     'Beim Aufdrehen ausatmen, zurück einatmen.');
@@ -894,15 +1263,66 @@ window.SATZ_GUIDES = [
   add('Tiefe Hocke halten', 'Hüfte, Sprunggelenke, innerer Oberschenkel',
     'Füße etwas breiter als die Schultern, Zehen leicht nach außen. Am Anfang an etwas Stabilem festhalten.',
     ['Langsam so tief in die Hocke gehen, wie die Fersen am Boden bleiben.', 'Ellbogen innen an die Knie legen und sie sanft nach außen drücken.', 'Position halten.'],
-    ['Brust aufrecht, Rücken lang.', 'Gewicht auf dem ganzen Fuß.', 'Heben die Fersen ab, lege etwas Flaches darunter.'],
+    ['Brust aufrecht, Rücken lang.', 'Gewicht auf dem ganzen Fuß.', 'Heben die Fersen ab, leg etwas Flaches darunter.'],
     ['Knie fallen nach innen.', 'Ganz rund zusammensacken.', 'In den Schmerz gehen.'],
     'Ruhig und tief weiteratmen.');
-  add('Schulter-Dislocates mit Band', 'Schulter, Brust',
-    'Ein langes Band oder einen Stab weit greifen, Arme gestreckt vor der Hüfte. Aufrecht stehen.',
+  add('Schulterkreisen mit Band oder Handtuch', 'Schulter, Brust',
+    'Ein langes Band, ein langes Handtuch oder einen Besenstiel weit greifen, Arme gestreckt vor der Hüfte. Aufrecht stehen.',
     ['Arme gestreckt in einem großen Bogen über den Kopf führen.', 'So weit nach hinten gehen, wie es angenehm ist.', 'Auf dem gleichen Weg zurück.'],
     ['Je weiter der Griff, desto leichter.', 'Rippen unten lassen, kein Hohlkreuz.', 'Langsam bewegen.'],
     ['Zu eng greifen.', 'Arme beugen.', 'Durch den Schmerz drücken.'],
-    'Beim Anheben einatmen, beim Zurückführen ausatmen.');
-})(function (name, muscles, setup, steps, cues, mistakes, breathing, aliases) {
-  window.SATZ_GUIDES.push({ name: name, muscles: muscles, setup: setup, steps: steps, cues: cues, mistakes: mistakes, breathing: breathing, aliases: aliases });
+    'Beim Anheben einatmen, beim Zurückführen ausatmen.', ['Schulter-Dislocates mit Band', 'Schulter-Dislocates']);
+  add('Beinrückseiten-Dehnung', 'Hinterer Oberschenkel, Wade',
+    'Auf den Rücken legen. Ein Handtuch oder Band um einen Fuß legen, das andere Bein bleibt am Boden.',
+    ['Das Bein mit dem Handtuch gestreckt nach oben führen.', 'Sanft Richtung Körper ziehen, bis es hinten am Oberschenkel zieht.', 'Position halten.', 'Danach die Seite wechseln.'],
+    ['Das Knie darf leicht gebeugt sein.', 'Der untere Rücken bleibt am Boden.', 'Leichter: das andere Bein anwinkeln.'],
+    ['Mit Schwung ziehen.', 'Den Po vom Boden abheben.', 'So weit gehen, dass es in der Kniekehle sticht.'],
+    'Ruhig weiteratmen, beim Ausatmen ein kleines Stück weitergehen.');
+  add('Gesäßdehnung im Liegen', 'Po, Hüfte',
+    'Auf den Rücken legen, Beine angewinkelt. Einen Knöchel auf das andere Knie legen, sodass die Beine eine 4 bilden.',
+    ['Hinter den Oberschenkel des unteren Beins greifen.', 'Das Bein langsam zur Brust ziehen, bis es im Po zieht.', 'Position halten.', 'Danach die Seite wechseln.'],
+    ['Kopf und Schultern bleiben am Boden.', 'Das obere Knie sanft nach außen drücken.', 'Kommst du nicht ans Bein, nimm ein Handtuch.'],
+    ['Den Kopf hochziehen und den Nacken anspannen.', 'Am Knie reißen.', 'Bei Schmerzen im Knie weitermachen.'],
+    'Ruhig weiteratmen.');
+  add('Ausfallschritt mit Drehung', 'Hüfte, oberer Rücken, hinterer Oberschenkel',
+    'In die Liegestützposition gehen.',
+    ['Einen Fuß weit nach vorn neben die Hand setzen.', 'Die Hüfte sinken lassen.', 'Den Arm auf der Seite des vorderen Beins zur Decke drehen, der Blick geht mit.', 'Zurückdrehen und wiederholen. Danach die Seite wechseln.'],
+    ['Langsam bewegen, oben kurz bleiben.', 'Das hintere Bein bleibt lang.', 'Leichter: das hintere Knie ablegen.'],
+    ['Durch die Übung hetzen.', 'Das vordere Knie fällt nach innen.', 'Nur den Arm bewegen statt den Oberkörper.'],
+    'Beim Aufdrehen ausatmen, zurück einatmen.', ["World's Greatest Stretch"]);
+  add('Wadendehnung an der Wand', 'Waden, Sprunggelenk',
+    'Vor eine Wand stellen, Hände auf Schulterhöhe an die Wand. Ein Bein steht vorn, das andere gestreckt weit hinten.',
+    ['Die hintere Ferse fest in den Boden drücken.', 'Das vordere Knie beugen, bis es hinten in der Wade zieht.', 'Position halten.', 'Danach die Seite wechseln.'],
+    ['Beide Füße zeigen gerade nach vorn.', 'Der Rücken bleibt gerade.', 'Mit leicht gebeugtem hinteren Knie zieht es tiefer an der Achillessehne.'],
+    ['Die Ferse hebt ab.', 'Der hintere Fuß dreht nach außen.', 'Wippen.'],
+    'Ruhig weiteratmen.');
+  add('Kindhaltung', 'Unterer Rücken, Rücken seitlich, Hüfte',
+    'Auf die Knie gehen, die Füße liegen zusammen, die Knie etwa hüftbreit.',
+    ['Den Po Richtung Fersen sinken lassen.', 'Den Oberkörper ablegen und die Arme lang nach vorn strecken.', 'Die Stirn auf den Boden legen und locker lassen.'],
+    ['Die Hände ein Stück weiter wandern lassen, dann zieht es an den Seiten.', 'Kommt der Po nicht auf die Fersen, leg ein Kissen dazwischen.', 'Schultern weg von den Ohren.'],
+    ['Die Luft anhalten.', 'Die Schultern hochziehen.', 'Sich bei Knieschmerzen hineindrücken.'],
+    'Tief in den Rücken atmen.', ['Child’s Pose', 'Stellung des Kindes']);
+  add('Kobra', 'Bauch, unterer Rücken',
+    'Auf den Bauch legen, Beine lang. Die Hände liegen neben der Brust auf dem Boden.',
+    ['Brust langsam vom Boden heben, der Rücken macht die erste Arbeit.', 'Mit den Händen leicht nachhelfen, nur so hoch, wie es angenehm ist.', 'Kurz halten und langsam ablegen.', 'Ruhig wiederholen, bis die Zeit um ist.'],
+    ['Die Hüfte bleibt am Boden.', 'Ellbogen nah am Körper, Schultern tief.', 'Der Blick geht nach vorn, nicht zur Decke.'],
+    ['Sich mit gestreckten Armen hochdrücken.', 'Den Kopf in den Nacken legen.', 'Weitermachen, wenn es im unteren Rücken sticht.'],
+    'Beim Anheben einatmen, beim Ablegen ausatmen.', ['Cobra']);
+  add('Brustdehnung im Türrahmen', 'Brust, vordere Schulter',
+    'In einen Türrahmen stellen. Die Unterarme links und rechts an den Rahmen legen, Ellbogen auf Schulterhöhe.',
+    ['Einen Fuß einen kleinen Schritt nach vorn setzen.', 'Das Gewicht langsam nach vorn verlagern, bis es in der Brust zieht.', 'Position halten.'],
+    ['Bauch leicht anspannen.', 'Schultern tief und nach hinten.', 'Ellbogen etwas höher oder tiefer: Dann zieht es an anderer Stelle.'],
+    ['Ins Hohlkreuz fallen.', 'Die Schultern hochziehen.', 'So weit gehen, dass es vorn in der Schulter schmerzt.'],
+    'Ruhig weiteratmen, beim Ausatmen lockerer werden.');
+  add('Nackendehnung', 'Nacken, oberer Rücken',
+    'Aufrecht hinsetzen. Eine Hand hält sich an der Sitzfläche fest.',
+    ['Den Kopf langsam zur anderen Seite neigen, das Ohr geht Richtung Schulter.', 'Die festgehaltene Schulter bewusst nach unten sinken lassen.', 'Halten, bis die Spannung nachlässt.', 'Danach die Seite wechseln.'],
+    ['Ganz sanft, der Nacken ist empfindlich.', 'Der Blick bleibt nach vorn.', 'Die andere Hand liegt höchstens leicht auf dem Kopf.'],
+    ['Am Kopf ziehen.', 'Den Kopf kreisen lassen.', 'Weitermachen, wenn dir schwindelig wird oder es in den Arm ausstrahlt.'],
+    'Ruhig weiteratmen.');
+})(function (name, muscles, setup, steps, cues, mistakes, breathing, aliases, more) {
+  var g = { name: name, muscles: muscles, setup: setup, steps: steps, cues: cues, mistakes: mistakes, breathing: breathing, aliases: aliases };
+  if (more && more.sit) g.sit = more.sit;
+  if (more && more.race) g.race = more.race;
+  window.SATZ_GUIDES.push(g);
 });

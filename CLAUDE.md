@@ -5,6 +5,7 @@ Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorsc
 - Live: https://audavo.github.io/satzbuch/
 - Kein Build, keine npm-Abhängigkeiten. Alle Daten liegen im `localStorage` des Geräts. Dazu kommt ein Konto mit Abgleich über Supabase. Neue Nutzer legen es zuerst an, wer schon Daten auf dem Handy hat, kann ohne weitermachen. Angezeigt wird es nur, wenn in `SERVER` in `js/account.js` auch der Betreiber steht.
 - GitHub Pages veröffentlicht `main` ab Root. **Jeder Push auf `main` geht direkt live.**
+- **Fachliche Regeln und ihre Quellen** (Pläne, Zyklus, Vorschläge, Auswertung, Ernährung) stehen in [docs/regeln.md](docs/regeln.md). Vor jeder Änderung daran den passenden Abschnitt lesen, danach dort nachziehen.
 
 ## Zusammenarbeit
 
@@ -33,6 +34,8 @@ Dann http://localhost:8765 öffnen. Über `file://` läuft der Service Worker ni
 - **Alte Dateien in der Vorschau:** Der Service Worker liefert immer aus seinem Cache. Nach Änderungen Service Worker abmelden, Caches löschen und neu laden (in den Entwicklertools unter „Application“).
 - **Automatische Tests gibt es nicht.** Änderungen im Browser durchspielen und die Konsole auf Fehler prüfen. Alle Funktionen und `S` sind global, man kann sie dort direkt aufrufen, z. B. `suggestion(curPlan().days[0].exercises[0], curPlan())`.
 - **Bei Umbenennen oder Löschen von Dateien** den Umstieg testen: erst die alte Version laden, dann die neue.
+- **Bei Änderungen an gespeicherten Daten** mit einem alten Datenstand testen: Backup aus der letzten Live-Version laden, alle Seiten und ein paar Auswertungen ansehen, ein laufendes Training fortsetzen.
+- **Breite prüfen:** 375 und 320 px, dazu die Schriftgrößen „Groß“ und „Sehr groß“ (`setSize`). Nichts darf breiter als der Bildschirm werden, und kein kurzes Wort darf mitten im Wort umbrechen.
 
 ## Architektur
 
@@ -42,56 +45,71 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 |---|---|
 | `vendor/zxing.min.js` | Barcode-Erkennung (ZXing, Apache-2.0), nicht bearbeiten |
 | `guides.js` | Fest eingebaute Übungsanleitungen (`window.SATZ_GUIDES`) |
-| `catalog.js` | Übungskatalog (`window.SATZ_CATALOG`): Muskelgruppen, Übungen, Namensregeln |
+| `catalog.js` | Übungskatalog (`window.SATZ_CATALOG`): Muskelgruppen, Übungen, Namensregeln, deutsche Sätze zu englischen Namen (`words`) |
 | `js/core.js` | Hilfsfunktionen, Parser, Zustand `S`, Speichern, Claude-Brücke, Katalogsuche, Gewichtsschritte |
 | `js/planrules.js` | Feste Regeln, aus denen das Plan-Gerüst entsteht (`buildSkeleton`) |
-| `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause erkennen |
-| `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
-| `js/nutrition.js` | Ernährung, Scanner, Open Food Facts, Grundlebensmittel aus dem BLS (`blsSearch`), gemeinsame Produktliste (`sharedByEan`, `shareFood`) |
-| `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
+| `js/load.js` | Belastung pro Muskel: Erholung, Sätze pro Woche, Trainingspause, zu viel oder zu wenig Training |
 | `js/figure.js` | Muskelbild: welche Muskeln ein Tag trifft (`dayMuscles`), gezeichnete Figur (`muscleFigure`) |
+| `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
+| `js/ziele.js` | Tagesziele aus den Körperdaten (`calcGoals`), Bewertung der Tage, Hinweise, wenn ein Ziel nicht mehr passt |
+| `js/nutrition.js` | Ernährung, Suche, Scanner, Open Food Facts, Grundlebensmittel aus dem BLS, gemeinsame Produktliste (`sharedByEan`, `shareFood`), eigene Gerichte |
+| `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
+| `js/fragen.js` | Die Fragen für einen Plan (`planAsks`), gemeinsam für Einstieg, „Neuer Plan“ und Trainingsprofil |
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
-| `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`) |
+| `js/onboard.js` | Einstieg für neue Nutzer (`viewOnboard`), Testmodus, Speichern am Ende (`obCommit`), Hilfe zum Home-Bildschirm |
 | `js/account.js` | Konto: Anmelden, Abgleich mit dem Server (`syncLoop`), Datenschutzseite. Regeln auf dem Server: `server/schema.sql`, Einrichten: `server/ANLEITUNG.md` |
 | `js/chat.js` | Coach: Fragen an Claude über den eigenen Server (`chatAsk`), Zusammenfassung der Daten (`chatContext`), Zustimmung, Verlauf. Sichtbar nur mit `SERVER.chat` |
 | `js/begriffe.js` | Fachwörter einfach erklärt (`TERMS`, Blatt `#termsheet`, Seite „Begriffe“), Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
-| `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, Zurück-Ziel |
-| `js/main.js` | `render()`, Navigation, alle Klicks und Eingaben, Backup, Start (`boot`) |
+| `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, welcher Plan dran ist (`duePlan`) |
+| `js/nav.js` | Seitenwechsel und Verlauf für die Zurück-Geste, liegen gelassene Formulare, Weg zurück zur laufenden Übung, Schutz vor doppelten Tipps, Tastatur und Vorlesefunktion |
+| `js/push.js` | Benachrichtigungen aufs Handy: Einstellungen, Aufträge an den Server. Sichtbar nur mit `SERVER.push` |
+| `js/main.js` | `render()`, Pausenleiste, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
-Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.py`, nicht von Hand ändern), `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
+Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.py`, nicht von Hand ändern), `data/alltag.json` (Alltagsnamen und übliche Portionen, von Hand gepflegt), `styles.css`, `index.html` (Grundgerüst, Fehleranzeige mit „App neu laden“), `sw.js` und `tools/make-icons.js` (zeichnet die Icons neu, gehört nicht zur App). `app.js` ist **kein Teil der App**, siehe Entscheidungen.
 
 ### Anzeige und Aktionen
 
 - `S` ist der gesamte Zustand. `S.ui` und `S.form` sind flüchtig und werden nicht gespeichert.
 - `render()` baut die Ansicht aus `VIEWS[S.view]` als HTML-Text komplett neu. Danach folgen Pausenleiste und Blätter (`#sheet`, `#entrysheet`). `#bridge`, `#datasheet` und `#termsheet` haben eigene Render-Funktionen.
-- **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `main.js`. Keine einzelnen Event-Listener.
-- **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`.
+- **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `onTap()` (`main.js`). Namen mit `ob-`, `acc-`, `chat-` und `push-` gehen an `obAct`, `accAct`, `chatAct` und `pushAct`. Keine einzelnen Event-Listener.
+- **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`. Beim Verlassen eines Feldes auch nicht: Der Tipp auf den nächsten Knopf ginge verloren, weil es den Knopf dann nicht mehr gibt.
 - **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
 - Nach Datenänderungen `save()` und dann `render()` aufrufen.
-- **Navigation:** `go(view)` setzt auch den Hash in der Adresse, darüber funktioniert „Zurück“. Unten gibt es vier Bereiche: Start, Training, Ernährung, Fortschritt. Alles andere sind Unterseiten mit Zurück-Knopf.
-- **Neue Ansicht = zwei Einträge:** `VIEWS` in `main.js` und `PAGES` in `home.js` (Titel, zugehöriger Bereich `nav`, bei Unterseiten `up`). Der Titel steht in der Titelzeile als `<h1>`, in den Ansichten selbst also nur `<h2>` und `<h3>`. `go()` merkt sich in `S.ui.back`, woher man kam, `backTarget()` führt dorthin zurück.
-- **Meldungen nach einer Aktion:** `S.ui.flash = '…'` setzen. `flash()` zeigt sie einmal, aber nur in Ansichten, die `flash()` einbauen.
+- **Navigation (`nav.js`):** `go(view)` wechselt die Seite und schreibt einen Eintrag in den Verlauf des Browsers. Der Pfeil oben (`goBack`) und die Wischgeste gehen denselben Weg. Über einem offenen Fenster liegt ein Platzhalter (`g`), damit „Zurück“ zuerst das Fenster schließt. Unten gibt es vier Bereiche: Start, Training, Ernährung, Fortschritt. Alles andere sind Unterseiten mit Zurück-Knopf.
+- **Neue Ansicht = zwei Einträge:** `VIEWS` in `main.js` und `PAGES` in `home.js` (Titel, zugehöriger Bereich `nav`, bei Unterseiten `up`). Ist sie ohne Anmeldung erreichbar, dazu `GATE_VIEWS` in `account.js`. Der Titel steht in der Titelzeile als `<h1>`, in den Ansichten selbst also nur `<h2>` und `<h3>`. `go()` merkt sich in `S.ui.back`, woher man kam, `backTarget()` führt dorthin zurück.
+- **Neues Formular in `S.ui`:** in `FORMS` (`nav.js`) eintragen, dann bleibt es beim kurzen Seitenwechsel liegen und kommt zurück. Dazu in `syncHeld()` (`account.js`), damit der Abgleich wartet, und seine CSS-Klasse in `PANELS` (`nav.js`), damit die Auswahl der Tastatur stimmt.
+- **Doppelte Tipps:** Nach einem Wechsel liegt unter dem Finger etwas anderes. `aroundTap` und `lockTaps` lassen einen zweiten schnellen Tipp kurz nicht zählen.
+- **Tastatur und Vorlesefunktion:** Weil `render()` alle Knöpfe ersetzt, merkt sich `nav.js`, was angewählt war, und wählt es danach wieder an (`focusMark`, `focusBack`). Neue Knöpfe brauchen einen Text oder ein `aria-label`, Meldungen `role="alert"` oder `role="status"`.
+- **Meldungen nach einer Aktion:** `S.ui.flash = '…'` setzen. `flash()` zeigt sie einmal, aber nur in Ansichten, die `flash()` einbauen. Nachfragen („Stimmt das?“) baut `askBox`, Fehler holt `showErr` ins Bild.
 - **Übungsvorschläge beim Tippen:** `data-ac="ex"` am Eingabefeld genügt, den Rest macht `acShow()`.
 - **Bearbeiten** läuft je nach Ansicht anders: Der Plan wird direkt geändert, immer nur ein Tag und eine Übung offen (`S.ui.editDay`, `S.ui.editEx`). Ein gespeichertes Training wird als Entwurf in `S.ui.hed` geändert und erst mit „Speichern“ übernommen.
 - Farben nur über die CSS-Variablen in `:root`. Standard ist die dunkle Palette aus dem Farbkonzept: Hintergrund `#11141A`, Flächen `#1A202C`, Kobaltblau `#3B82F6` für Aktives (laufende Übung, Pause, Tabs), Smaragdgrün `#10B981` für Erledigtes, Amber `#F59E0B` (`--signal`) für Pausenende, Grau `#94A3B8` für Nebentext. Blaue Schrift nimmt `--accent-text`, Flächen und Ringe `--accent`. Karten haben den Rand `--card-line` (im dunklen Modus unsichtbar). Auf farbigen Flächen steht Text in `--accent-fg`, `--good-fg`, `--bad-fg` oder `--signal-fg`, nie fest `#fff`, sonst ist er im dunklen Modus kaum lesbar. Alle Paare haben mindestens 4,5:1 Kontrast.
-- **Darstellung:** `data-theme` an `<html>` ist `dark` (Standard), `light` oder `auto`. Gesetzt vor dem ersten Zeichnen im Kopf von `index.html`, gewählt unter „Daten & Backup“, gespeichert pro Gerät unter `satzbuch.theme` (nicht im Backup).
+- **Darstellung:** `data-theme` an `<html>` ist `dark` (Standard), `light` oder `auto`, `data-size` ist leer, `gross` oder `riesig`. Beide werden vor dem ersten Zeichnen im Kopf von `index.html` gesetzt, unter „Einstellungen und Backup“ gewählt und pro Gerät gespeichert (`satzbuch.theme`, `satzbuch.schrift`, nicht im Backup).
+- **Größen:** Tippflächen mindestens 44 px, Schrift in Eingabefeldern mindestens 16 px (sonst zoomt das iPhone hinein), kein Text unter 12 px, Rand von Eingabefeldern `--field` mit mindestens 3:1. Eigene Texte der Nutzer (Namen, Notizen, Links) brechen überall um, feste kurze Wörter in schmalen Spalten brauchen `overflow-wrap: normal`. Trennstellen in langen Wörtern mit `\u00ad` vorgeben.
+- **Kein `:has()` und keine Lookbehinds** in regulären Ausdrücken, ältere iPhones kennen beides nicht.
+- **Symbole (`ICON` in core.js):** Raster 24, feine Linie, runde Enden. `ic-t` = Linie mit zarter Fläche, `ic-a` = nur Fläche, `ic-f` = gefüllter Akzent. Farbe kommt immer über `currentColor`. Die vier Symbole der unteren Leiste stehen zusätzlich in `index.html`, beide Stellen gleich halten.
+- **Begriffe:** Neue Fachwörter in der App brauchen einen Eintrag in `TERMS`, verlinkt mit `termBtn(id, text)`.
 
 ### Daten
 
-`localStorage`-Schlüssel `satzbuch.v1`. **Ein neues Feld auf oberster Ebene muss in `S`, `dataPayload()` und `applyData()`** stehen, sonst geht es beim nächsten Laden verloren. Das Backup nutzt dieselben Funktionen. Die Datei hat die Form `{app: 'satzbuch', version: 2, exportedAt, data}`. Laden **ersetzt** alles, es wird nicht zusammengeführt.
+`localStorage`-Schlüssel `satzbuch.v1`. **Ein neues Feld auf oberster Ebene muss in `S`, `dataPayload()` und `applyData()`** stehen, sonst geht es beim nächsten Laden verloren, **und braucht eine Regel im Abgleich** (`SYNC_LISTS`, `SYNC_MAPS`, `SYNC_ONE` in `account.js`). Von `S.nut` gehen nur Tage, Produkte und Ziele ins Konto, kleine Merker deshalb flach in `S.me`. Das Backup nutzt dieselben Funktionen. Die Datei hat die Form `{app: 'satzbuch', version: 2, exportedAt, data}`. Laden **ersetzt** alles, es wird nicht zusammengeführt.
 
 | Feld | Inhalt |
 |---|---|
 | `rev` | Stand der Daten (`DATA_REV`). Einmalige Korrekturen gehören in `migrateData()` und laufen nur, wenn `rev` älter ist, nie bei jedem Start |
-| `profile` | Angaben aus der Plan-Erstellung. `did` (nie, etwas, regel), `pause` und `tech` gibt es seit 2.19.0, bei älteren Daten fehlen sie |
-| `plans`, `sel` | Pläne und Id des gewählten Plans. `plan.rir` ist Zyklus 1, `plan.cycles = [{from, rir}]` gilt ab dem genannten Zyklus, `plan.cycAck` merkt sich das beantwortete Angebot |
-| `workouts` | Gespeicherte Einheiten, neueste zuerst |
-| `active` | Laufendes Training oder `null`. `rest` ist die laufende Pause (nur über `setRest()` ändern), `lastAt` der Zeitpunkt des letzten Hakens |
-| `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals` |
-| `body` | Messungen `{id, at, weight, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck}`, neueste zuerst, alle Werte optional |
-| `me` | Grunddaten aus dem Profil `{name, sex, age, height}`, alle optional. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
-| `nut.foods` | Bekannte Produkte. `source` ist `off`, `bls`, `shared` oder fehlt (selbst angelegt), `shared: true` heißt „von diesem Nutzer geteilt“ |
-| `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz, Gewichtsschritt (`step`) oder eigene Gewichtsliste (`weights`). Schlüssel ist `exSlug(name)` |
+| `profile` | Angaben aus der Plan-Erstellung (`FORM_KEYS` in `fragen.js`), bei älteren Daten fehlen neuere Felder. `exp` = Erfahrung je Sportart |
+| `plans`, `sel` | Pläne und Id des gewählten Plans, siehe unten |
+| `workouts` | Gespeicherte Einheiten, neueste zuerst, siehe unten |
+| `active` | Laufendes Training oder `null`. `rest` ist die laufende Pause (nur über `setRest()` ändern), `lastAt` der Zeitpunkt des letzten Hakens, `away` längere Lücken, `tired` die beim Start müden Muskeln, `scale` die Anzeige des Plans, `free` ohne Plan, `out` heute Ausgelassenes. An der Übung: `hold` = halten statt steigern, `ok` = bestätigte Nachfragen, `ssSet` = im Training verbunden oder gelöst. Am Satz: `pre` = von der App aus dem Satz davor übernommen |
+| `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals`. `goals.at` und `goals.was` merken sich, welches Ziel wann galt |
+| `nut.foods` | Bekannte Produkte. `source` ist `off`, `bls`, `shared` oder fehlt (selbst angelegt), `shared: true` heißt „von diesem Nutzer geteilt“. `orig` = Werte der Quelle vor eigenen Änderungen, `portions` = übliche Portionen, `parts` und `n` = eigenes Gericht. Kennungen: Barcode, `bls-…`, `atg-…` (Alltag), `m-…` (von Hand), `d…` (Gericht) |
+| `body` | Messungen `{id, at, weight, waist, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck, note}`, neueste zuerst, alle Werte optional |
+| `me` | Grunddaten `{name, sex, age, ageAt, height, target, wish}` und Merker (`lowAt`, `sound`, `intro`, `hide`, `claude`, `preg` = schwanger oder stillend, solange es kein Trainingsprofil gibt), alle optional. `ageAt` = wann das Alter eingetragen wurde, es wächst von allein mit. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
+| `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz `{name, text, at}`, Gewichtsschritt (`step`), eigene Gewichtsliste (`weights`), anderes Gerät als die übrigen Kabelübungen (`other`), Frage nach krummen Gewichten beantwortet (`asked`) oder Muskel einer eigenen Übung (`g`). Schlüssel ist `exSlug(name)` |
+
+**Plan:** `{id, source, createdAt, startDate, type, name, summary, progression, weeks, scale, rir, repeat, days}`. `rir` ist Zyklus 1, `cycles = [{from, rir}]` gilt ab dem genannten Zyklus. Wofür er gedacht ist, steht in `PLAN_FACTS`: `goal`, `calm` (ruhige Wochen am Anfang), `place`, `gear`, `eventAt`, `flat` (1 ohne Wochen, 2 auch ohne Steigerung). Dazu Merker: `off` (abgelegt seit), `easy` (ruhige Wochen `{at, until}`), `skip` (`{dayId, at, also}`), `dl` (vorgezogener Deload), `cycAck`, `gapAck`, `gapAt`, `few` (beantwortete Hinweise). Ein Tag hat `{id, name, week, focus, exercises}`, `week` ist `A`, `B` oder leer.
+
+**Training:** `{id, planId, dayId, dayName, startedAt, finishedAt, duration, cycle, week, deload, exercises}`, `planId: null` heißt ohne Plan. Optional: `easy` (ruhige Woche), `again` (Tag kommt noch einmal), `out` (`[[Name, Sätze]]`, ausgelassen), `note`, `editedAt`, `rir` (Anzeige in Tank oder RPE, falls der Plan gelöscht ist). An der Übung: `target`, `aim` (vorgeschlagene Wiederholungen unter dem Bereich), `rec` (Vorschlag der App von damals), `held` (wegen müder Muskeln gehalten).
 
 Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen**:
 
@@ -99,7 +117,9 @@ Sätze haben im laufenden Training und nach dem Speichern **verschiedene Formen*
 - Gespeichert (`savedSet()`), je nach `mode` der Übung:
   - `kraft`: `{weight, reps, rpe, drop?}`
   - `zeit`: `{sec, weight, rpe}`
-  - `strecke`: `{dist, sec, rpe}`, `dist` in Metern
+  - `strecke`: `{dist, sec, rpe, weight?}`, `dist` in Metern. `weight` nur bei Übungen mit Last auf Strecke (`isCarry`: Tragen, Schlitten, Ausfallschritte)
+
+Weitere Schlüssel im `localStorage`, alle nur für dieses Gerät und nicht im Backup: `satzbuch.konto` (Anmeldung), `.abgleich` (Verzeichnis des Abgleichs), `.vorher` und `.abgemeldet` (Merker zum Konto), `.einstieg` (Entwurf des Einstiegs), `.homehinweis`, `.push`, `.chat`, `.claude` (offener Auftrag an Claude, 3 Stunden), `.theme`, `.schrift`, `.testserver` (nur beim Entwickeln).
 
 Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` rechnet nur die Anzeige um: RIR = 10 − RPE („Wiederholungen im Tank“).
 
@@ -107,13 +127,26 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 
 - **Das Handy ist der Hauptspeicher.** Auf dem Server liegt pro Konto ein Datensatz mit dem Inhalt von `dataPayload()`, ohne `active`. Jede Speicherung läuft über `lsWrite()` und stößt dort mit `accChanged()` den Abgleich an, 4 Sekunden später.
 - `satzbuch.konto` enthält Anmeldung, `rev` (letzter bekannter Stand des Servers) und `hash` (Daten beim letzten gemeinsamen Stand). Weicht der Hash ab, gibt es Änderungen auf dem Handy. Der Server nimmt nur an, was auf seinem aktuellen `rev` aufbaut.
-- Haben beide Seiten Änderungen, führt `syncMerge()` sie zusammen. Dabei geht nichts verloren, Gelöschtes kann aber wieder auftauchen. **Ein neues Feld auf oberster Ebene braucht dort eine Regel**, sonst gilt der Wert vom Handy.
+- **Verzeichnis (`satzbuch.abgleich`, `syncIndex`):** ein Fingerabdruck je Eintrag vom letzten gemeinsamen Stand. Daran erkennt die App, wer etwas geändert oder gelöscht hat. Regel (`syncPick`): nur dort geändert → dort gilt, hier oder auf beiden geändert → dieses Handy gilt, auf einer Seite gelöscht und auf der anderen unverändert → weg. Ohne Verzeichnis bleibt alles stehen. Wasser von beiden Geräten zählt zusammen. Die letzten 42 Tage Ernährung werden je Eintrag verglichen, ältere als ganzer Tag.
+- **Solange ein Gerät noch eine Fassung vor 2.22.0 hat**, kennt es das Verzeichnis nicht: Gelöschtes kann dann wieder auftauchen, und Namen können zurückspringen.
+- Das Verzeichnis wird nur geschrieben, wenn die Daten wirklich auf dem Handy stehen (`syncMark`). Sonst sähe es bei vollem Speicher so aus, als hätte jemand alles gelöscht.
+- Das laufende Training verlässt das Handy nie. Zwei offene Fenster der App führt `core.js` beim Speichern mit derselben Regel zusammen.
+- Hat das Konto Daten einer neueren Fassung (`rev` über `DATA_REV`), bittet die App, sie neu zu öffnen, und ändert nichts.
 - **Konto zuerst (`accGate`):** Auf einem Handy ohne Konto und ohne Daten zeigt die App nur Begrüßung (`viewGate`), Anmeldung und Datenschutz, danach folgt der Einstieg. Sobald irgendwelche Daten da sind, sperrt nichts. Das ist nur eine Sperre in der Oberfläche, geschützt werden die Daten auf dem Server.
 - Liegen beim ersten Anmelden auf beiden Seiten Daten, entscheidet der Nutzer (`choice`). Nie ohne Frage überschreiben.
 - `syncHeld()` verhindert, dass fremde Daten ankommen, während jemand tippt oder ein Formular offen hat. Neue Formulare in `S.ui` dort eintragen.
 - Abmelden entfernt die Daten vom Handy und geht deshalb nur, wenn alles gesichert ist.
 - In die App gehört nur der öffentliche Schlüssel (`sb_publishable_…`), nie `sb_secret_…` oder `service_role`. Mehr als Anmelden und die Funktionen aus `schema.sql` darf er nicht erlauben.
 - Testen ohne echten Server: `tools/testserver.py`. `localhost:8765` und `127.0.0.1:8765` haben getrennten Speicher und verhalten sich wie zwei Handys.
+
+### Benachrichtigungen
+
+- Im Hintergrund schläft eine Web-App, deshalb schickt sie der eigene Server: Die App (`push.js`) meldet Gerät und Termine an, eine Aufgabe in der Datenbank sieht alle zehn Sekunden nach, ob etwas fällig ist, und ruft dann die Edge Function `push` auf, und die schickt verschlüsselt an Apple oder Google. Regeln: `server/schema_push.sql`, Funktion: `server/functions/push/index.ts`, Einrichten: `server/ANLEITUNG.md`, Abschnitt 9.
+- **Aus, solange `SERVER.push` auf `false` steht.** Auf dem Server eingerichtet am 26.12.2026 und dort mit einem Testgerät beim Push-Dienst von Mozilla geprüft: Pausenende und Erinnerung kamen auf die Sekunde und lesbar an, abgemeldete Geräte verschwinden von selbst. Apple nimmt den Ausweis des Servers an (mit erfundener Adresse geprüft). Auf einem echten iPhone fehlt der Test noch.
+- Drei Erinnerungen (Training, Wiegen, Essen) mit Tag und Uhrzeit, vorgeschlagen aus dem eigenen Verlauf (`pushGuess`). Heute schon erledigt heißt keine Nachricht. Das Pausenende wird beim Abhaken bestellt und zurückgenommen, wenn die App offen ist.
+- Auf dem iPhone geht das ab iOS 16.4 und nur in der App auf dem Home-Bildschirm. Die Frage nach der Erlaubnis muss direkt aus einem Tipp kommen. Jede Nachricht muss auch etwas anzeigen, sonst entzieht das iPhone die Erlaubnis.
+- Nachrichten sind auf dem Sperrbildschirm zu lesen. Deshalb stehen darin nur der Name des nächsten Trainingstags oder der Übung, nie Gewicht, Körperwerte oder Essen.
+- Einstellungen gelten pro Gerät (`satzbuch.push`). Beim Abmelden und Löschen des Kontos verschwindet die Adresse vom Server.
 
 ### Coach
 
@@ -132,89 +165,26 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 - **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. iOS gibt die Sperre bei jedem App-Wechsel frei, deshalb wird sie bei der Rückkehr und bei jedem Satz neu angefordert. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
 - **Formulare:** Datumsfelder brauchen in Safari `appearance: none`, sonst ragen sie aus der Spalte. `.field` ist eine Spalte, Beschriftung und Einheit deshalb zusammen in ein `<span>`. Desktop-Browser zeigen den Datumsfehler nicht.
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
-- **Lebensmittel suchen:** Beim Tippen erscheinen sofort eigene Produkte und Grundlebensmittel aus dem BLS (7.140 Stück, liegt in der App, wird erst bei der ersten Suche geladen). „In der Datenbank suchen“ fragt dann die gemeinsame Produktliste und Open Food Facts. Der BLS nennt manches anders als im Alltag, solche Wörter stehen in `BLS_SYN`. Seine Quelle (Max Rubner-Institut, CC BY 4.0) muss in der App sichtbar bleiben.
-- **Gemeinsame Produktliste (`server/schema_foods.sql`):** Kennt Open Food Facts einen Barcode nicht, sucht die App dort. Wer ein Produkt mit Barcode anlegt, teilt es (abwählbar). Der Server prüft die Werte selbst, fremde Einträge lassen sich nicht überschreiben, zwei Meldungen blenden ein Produkt aus. Wer es angelegt hat, sehen andere nie.
+- **Lebensmittel suchen:** Beim Tippen erscheinen sofort eigene Produkte, Alltagsnamen mit üblichen Portionen (`data/alltag.json`) und Grundlebensmittel aus dem BLS (7.140 Stück, liegt in der App, wird erst bei der ersten Suche geladen). „In der Datenbank suchen“ fragt dann die gemeinsame Produktliste und Open Food Facts. Der BLS nennt manches anders als im Alltag, solche Wörter stehen in `BLS_SYN`. Fehlt ein Alltagswort, kommt es nach `alltag.json`: `n` Name, `a` andere Wörter, `c` BLS-Nummer oder `v` eigene Werte, `u` Einheit, `p` Portionen. Die Quelle des BLS (Max Rubner-Institut, CC BY 4.0) muss in der App sichtbar bleiben.
+- **Gemeinsame Produktliste (`server/schema_foods.sql`):** Kennt Open Food Facts einen Barcode nicht, sucht die App dort. Wer ein Produkt mit Barcode anlegt, kann es teilen. Der Haken ist am Anfang leer und muss es bleiben. Der Server prüft die Werte selbst, fremde Einträge lassen sich nicht überschreiben, zwei Meldungen blenden ein Produkt aus. Wer es angelegt hat, sehen andere nie. Auf dem Server eingerichtet am 21.12.2026.
 - **Open Food Facts:** Barcode über die API v2, Textsuche erst auf der deutschen, dann auf der weltweiten Seite. Die Suche ist oft kurz überlastet (503), deshalb die Wiederholungen in `offSearch()`. Die Daten stehen unter ODbL, der Quellenhinweis in der App muss bleiben.
-- **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken.
+- **Claude-Antworten** nie direkt mit `JSON.parse` lesen, sondern mit `parseLoose()`. Pläne danach immer durch `normalizePlan()` schicken. Die Knöpfe dazu sieht nur, wer Claude schon benutzt oder eingeschaltet hat (`claudeOn`).
+- **Tippen auf ein Zahlenfeld** markiert den alten Wert, damit man ihn ersetzt. Auf der Zahlentastatur des iPhones gibt es nur das Komma, deshalb heißt „1,30“ bei Zeiten 1:30.
 
 ## Fachliche Regeln
 
-Diese Regeln sind mit Nutzern abgestimmt. Nicht nebenbei ändern.
+Alles dazu steht in [docs/regeln.md](docs/regeln.md), mit Quellen und wie sicher sie sind. Diese Punkte gehen am leichtesten kaputt:
 
-- **Zyklus (`cyclePos`):** Die Woche ergibt sich aus Kalender und Planstart, nicht aus der Zahl der Einheiten. Mit `repeat` beginnt danach Zyklus 2. Nach 10 Tagen ohne Training mit dem Plan fragt die App, ob man die letzte Woche wiederholt, neu startet oder weitermacht (`gapInfo`, `setPlanWeek` verschiebt `startDate`). `plan.rir` enthält einen Wert pro Woche, `"D"` ist Deload. Zyklen dürfen verschieden lang sein, deshalb Länge und Werte immer über `cycleDef(p, zyklus)` und `weekRir()` holen, nie über `plan.weeks`.
-- **Intensität der Zyklen (`CYCLE_RIR`, `cycleFor`):** hängt am Level und wird vom ersten bis zum dritten Zyklus härter. `planLevel()` senkt das Level nach über einem Jahr Pause oder bei unsicherer Technik, `COMEBACK` macht die ersten Wochen nach einer Pause leichter. Anfänger gehen nie unter 1 im Tank. Bei einem Bereich wie 0-1 gilt für große Übungen das obere Ende, für kleine (`isSmall`) das untere. Alte Pläne ohne `cycles` ändert die App nie von selbst, `cycleOffer()` bietet es am Ende eines Zyklus an.
-- **Vorschläge (`suggestion`):** Grundlage ist die geschätzte Maximalkraft: Gewicht × (1 + (Wdh. + RIR) / 30), im Schnitt über alle Arbeitssätze (`effortOf`), nicht nur der beste. Sätze vor dem schwersten gelten als Aufwärmen, leichtere danach werden umgerechnet. Verglichen wird nur mit Einheiten in einem ähnlichen Wiederholungsbereich. Dropsätze und Deload zählen nicht.
-  - **Wiederholungen:** was beim Wochenziel in jedem Satz drin ist, plus eine. War mehr im Tank als geplant, steigt die Zahl um entsprechend mehr.
-  - **Ohne Tank-Angabe (`quick`):** Wurde wieder gesteigert und der letzte Satz war so stark wie der erste, nimmt die App eine Wiederholung mehr im Tank an.
-  - **Mehr Gewicht:** erst wenn alle Sätze das obere Ende schaffen. Höchstens 10 % oder zwei Schritte, waren es mindestens 3 Wiederholungen zu viel, bis 20 %. Ist der nächste Schritt zu groß (oft bei leichten Kurzhanteln), geht es mit dem alten Gewicht über den Bereich hinaus, höchstens bis 30 Wiederholungen. Der Schritt kommt, sobald mit dem neuen Gewicht höchstens 2 Wiederholungen zum Bereich fehlen (unter 10 Wiederholungen nur 1), ab `OVER_REPS` über dem Bereich dürfen 4 fehlen. Der Text sagt immer, dass das Absicht ist und ab wann der Schritt kommt. Gleich am oberen Ende hochzugehen und mit 5 bis 9 Wiederholungen neu anzufangen, hat der Betreiber am 23.12.2026 abgelehnt.
-  - **Weniger Gewicht:** nicht nach einem einzelnen schwachen Tag und nicht direkt nach einer Erhöhung. Läge das leichtere Gewicht schon wieder am oberen Ende des Bereichs (ab eine Wiederholung darunter, gerechnet mit dem besseren der letzten beiden Trainings), bleibt man beim schwereren, solange damit mindestens 3 Wiederholungen drin sind. Wird es leichter, dann mit so vielen Wiederholungen, wie damit wirklich drin sind, nicht pauschal mit dem unteren Ende.
-  - **Pause:** ab 3 Wochen ohne die Übung keine Steigerung, ab 6 Wochen 10 % leichter.
-- **„Nächstes Mal“ in der Auswertung (`nextPosFor`):** rechnet mit der Woche, in der dieser Tag wieder drankommt: bisheriger Abstand zwischen zwei gleichen Tagen, höchstens und ohne Verlauf 7 Tage. So passen die Werte zu denen im nächsten Training, auch vor einem Deload.
-- **Gewichtsschritte (`ladder`):** Hat die Übung eine eigene Liste (`exset.weights`, zum Beispiel Kabelturm 5, 7, 9, 14 …), gibt es nur diese Gewichte. Ist der Sprung zum nächsten groß, sammelt man vorher mehr Wiederholungen, höchstens 30. Sonst `stepFor`: eigene Einstellung der Übung, sonst aus mindestens drei verschiedenen geloggten Gewichten gelernt, sonst Standard je Gerät. Nie ein Gewicht vorschlagen, das es nicht gibt. Trainingsgewichte immer mit `fmt(x, 2)` ausgeben, sonst wird aus 11,25 kg beim Abhaken 11,3.
-- **Intensität:** In der Auswahl stehen nur ganze Zahlen, halbe Schritte wollten die Nutzer nicht.
-- **Deload:** etwa 10 % leichter, halbe Sätze. Eine Deload-Einheit ist **nie ein Rückschritt**: kein „Schwächer“, kein Volumenvergleich, nicht in der Fortschrittskurve, keine Belastung für die Erholung. Die Auswertung zeigt die Werte für danach (`posAfterDeload`). `deloadNote` zeigt auf Startseite und Trainingsseite einen Hinweis in der Woche davor, in der Woche selbst und zum Start des nächsten Zyklus. Dort nur versprechen, was belegt ist: Ein Deload hilft beim Erholen und kostet keine Muskeln, „kommst stärker zurück“ ist nicht belegt.
-- **Dropsatz (`dropOk`):** wird nur angeboten bei Isolationsübungen, höchstens 1 RIR und nach dem letzten Satz. Er zählt als halber Satz.
-- **Supersätze:** `ex.ss` bedeutet „mit der nächsten Übung verbunden“. Gruppen und Marken (A1, A2 …) kommen aus `ssInfo()`. Pause erst nach der letzten Übung der Gruppe.
-- **Belastung (`load.js`):** Ein Satz zählt voll für den Hauptmuskel, anteilig für Helfer. Erholung läuft linear über 72 Stunden. Die Schwellen `TIRED` und `RECOVERING` sind so eingestellt, dass die Beine am Tag nach einem vollen Beintag noch als müde gelten. Vordere/seitliche und hintere Schulter sind bewusst getrennt, sonst warnt die App nach Push fälschlich vor Pull.
-- **Sätze pro Muskel und Woche (`SET_BAND`):** Anfänger 6–12, leicht fortgeschritten 10–16, fortgeschritten 12–20. Ein Push/Pull/Beine-Plan, bei dem jeder Tag nur einmal pro Woche drankommt, liegt oft bei 8–12 und damit unter dem Bereich. Das ist kein Rechenfehler, sondern fehlende Häufigkeit.
-- **Übung im Training hinzugefügt:** Sie trägt `added`. Beim Abschließen fragt ein Pop-up, ob sie fest in den Plan soll (`addToPlan`). Ohne Zustimmung ändert ein Training den Plan nicht. Beim Tauschen wählt der Nutzer selbst, ob es auch im Plan gilt. Einzige Ausnahme: Ein im Training gesetzter Supersatz wird im Plan übernommen, wenn die Übungen dort auch aufeinanderfolgen.
-- **Rotation und Überspringen (`nextDay`, `skipDay`):** Der nächste Tag folgt auf den zuletzt trainierten oder übersprungenen Tag, je nachdem, was später war. Übersprungen wird nur in `plan.skip = {dayId, at}` vermerkt, es entsteht kein Eintrag in `workouts`. Ein übersprungener Tag zählt deshalb nirgends: kein Rückschritt, keine Wirkung auf Vorschläge, Belastung, Wochenzähler oder Zyklus.
-- **Startseite (`viewStart`):** Übersicht, die beim Öffnen erscheint. Läuft ein Training, öffnet die App direkt das Training. Der runde Knopf startet den nächsten Tag sofort. Gibt es vorher etwas zu entscheiden (Trainingspause, müde Muskeln, Zyklus zu Ende, `startHint`), führt er stattdessen ins Training, damit der Hinweis nicht übergangen wird.
-- **Wochenleiste (`weekStrip`):** auf der Startseite und oben im Training, Kalenderwoche Montag bis Sonntag über alle Pläne. Tage ohne Training bleiben neutral, nie als verpasst zeigen. „Diese Woche 2/3“ darunter zählt dieselbe Kalenderwoche, aber nur Einheiten des gewählten Plans. Die Zykluswoche beginnt dagegen am Wochentag des Planstarts. Im laufenden Training ist die Leiste ausgeblendet.
-- **Symbole (`ICON` in core.js):** Raster 24, feine Linie, runde Enden. `ic-t` = Linie mit zarter Fläche, `ic-a` = nur Fläche, `ic-f` = gefüllter Akzent. Farbe kommt immer über `currentColor`. Die vier Symbole der unteren Leiste stehen zusätzlich in `index.html`, beide Stellen gleich halten.
-- **Einstieg (`S.ui.ob`):** Startet nur, wenn noch gar keine Daten da sind (`obBoot`). Alle Antworten bleiben bis zum Schluss im Entwurf, erst `obCommit()` speichert. Im Testmodus (`ob.test`, Profil → Einstellungen) darf nie etwas gespeichert werden. `satzbuch.einstieg` im localStorage merkt sich Entwurf oder `fertig`, nicht im Backup. Beschwerden werden dort bewusst nicht abgefragt, weil die festen Regeln sie nicht einrechnen.
-- **Profil (`viewProfile`):** Erreichbar oben rechts auf jeder Seite, dort liegen auch Einstellungen und Backup. Es zeigt vorhandene Daten und fragt nichts doppelt ab. Das Trainingsprofil ist `S.profile`, also dieselben Angaben wie beim Erstellen eines Plans: Änderungen gelten für neue Pläne, `level` auch für die Bereiche bei Sätzen pro Muskel. Gewicht und Umfänge sind Messungen: `bodyProfSave()` legt geänderte Werte als Messung von heute in `S.body` ab.
-- **Trainingsseite (`viewTraining`):** Plan mit Zyklus, Tage zum Antippen (`dayChips`, gewählter Tag in `S.ui.trainDay`, flüchtig), Karte des Tages mit Muskelbild und Vorschlägen (`dayCard`). Antippen zeigt einen Tag nur an, gestartet wird mit dem Knopf unten. `dayPreview` muss dieselben Werte liefern wie `buildActiveEx`, sonst widersprechen sich Vorschau und Training. Der grüne Pfeil vergleicht mit `prev` aus `suggestion()`. Sind die Muskeln noch müde, bleibt der Pfeil grau und das Feld „Steigerungen“ fehlt, weil der Hinweis zum Halten rät.
-- **Training-Ansicht:** Die erste Übung mit offenen Sätzen ist die aktuelle (bei Supersätzen die ganze Gruppe) und wird blau hervorgehoben. Fertige Übungen klappen zu einer Zeile zusammen und lassen sich wieder öffnen (`S.ui.openDone`). Nach der letzten Wiederholung einer Übung scrollt die Ansicht zur nächsten.
-- **Plan erstellen:** „Plan erstellen“ übernimmt das Gerüst aus `planrules.js` sofort (`runRules`, Quelle `regeln`). Claude ist nur noch ein freiwilliger zweiter Schritt, empfohlen, wenn Beschwerden oder weitere Angaben eingetragen sind, denn die rechnen die Regeln nicht ein.
-- **Fortschritt:** Diagramme stehen oben (Wunsch der Nutzer), darunter Körper und die Links zu Verlauf, Entwicklung pro Übung, Sätze pro Muskel und Erholung.
-- **Kalorien aus Nährwerten:** In allen drei Formularen (Tagesziele, Manuell, eigenes Produkt) rechnet `setMacro` die Kalorien aus: Eiweiß und Kohlenhydrate 4, Fett 9, Ballaststoffe 2 kcal je Gramm. Von Hand eingetragene Kalorien und Werte von der Packung (`own`) werden nicht überschrieben, dann zeigt `kcalHint` den berechneten Wert mit „Übernehmen“.
-- **Ernährung:** Die Ringe in der Wochenleiste zeigen den Anteil am Kalorienziel, ab 10 % darüber in Amber. „Barcode scannen“ trägt in die Mahlzeit ein, die zur Uhrzeit passt (`mealNow`), der Name steht auf dem Knopf.
-- **Plan-Gerüst (`planrules.js`):** Zyklus 6, 7 oder 8 Wochen je nach Erfahrung, letzte Woche Deload (Bodybuilding, Kraft, Functional). Ausdauer, Hyrox und Beweglichkeit haben keinen festen Deload. Kraft bleibt weiter weg vom Limit als Bodybuilding. Höchstens 11 Sätze pro Muskel und Training (`MUSCLE_MAX`, nicht bei Functional), ohne Geräte höchstens etwa 25 pro Woche (`MUSCLE_WEEK`). Die Übungszahl beginnt bei `COUNT_BY_MIN`, danach passt die App den Tag an die gewählte Zeit an (`planSec` schätzt die Dauer): Zu lang kürzt `fitTime` erst Zusatzsätze und Pausen, dann Sätze, zuletzt Übungen. Zu kurz kommen weitere Übungen aus der Vorlage dazu, höchstens 8. Anfänger bleiben bei etwa 60 bis 75 Minuten, auch wenn sie mehr Zeit haben. Bauch steht ab 45 Minuten an den Tagen aus `CORE_DAYS`, bei 30 Minuten an höchstens einem Tag. Anfänger bekommen nie eine Übung mit `d`. Ohne Geräte gibt es immer Ganzkörper-Tage, weil Zugübungen fehlen. Intervalle und Hyrox kürzt `fitCardio`. Nach Änderungen alle Kombinationen durchrechnen. Gleiche Angaben müssen immer dasselbe Gerüst ergeben, also kein Zufall in dieser Datei.
-- **Erstes Gewicht:** Das Feld bleibt beim ersten Mal leer, die App schätzt nichts (Wunsch des Betreibers). Sie erklärt stattdessen, wie man es findet. Wird der erste Satz ohne Gewicht abgehakt, fragt sie einmal nach (`weightMissing`), beim zweiten Tippen geht es auch ohne.
-- **Assistierte Übungen (`ASSISTED`):** Gewicht ist dort Hilfe, mehr davon macht es leichter. Vorschläge rechnen deshalb nur mit Wiederholungen. Auswertung und Verlauf behandeln ein trotzdem eingetragenes Gewicht noch wie Widerstand.
-- **Eingaben prüfen:** `setProblem()` prüft jeden Satz beim Abhaken, beim Nachtragen und im Verlauf, `nutProblem()` Nährwerte, `bodyProblem()` Gewicht, Größe und Alter. Ist ein Gewicht mehr als doppelt so hoch wie zuletzt, fragt die App einmal nach. Alte gespeicherte Werte werden nicht nachträglich geändert. `num()` liest „1.250“ als 1250, weil `fmt()` so in die Felder schreibt. Für fremde Daten (Open Food Facts) gilt `numApi()`.
-- **Training abschließen:** Sätze mit Ergebnis, aber ohne Haken (`openSets`) fragt die App vorher ab. Liegt der letzte Haken mehr als 3 Stunden zurück (`isStale`), endet das Training mit diesem Haken. Dauern über 5 Stunden zeigt `minutesOf()` nicht an.
-- **Löschen** im Plan und von abgehakten Sätzen immer mit Nachfrage (`S.ui.confirm`).
-- **Geplant leichter:** Ist diese Woche mehr im Tank geplant als beim Vergleichstraining (Start eines Zyklus) und die geschätzte Kraft höchstens 5 % niedriger, heißt es nicht „Schwächer“.
-- **Übungen auf Zeit:** steigen um 5 Sekunden bis zum oberen Ende des Ziels, ohne Ziel bis 60 Sekunden, danach nicht weiter.
-- **Kalorienziel (`calcGoals`):** nur ab 18, bei BMI unter 18,5 kein Abnehmen, nie unter 1.200 kcal (Frauen) oder 1.500 kcal (Männer). Ab BMI 30 zählt das Gewicht darüber für Eiweiß, Fett und Wasser nur zu einem Viertel. `goalNote()` erklärt dem Nutzer, warum.
-- **Mindestalter:** 16 (`AGE_MIN`), mit eigenem Haken beim Konto und im Datenschutz.
-- **Tippflächen:** mindestens 44 px, Schrift in Eingabefeldern mindestens 16 px, sonst zoomt das iPhone beim Antippen hinein.
-- **Anleitungen:** Jede Übung im Katalog hat eine Anleitung in `guides.js`. Eine neue Übung braucht auch dort einen Eintrag (Kurzform `add(…)`): Aufbau, 3 bis 5 Schritte, je 3 Punkte zum Beachten und Fehler, Atmung. Kurze Sätze, per Du.
-- **Begriffe:** Neue Fachwörter in der App brauchen einen Eintrag in `TERMS`, verlinkt mit `termBtn(id, text)`.
-- **Neue Übung im Katalog:** `n` Name, `g` Gruppe, `t` Hinweis, `a` andere Namen, `e` Gerät (`lh`, `kh`, `gym`, `kg`, `frei`, `hyrox`), `i` Isolation, `m` Erfassungsart, `d` anspruchsvoll (wird Anfängern nie automatisch in den Plan gesetzt, gibt es nichts Leichteres, kommt die Ersatzgruppe aus `SLOT_FALLBACK`). Suche, Alternativen, Belastung und Gewichtsschritte hängen daran. Eine neue Gruppe braucht auch einen Eintrag in `GROUP_LOAD`.
-
-### Quellen zu den Trainingsregeln
-
-Abgeglichen am 20.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die Sicherheit dabei.
-
-| Regel | Beleg | Sicherheit |
-|---|---|---|
-| Sätze pro Muskel und Woche, Helfer zählen halb | ACSM 2026 (10.1249/mss.0000000000003897), Pelland 2026 (10.1007/s40279-025-02344-w) | gut |
-| Höchstens etwa 11 Sätze pro Muskel und Training | 10.1007/s40279-026-02590-6 | mittel |
-| Muskelaufbau nah ans Limit, Kraft nicht nötig | Robinson 2024 (10.1007/s40279-024-02069-2) | mittel |
-| Pausen ab 60 s bei Muskelaufbau, für Kraft länger | Singer 2024 (10.3389/fspor.2024.1429789) | mittel |
-| Mindestens 4 Sätze pro Muskel und Woche (`obThin`) | Iversen 2021 (10.1007/s40279-021-01490-1) | mittel |
-| Deload: weniger Sätze, weniger Gewicht, gleiche Tage und Übungen | Befragung von 246 Sportlern (10.1186/s40798-024-00691-y), Trainer-Konsens (10.1186/s40798-023-00633-0) | Praxis, kaum Versuche |
-| Deload statt ganz freier Woche | Coleman 2024 (PeerJ 16777), eine Studie mit 39 Personen | schwach |
-| Deload kostet keine Muskeln | 10.1038/s41598-026-40612-5, 19 Anfänger, kein Vorteil gefunden | schwach |
-| Mehr Gewicht, sobald 1 bis 2 Wiederholungen über dem Ziel drin sind, 2 bis 10 % | ACSM 2009 (10.1249/mss.0b013e3181915670) | Empfehlung |
-| Steigern bringt mehr Muskeln als gleiches Gewicht | 10.1249/mss.0000000000003968, 55 untrainierte Frauen, 8 Wochen | mittel |
-| Mehr Wiederholungen statt mehr Gewicht geht auch | 10.7717/peerj.14142, 43 Trainierte, 8 Wochen | mittel |
-| Schritt richtet sich nach der letzten Leistung und dem Tank | 10.1016/j.jesf.2025.07.006 (Vorteil), 10.1186/s40798-021-00404-9 (kein klarer Unterschied) | gemischt |
-| Wiederholungen im Tank werden meist unterschätzt, im Schnitt um etwa eine | Halperin 2022 (Sports Medicine 52, 377–390), 12 Studien, 414 Personen | mittel |
-| Wiederholungen zu Prozent der Maximalkraft | 10.1007/s40279-023-01937-7, große Unterschiede zwischen Personen | Schätzung |
-| 1 bis 2 im Tank bringt bei Trainierten ähnlich viel Muskeln wie bis zum Versagen, ermüdet aber weniger | Refalo 2024 (10.1080/02640414.2024.2321021), 18 Personen, 8 Wochen | mittel |
-| Nach 10 Wochen Pause ist der alte Stand schnell wieder da | Halonen 2024, PubMed 39364857, 55 Untrainierte | mittel |
-| Genaue Werte pro Woche, leichterer erster Zyklus, Wochen nach der Pause, Level tiefer nach einem Jahr | keine direkte Studie | Festlegung |
-| 20 % bei klar zu leichtem Gewicht, schwacher Tag zählt nicht, beim schwereren Gewicht bleiben, 3 und 6 Wochen Pause | keine direkte Studie | Festlegung |
-| Laufen: keine Einheit über 10 % weiter als die längste der letzten 30 Tage | 10.1136/bjsports-2024-109380, 5205 Läufer | mittel, Beobachtung |
-| Dehnen: mehr als etwa 4 Minuten pro Muskel und Training bringt nichts extra | Ingram 2025 (Sports Medicine 55, Heft 3), PubMed 39614059 | gut |
-| Mindestens 1.200 und 1.500 kcal ohne ärztliche Begleitung | verbreitete Empfehlung, keine Leitlinie geprüft | Praxis |
-| Ein Viertel des Gewichts über BMI 30, Obergrenze beim Halten | keine direkte Studie | Festlegung |
-
-Feste 6, 7 oder 8 Wochen sind eine Festlegung, keine Vorgabe der Forschung. Üblich sind alle 4 bis 8 Wochen.
+- Das erste Gewicht bleibt leer, die App schätzt nichts.
+- Nur Gewichte vorschlagen, die es gibt (`ladder`), und immer mit `fmt(x, 2)` ausgeben.
+- `dayPreview` (Vorschau) und `buildActiveEx` (Training) müssen dieselben Werte nennen, die Auswertung denselben nächsten Vorschlag.
+- Geplant leichter ist nie ein Rückschritt: Deload, ruhige Wochen, neuer Zyklus, müde Muskeln, Pause.
+- `planrules.js` kennt keinen Zufall. Nach Änderungen alle Kombinationen durchrechnen.
+- Nach Änderungen an `suggestion()` alte und neue Rechnung mit simulierten Verläufen vergleichen.
+- Tage und Wochen über den Kalender rechnen, nie mit festen 24 Stunden.
+- Kein Kalorienziel unter 18, kein Abnehmen bei Untergewicht, in der Schwangerschaft und beim Stillen.
+- Neue Übung heißt auch: Anleitung, Belastung, Geräteangabe und oft ein deutscher Satz dazu.
+- In Texten nur versprechen, was belegt ist, und bei Gesundheitsfragen immer auf Arzt oder Beratungsstelle verweisen.
 
 ## Wichtige Entscheidungen
 
@@ -232,7 +202,8 @@ Feste 6, 7 oder 8 Wochen sind eine Festlegung, keine Vorgabe der Forschung. Übl
 3. Nach persönlichen Daten suchen (`git grep`).
 4. Freigabe einholen, committen, pushen. Commit-Titel: `2.5.1: Kurz, was sich für Nutzer ändert`.
 5. Warten, bis `js/main.js` und `sw.js` live die neuen Werte zeigen. Das dauert meist ein bis zwei Minuten.
-6. Auf dem iPhone die App ganz schließen und neu öffnen. Die Version steht unter „Daten & Backup“.
+6. Auf dem iPhone die App ganz schließen und neu öffnen. Die Version steht unter „Einstellungen und Backup“.
+7. Gibt es Änderungen am Server (`server/*.sql`, `server/functions`), zuerst dort einrichten, dann die App veröffentlichen, dann erst den Schalter in `SERVER` umlegen.
 
 ## Arbeiten an mehreren Rechnern
 
@@ -282,32 +253,42 @@ git config user.email audavo@users.noreply.github.com
 | 2.19.0 | v28 | Eigene Gewichte pro Gerät, Intensität nach Level und für jeden Zyklus einstellbar, mehr Fragen zur Erfahrung im Einstieg, Coach vorbereitet (noch ausgeschaltet) |
 | 2.20.0 | v29 | Über 7.000 Grundlebensmittel aus dem Bundeslebensmittelschlüssel, gemeinsame Produktliste für Barcodes, die Open Food Facts nicht kennt |
 | 2.20.1 | v30 | Vorschläge springen nicht mehr auf ein zu leichtes Gewicht zurück und bleiben bei großen Schritten nicht hängen, klarer Text bei mehr Wiederholungen als im Plan, Gewichte mit zwei Nachkommastellen |
+| 2.21.0 | v31 | Große Prüfung in mehreren Durchgängen: Körpergewicht zählt bei Klimmzügen und Dips mit, neuer Zyklus startet leichter, ein Tipp pro Übung in der Auswertung, bessere Pläne für vier Tage, A/B-Wochen und ohne Geräte, das Ziel wirkt jetzt in jedem Plan, Laufeinstieg mit Minuten, langer Lauf wächst mit, Gewicht beim Tragen und Schlitten, echter Zirkel, alle Hyrox-Stationen, Mobilität mit 14 Übungen, 25 neue Übungen, viele kleine Fehler bei Eingaben und Anzeige |
+| 2.22.0 | v32 | Fast alle Punkte aus der großen Prüfung: Tipp auf die Pausenleiste führt zur aktuellen Übung, Benachrichtigungen vorbereitet (noch ausgeschaltet), klügere Vorschläge bei Ausreißern, Pyramiden und fester Wiederholungszahl, die Gewichte vom Kabelturm gelten für alle Übungen daran, Stillstand wird erkannt, ruhige Wochen und „So lassen“, Pläne mit Rücksicht auf Beschwerden, Alter, Geräte und Termin, mehrere Pläne nebeneinander, Training ohne Plan und andere Sportarten, eigener Plan als Text, Pläne kopieren, Alltagslebensmittel mit Portionen und eigene Gerichte, sicherere Kalorienziele, Abgleich erkennt Gelöschtes, größere Schrift wählbar, Bedienung mit Tastatur und Vorlesefunktion |
 
 ## Offene Punkte
 
 ### Bekannte Grenzen der Vorschläge
 
-- **Stillstand wird nicht erkannt.** Nach mehreren gleichen Einheiten kommt kein anderer Vorschlag.
 - Ohne Tank-Angabe kann die App nur schätzen, wie schwer es war.
 - Sehr große Schritte (je nach Bereich ab etwa 40 bis 65 %, z. B. 2 auf 4 kg) kommen nie von selbst, weil `e1rm` höchstens 30 Wiederholungen zählt. Der Text rät dort zu einem Gewicht dazwischen oder zum Ausprobieren.
+- Bei Stillstand nennt die Auswertung Gründe und Auswege, das Gewicht ändert sie deshalb nicht.
+- Andere Sportarten (`SPORT_LOAD`) und die Erholung nach langen Läufen sind grob geschätzt.
 - Nach Änderungen an `suggestion()` alte und neue Rechnung mit denselben simulierten Verläufen vergleichen, nicht nur Einzelfälle. Dafür die Scripts aus `index.html` in Node mit `vm` laden (`document`, `localStorage` und Uhr nachbauen) und Sportler monatelang machen lassen, was die App sagt: Kraft wächst 0,3 bis 1 % pro Woche, schwankt je Tag um 1,5 bis 3 %, Wiederholungen bis zum Versagen = 26 bis 36 × (Kraft / Gewicht − 1). Zählen, wie oft es zu schwer, viel zu leicht oder ein Hin und Her ist, mit und ohne Tank-Angabe, für leichte und schwere Übungen.
 
 ### Technische Schulden
 
 - Keine automatischen Tests. Am meisten lohnen sie sich für `suggestion()`, `cyclePos()`, `savedSet()` und die Parser in `core.js`.
-- `genPromptFree()` in `training.js` wird nirgends aufgerufen.
-- Verlauf und Vorschläge finden Übungen über den Namen. Wird eine Übung umbenannt, beginnt ihr Verlauf neu.
+- Verlauf und Vorschläge finden Übungen über den Namen. Beim Umbenennen fragt die App, ob die Werte mitkommen (`renameAsk`), im Hintergrund bleibt es aber der Name.
+- `js/training.js` ist mit über 300 KB sehr groß. Lohnend wäre eine Teilung in Pläne, Vorschläge, laufendes Training und Auswertung, am besten zusammen mit Tests.
 
 ### Übungsbilder (Entscheidung offen)
 
-Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die Herkunft ist ungeklärt. wger.de hat Bilder unter CC-BY-SA, passt aber direkt nur zu etwa 23 der 132 Katalog-Übungen, meist ein Bild ohne Start- und Endposition. Für eine kommerzielle App braucht es eine bezahlte Bilddatenbank mit Lizenz oder eigene Zeichnungen. Keine Bilder aus dem Netz einbauen.
+Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die Herkunft ist ungeklärt. wger.de hat Bilder unter CC-BY-SA, passte damals direkt nur zu etwa 23 von 132 Katalog-Übungen (inzwischen sind es 193), meist ein Bild ohne Start- und Endposition. Für eine kommerzielle App braucht es eine bezahlte Bilddatenbank mit Lizenz oder eigene Zeichnungen. Keine Bilder aus dem Netz einbauen.
 
 ### Geplant, zurückgestellt
 
-1. Konten: Das Supabase-Projekt ist eingerichtet (Irland, ohne Bestätigungsmail) und am 20.12.2026 mit zwei Testkonten geprüft. Seit 2.14.0 live, Anmelden auf dem iPhone klappt.
-2. Claude direkt in der App: Der Coach ist gebaut, aber mit `SERVER.chat: false` aus. Es fehlen das Konto bei Anthropic und die Einrichtung auf dem Server.
-3. Rechtliches vor einer größeren Veröffentlichung: Impressum, Datenschutz, Umgang mit Gesundheitsdaten. Auch die Google-Fonts-Einbindung prüfen, sie überträgt die IP-Adresse an Google.
+1. **Benachrichtigungen einschalten:** Der Server ist fertig, es fehlt nur `SERVER.push` auf `true`. Danach die Zustellung auf einem echten iPhone testen (`server/ANLEITUNG.md`, Abschnitt 9).
+2. **Claude direkt in der App:** Der Coach ist gebaut, aber mit `SERVER.chat: false` aus. Es fehlen das Konto bei Anthropic und die Einrichtung auf dem Server.
+3. **Mailversand** für „Passwort vergessen“ und eine neue E-Mail-Adresse (`SERVER.mail`). Bis dahin hilft nur der Betreiber.
+4. **Schriften in die App legen** (Barlow Condensed, Inter), damit keine IP-Adresse an Google geht. Die Datenschutzseite passt sich von selbst an (`FONTS_LOCAL`).
+5. **Rechtliches vor einer größeren Veröffentlichung:** Impressum, Datenschutz, Umgang mit Gesundheitsdaten prüfen lassen.
+6. **Echte Geräte:** Bedienung mit VoiceOver, Kamera und Installation auf verschiedenen iPhones durchgehen.
 
 ### Ideen, nicht entschieden
 
-Aufwärmsätze, Scheibenrechner, Kalorienziel aus dem eingetragenen Körpergewicht, Wochenrückblick mit Hinweis auf Stillstand, Sätze pro Muskel im Vergleich zum eigenen Plan statt zu festen Bereichen.
+- Eigene Zeilen für Aufwärmsätze und ein Scheibenrechner.
+- „Heute wenig Zeit“ und „heute ohne Geräte“: den Tag einmalig kürzen oder umbauen.
+- Rückblick auf den Monat, Punkte in den Kurven zum Antippen.
+- Filter `care` gleich am Anfang von `buildSkeleton` auf die Liste der Sportart beschränken.
+- Anbindung an Uhr und Apple Health, erst mit einer App aus dem App Store möglich.

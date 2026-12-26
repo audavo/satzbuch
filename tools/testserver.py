@@ -3,10 +3,11 @@
   python3 tools/testserver.py            startet auf http://127.0.0.1:8770
 
 In der App (http://localhost:8765) in der Browser-Konsole einschalten und neu laden:
-  localStorage.setItem('satzbuch.testserver', JSON.stringify({url:'http://127.0.0.1:8770', key:'test', operator:'Testbetrieb', mail:true}))
+  localStorage.setItem('satzbuch.testserver', JSON.stringify({url:'http://127.0.0.1:8770', key:'test', operator:'Testbetrieb', mail:true, push:true}))
 
 Einladungscodes: TEST1 bis TEST9. Code aus der "E-Mail": 123456.
 Für den Coach zusätzlich chat:true eintragen. Die Antworten sind fest eingebaut, es wird nichts an Claude geschickt.
+Benachrichtigungen (push:true) merkt sich der Testserver nur, er verschickt keine. {"dump":1} zeigt Geräte und Termine.
 /_test steuert den Server: {"chat":"ok|refusal|cut|error|drop|limit_user|limit_all|not_set_up"}, {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
 """
 import json, re, time, uuid
@@ -14,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 LOCK, DB = Lock(), {}
-def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={})
+def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={}, push={}, push_key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
 reset()
 
 class H(BaseHTTPRequestHandler):
@@ -37,10 +38,12 @@ class H(BaseHTTPRequestHandler):
                 if 'down' in b: DB['down'] = bool(b['down'])
                 if 'confirm' in b: DB['confirm'] = bool(b['confirm'])
                 if 'chat' in b: DB['chat'] = b['chat']
+                if 'push_key' in b: DB['push_key'] = b['push_key']
+                if b.get('push_gone'): DB['push'].clear()
                 if b.get('expire'): DB['access'].clear()
                 if b.get('kill'): DB['access'].clear(); DB['refresh'].clear()
                 if 'state' in b: DB['state'][b['uid']] = {'rev': b['rev'], 'data': b['state']}
-                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last'], 'foods': DB['foods'], 'reports': {k: list(v) for k, v in DB['reports'].items()}} if b.get('dump') else {})
+                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last'], 'foods': DB['foods'], 'reports': {k: list(v) for k, v in DB['reports'].items()}, 'push': DB['push']} if b.get('dump') else {})
             DB['log'].append(self.command + ' ' + p)
             if DB['down']: return self.out(503, {'message': 'down'})
             if self.headers.get('apikey') != 'test': return self.out(401, {'message': 'No API key'})
@@ -96,7 +99,20 @@ class H(BaseHTTPRequestHandler):
                 r = DB['reports'].setdefault(f['ean'], set()); r.add(uid)
                 if len(r) >= 2 or f['added_by'] == uid: f['hidden'] = True
                 return self.out(200, 'ok')
-            if p == '/rest/v1/rpc/delete_me': DB['users'].pop(me['email'], None); DB['state'].pop(uid, None); return self.out(204)
+            if p == '/rest/v1/rpc/push_key': return self.out(200, DB['push_key'])
+            if p == '/rest/v1/rpc/push_save':
+                if not re.match(r'^https://([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com)/', b['p_endpoint']) or not re.match(r'^[\w-]{87}$', b['p_dh']) or not re.match(r'^[\w-]{22}$', b['p_secret']): return self.out(200, 'bad')
+                old = DB['push'].get(b['p_endpoint']); keep = old['jobs'] if old and old['user'] == uid else {}
+                DB['push'][b['p_endpoint']] = {'user': uid, 'tz': b['p_tz'], 'jobs': {**({'pause': keep['pause']} if 'pause' in keep else {}), **{j['kind']: j for j in b['p_list']}}}
+                return self.out(200, 'ok')
+            if p == '/rest/v1/rpc/push_rest':
+                d = DB['push'].get(b['p_endpoint'])
+                if not d or d['user'] != uid: return self.out(200, 'gone')
+                if b['p_sec'] > 0: d['jobs']['pause'] = {'due': time.time() + b['p_sec'], 'title': b.get('p_title', 'Pause vorbei'), 'body': b['p_body']}
+                else: d['jobs'].pop('pause', None)
+                return self.out(200, 'ok')
+            if p == '/rest/v1/rpc/push_off': DB['push'].pop(b['p_endpoint'], None); return self.out(204)
+            if p == '/rest/v1/rpc/delete_me': DB['users'].pop(me['email'], None); DB['state'].pop(uid, None); DB['push'] = {k: v for k, v in DB['push'].items() if v['user'] != uid}; return self.out(204)
             if not chat: return self.out(404, {'message': 'not found'})
         self.chat(*chat) # ohne Sperre, weil die Antwort länger dauert
     def chat(self, uid, b):
