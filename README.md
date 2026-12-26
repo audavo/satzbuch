@@ -19,7 +19,8 @@ Adresse: https://audavo.github.io/satzbuch/
 | `js/body.js`, `js/profile.js` | Gewicht und Umfänge, Profil |
 | `js/home.js`, `js/onboard.js`, `js/begriffe.js` | Startseite, Einstieg für neue Nutzer, Fachwörter einfach erklärt |
 | `js/account.js` | Konto mit E-Mail und Passwort, Abgleich zwischen Geräten, Datenschutzseite |
-| `js/push.js`, `js/chat.js` | Benachrichtigungen und Coach, beide vorbereitet und noch ausgeschaltet |
+| `js/push.js` | Benachrichtigungen aufs Handy |
+| `js/chat.js` | Coach, vorbereitet und noch ausgeschaltet |
 | `js/nav.js`, `js/main.js` | Seitenwechsel, Zurück-Geste, Anzeige, Tipp-Aktionen, Eingaben, Backup, Start |
 | `catalog.js`, `guides.js` | Übungskatalog mit Muskelgruppen, fest eingebaute Anleitungen |
 | `data/` | Lebensmittel: `bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.py`) und `alltag.json` (Alltagsnamen und Portionen) |

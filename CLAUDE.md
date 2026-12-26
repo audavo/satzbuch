@@ -142,7 +142,7 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 ### Benachrichtigungen
 
 - Im Hintergrund schläft eine Web-App, deshalb schickt sie der eigene Server: Die App (`push.js`) meldet Gerät und Termine an, eine Aufgabe in der Datenbank sieht alle zehn Sekunden nach, ob etwas fällig ist, und ruft dann die Edge Function `push` auf, und die schickt verschlüsselt an Apple oder Google. Regeln: `server/schema_push.sql`, Funktion: `server/functions/push/index.ts`, Einrichten: `server/ANLEITUNG.md`, Abschnitt 9.
-- **Aus, solange `SERVER.push` auf `false` steht.** Auf dem Server eingerichtet am 26.12.2026 und dort mit einem Testgerät beim Push-Dienst von Mozilla geprüft: Pausenende und Erinnerung kamen auf die Sekunde und lesbar an, abgemeldete Geräte verschwinden von selbst. Apple nimmt den Ausweis des Servers an (mit erfundener Adresse geprüft). Auf einem echten iPhone fehlt der Test noch.
+- **An seit 2.22.1.** `SERVER.push: false` blendet sie überall aus. Auf dem Server eingerichtet am 26.12.2026 und dort mit einem Testgerät beim Push-Dienst von Mozilla geprüft: Pausenende und Erinnerung kamen auf die Sekunde und lesbar an, abgemeldete Geräte verschwinden von selbst. Apple nimmt den Ausweis des Servers an (mit erfundener Adresse geprüft). Auf einem echten iPhone fehlt der Test noch.
 - Drei Erinnerungen (Training, Wiegen, Essen) mit Tag und Uhrzeit, vorgeschlagen aus dem eigenen Verlauf (`pushGuess`). Heute schon erledigt heißt keine Nachricht. Das Pausenende wird beim Abhaken bestellt und zurückgenommen, wenn die App offen ist.
 - Auf dem iPhone geht das ab iOS 16.4 und nur in der App auf dem Home-Bildschirm. Die Frage nach der Erlaubnis muss direkt aus einem Tipp kommen. Jede Nachricht muss auch etwas anzeigen, sonst entzieht das iPhone die Erlaubnis.
 - Nachrichten sind auf dem Sperrbildschirm zu lesen. Deshalb stehen darin nur der Name des nächsten Trainingstags oder der Übung, nie Gewicht, Körperwerte oder Essen.
@@ -255,6 +255,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.20.1 | v30 | Vorschläge springen nicht mehr auf ein zu leichtes Gewicht zurück und bleiben bei großen Schritten nicht hängen, klarer Text bei mehr Wiederholungen als im Plan, Gewichte mit zwei Nachkommastellen |
 | 2.21.0 | v31 | Große Prüfung in mehreren Durchgängen: Körpergewicht zählt bei Klimmzügen und Dips mit, neuer Zyklus startet leichter, ein Tipp pro Übung in der Auswertung, bessere Pläne für vier Tage, A/B-Wochen und ohne Geräte, das Ziel wirkt jetzt in jedem Plan, Laufeinstieg mit Minuten, langer Lauf wächst mit, Gewicht beim Tragen und Schlitten, echter Zirkel, alle Hyrox-Stationen, Mobilität mit 14 Übungen, 25 neue Übungen, viele kleine Fehler bei Eingaben und Anzeige |
 | 2.22.0 | v32 | Fast alle Punkte aus der großen Prüfung: Tipp auf die Pausenleiste führt zur aktuellen Übung, Benachrichtigungen vorbereitet (noch ausgeschaltet), klügere Vorschläge bei Ausreißern, Pyramiden und fester Wiederholungszahl, die Gewichte vom Kabelturm gelten für alle Übungen daran, Stillstand wird erkannt, ruhige Wochen und „So lassen“, Pläne mit Rücksicht auf Beschwerden, Alter, Geräte und Termin, mehrere Pläne nebeneinander, Training ohne Plan und andere Sportarten, eigener Plan als Text, Pläne kopieren, Alltagslebensmittel mit Portionen und eigene Gerichte, sicherere Kalorienziele, Abgleich erkennt Gelöschtes, größere Schrift wählbar, Bedienung mit Tastatur und Vorlesefunktion |
+| 2.22.1 | v33 | Benachrichtigungen aufs Handy eingeschaltet: Pausenende, Training, Wiegen und Essen |
 
 ## Offene Punkte
 
@@ -278,7 +279,7 @@ Geprüft am 18.12.2026: Die Bilder aus free-exercise-db sind **nicht** frei, die
 
 ### Geplant, zurückgestellt
 
-1. **Benachrichtigungen einschalten:** Der Server ist fertig, es fehlt nur `SERVER.push` auf `true`. Danach die Zustellung auf einem echten iPhone testen (`server/ANLEITUNG.md`, Abschnitt 9).
+1. **Benachrichtigungen auf einem echten iPhone testen** (`server/ANLEITUNG.md`, Abschnitt 9, Schritt 5). Kommt nichts an, zeigen die Logs der Funktion `push` die Antwort von Apple.
 2. **Claude direkt in der App:** Der Coach ist gebaut, aber mit `SERVER.chat: false` aus. Es fehlen das Konto bei Anthropic und die Einrichtung auf dem Server.
 3. **Mailversand** für „Passwort vergessen“ und eine neue E-Mail-Adresse (`SERVER.mail`). Bis dahin hilft nur der Betreiber.
 4. **Schriften in die App legen** (Barlow Condensed, Inter), damit keine IP-Adresse an Google geht. Die Datenschutzseite passt sich von selbst an (`FONTS_LOCAL`).

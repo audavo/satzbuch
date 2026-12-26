@@ -2,7 +2,7 @@
    Each version is cached as one complete set, so old and new files never mix.
    A new version is loaded fresh from the network (bypassing the HTTP cache) and
    the page reloads once when it takes over. */
-const CACHE = 'satzbuch-v32';
+const CACHE = 'satzbuch-v33';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
   'vendor/zxing.min.js', 'data/bls.json', 'data/alltag.json', 'manifest.webmanifest',

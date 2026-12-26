@@ -11,7 +11,7 @@ const SERVER = {
   mail: false, // true, sobald der eigene Mailversand eingerichtet ist („Passwort vergessen“)
   operator: 'JW Media, Jan Krebs', address: 'Steinbeisstraße 12, 73037 Göppingen, Deutschland', contact: 'jan@jw-cc.de', // steht öffentlich auf der Datenschutzseite
   imprint: 'https://jw-cc.de/impressum.html',
-  push: false, // true, sobald die Benachrichtigungen auf dem Server laufen (server/ANLEITUNG.md, Abschnitt „Benachrichtigungen“)
+  push: true, // Benachrichtigungen, laufen auf dem Server (server/ANLEITUNG.md, Abschnitt „Benachrichtigungen“). false blendet sie überall aus
   chat: false // true, sobald der Coach auf dem Server läuft (server/ANLEITUNG.md, Abschnitt „Coach“)
 };
 (function () { // nur beim Entwickeln auf dem eigenen Rechner: Testserver aus satzbuch.testserver
