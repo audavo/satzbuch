@@ -206,7 +206,7 @@ function sharePanel(p) {
 }
 /* Mit dem Teilen-Menü vom Handy, sonst in die Zwischenablage */
 async function sharePlan(p) {
-  const text = planText(p, !!(S.ui.share || {}).kg), done = (m) => { S.ui.flash = m; render(); window.scrollTo(0, 0); };
+  const text = planText(p, !!(S.ui.share || {}).kg), done = (m) => { S.ui.flash = m; render(); pageTo(0); };
   if (navigator.share) try { await navigator.share({ title: p.name, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); done('Plan kopiert. Jetzt kannst du ihn zum Beispiel in WhatsApp einfügen.'); }
   catch (e) { const el = document.querySelector('.share-text'), r = document.createRange(); if (!el) return; r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); say('Kopieren hat nicht geklappt. Der Text ist markiert, kopier ihn von Hand.'); }
@@ -1162,7 +1162,7 @@ function startWorkout(planId, dayId) {
   S.active = { id: uid(), planId: p.id, planName: p.name, dayId: day.id, dayName: day.name, startedAt: Date.now(), cycle: pos.cycle, week: pos.week, deload: !!(r && r.deload), scale: isRir(p) ? 'rir' : 'rpe', tired: rec ? rec.tired : [], exercises: day.exercises.map((ex) => buildActiveEx(ex, p, holdEx(rec, ex.name))) };
   if (pos.easy) S.active.easy = true;
   S.sel = p.id; S.ui.confirm = S.ui.newAsk = S.ui.outEx = null; S.ui.newEx = ''; save(); requestWake();
-  go('training'); window.scrollTo(0, 0);
+  go('training'); pageTo(0);
 }
 function workoutStats(w) {
   let sets = 0, vol = 0, dist = 0, sec = 0;
@@ -2099,7 +2099,7 @@ const FREE_NAME = 'Freies Training';
 function startFree() {
   const p = curPlan(), f = fatigueNow().f;
   S.active = { id: uid(), planId: null, planName: '', dayId: null, dayName: FREE_NAME, free: true, startedAt: Date.now(), cycle: 1, week: null, deload: false, scale: p && !isRir(p) ? 'rpe' : 'rir', tired: Object.keys(f).filter((m) => fatigueState(f[m]) === 'tired'), exercises: [] };
-  S.ui.confirm = S.ui.newAsk = S.ui.outEx = null; S.ui.newEx = ''; save(); requestWake(); go('training'); window.scrollTo(0, 0);
+  S.ui.confirm = S.ui.newAsk = S.ui.outEx = null; S.ui.newEx = ''; save(); requestWake(); go('training'); pageTo(0);
 }
 const freeBtn = '<button class="btn ghost" type="button" data-act="start-free">Etwas anderes trainieren, ohne Plan</button>';
 function viewSession() {

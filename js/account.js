@@ -275,7 +275,7 @@ function accAfter(r, gate, clean) { // clean = gerade alles vom Handy genommen
     obBoot(); if (S.ui.ob) { S.ui.ob.safari = false; S.ui.acc = null; go('start'); return; }
   }
   if (gate) { S.ui.ob = null; S.ui.acc = null; S.ui.flash = `${hello}Du bist angemeldet. Deine Daten sind da.`; go('start'); return; }
-  a.note = `${hello}Du bist angemeldet. Deine Daten sind im Konto gesichert.`; S.ui.confirm = null; window.scrollTo(0, 0); go('konto');
+  a.note = `${hello}Du bist angemeldet. Deine Daten sind im Konto gesichert.`; S.ui.confirm = null; pageTo(0); go('konto');
 }
 async function accSubmit() {
   const a = accForm(), f = a.f; if (a.busy) return;
@@ -350,7 +350,7 @@ function accLeave() { clearTimeout(syncT); chatForget(); claudeDrop(); pushOff()
 function accAct(act, ds) {
   const a = accForm();
   switch (act) {
-    case 'acc-mode': a.session = null; accMode(ds.val); render(); window.scrollTo(0, 0); break;
+    case 'acc-mode': a.session = null; accMode(ds.val); render(); pageTo(0); break;
     case 'acc-show': a.show = !a.show; render(); break;
     case 'acc-sync': a.note = ''; a.error = ''; a.stop = ''; syncNow(); break;
     case 'acc-ask':

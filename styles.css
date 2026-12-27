@@ -1,5 +1,4 @@
 /* Base reset (stand-alone app) */
-html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 body { margin: 0; -webkit-tap-highlight-color: transparent; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
@@ -47,21 +46,26 @@ img { max-width: 100%; }
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { height: 100%; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
 html[data-size="gross"] { font-size: 112.5%; }
 html[data-size="riesig"] { font-size: 125%; }
 body {
   background: var(--bg); color: var(--fg);
   font-family: var(--font-body); font-size: 0.9375rem; line-height: 1.5; overflow-wrap: break-word;
-  padding-bottom: calc(var(--nav-h) + 24px + env(safe-area-inset-bottom, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
 }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+/* Nur #page scrollt, nie das Dokument. Hält das iPhone die Tastatur noch für offen, schiebt es beim Scrollen des Dokuments Kopfzeile und untere Leiste um deren Höhe nach oben */
+body.fest { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
+body.fest > #page { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+#app { min-height: calc(100% + 1px); } /* auch kurze Seiten scrollen selbst, sonst nähme das iPhone wieder das Dokument */
+body:not(.page-free) :is(#page, .sheet-body, .confirm.pop) { overscroll-behavior-y: contain; } /* beim Tippen und Vergrößern darf man weiterschieben, sonst käme man nicht überall hin */
+:is(.appbar, .tabbar, .restbar, .sheet-backdrop, .pop-backdrop) { touch-action: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.quiet.quiet, h1, h2, h3, h4):focus-visible { outline: none; }
-/* Kopfzeile, Pausenleiste und Reiter verdecken nichts, was per Tastatur angewählt wird */
-body:not(.ob-on) #app :is(button, a, input, select, textarea, summary) { scroll-margin: 76px 0 calc(var(--nav-h) + 24px); }
+/* Pausenleiste und Reiter verdecken nichts, was per Tastatur angewählt wird */
+body:not(.ob-on) #app :is(button, a, input, select, textarea, summary) { scroll-margin: 16px 0 calc(var(--nav-h) + 24px); }
 body.train-on:not(.ob-on) #app :is(button, a, input, select, textarea, summary) { scroll-margin-bottom: calc(var(--nav-h) + 104px); }
 h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: 0.005em; }
 h1 { font-size: 1.75rem; }
@@ -80,12 +84,7 @@ p { margin: 0; }
 }
 
 /* Header */
-.appbar {
-  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
-}
+.appbar { flex: none; border-bottom: 1px solid var(--line); cursor: pointer; } /* ein Tipp führt nach oben */
 .appbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 7px; }
 .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; letter-spacing: 0.02em; display: flex; align-items: center; gap: 8px; }
 .brand-mark { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 7px; background: var(--fg); color: var(--bg); }
@@ -95,7 +94,7 @@ p { margin: 0; }
 .sync[data-s="error"] i { background: var(--bad); }
 .sync[data-s="local"] i { background: var(--warn); }
 
-main.wrap { padding-block: 14px 8px; display: flex; flex-direction: column; gap: 14px; }
+main.wrap { padding-block: 14px calc(var(--nav-h) + 32px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
 
 /* Bottom navigation */
 .tabbar {
@@ -143,7 +142,7 @@ main.wrap { padding-block: 14px 8px; display: flex; flex-direction: column; gap:
 .restbar.hold.go .restbar-inner { background: var(--good); color: var(--good-fg); }
 .restbar.hold.go .restbar-fill { background: var(--good-fg); }
 .ac-on .restbar { visibility: hidden; }
-body.train-on { padding-bottom: calc(var(--nav-h) + 104px + env(safe-area-inset-bottom, 0px)); }
+body.train-on main.wrap { padding-bottom: calc(var(--nav-h) + 112px + env(safe-area-inset-bottom, 0px)); }
 .restbar .rest-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 0; margin: -8px 0 -8px -12px; padding: 8px 0 8px 12px; text-align: left; white-space: normal; font-weight: 400; }
 .restbar button { background: transparent; color: inherit; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: var(--r-sm); min-height: 44px; padding: 6px 10px; white-space: nowrap; font-size: 0.82rem; font-weight: 600; }
 
@@ -396,7 +395,6 @@ legend { font-weight: 600; font-size: 0.95rem; padding: 0; margin-bottom: 8px; }
 .info-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--muted); font: italic 700 12px/1 Georgia, "Times New Roman", serif; vertical-align: 3px; margin-left: 7px; padding: 0; flex: none; }
 .info-btn:hover { color: var(--accent-text); border-color: var(--accent); }
 h3 .info-btn { vertical-align: 4px; }
-body.sheet-open { overflow: hidden; }
 .sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); }
 .sheet-card { position: relative; background: var(--surface); width: 100%; max-width: 640px; max-height: 88vh; max-height: 88dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgb(0 0 0 / 0.25); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -935,12 +933,12 @@ html[data-size] :is(.ex-name, .ex-word, .row-link strong, .ed-main strong, .tile
 .body-prof h4 { margin: 6px 0 -2px; }
 
 /* Einstieg */
-body.ob-on { padding-bottom: 0; }
+body.ob-on { padding-bottom: env(safe-area-inset-bottom, 0px); }
 body.ob-on :is(.appbar, .tabbar, .restbar) { display: none; }
 body.ob-on main.wrap { padding-block: 0; }
 body.gate-on :is(.tabbar, #head-me) { display: none; }
 .ob { min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; }
-.ob-top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; min-height: 58px; padding-block: 7px; background: var(--bg); display: flex; align-items: center; gap: 14px; }
+.ob-top { position: sticky; top: 0; z-index: 5; min-height: 58px; padding-block: 7px; background: var(--bg); display: flex; align-items: center; gap: 14px; }
 .ob-top .icon-btn { width: 44px; height: 44px; border-radius: 50%; border-color: var(--card-line); background: var(--surface); color: var(--fg); flex: none; }
 .ob-top .link { min-height: 44px; flex: none; } .ob-top .grow { flex: 1; }
 .ob-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
@@ -1107,11 +1105,10 @@ html[data-size="riesig"] .mail-row { flex-wrap: wrap; }
   .restbar .rest-go { margin-block: -3px; padding-block: 3px; }
   .rest-label > b { -webkit-line-clamp: 1; }
   .rest-time { font-size: 1.4rem; }
-  body.train-on { padding-bottom: calc(var(--nav-h) + 74px + env(safe-area-inset-bottom, 0px)); }
+  body.train-on:not(.ob-on) main.wrap { padding-bottom: calc(var(--nav-h) + 82px + env(safe-area-inset-bottom, 0px)); }
 }
-.savewarn { position: sticky; top: calc(59px + env(safe-area-inset-top, 0px)); z-index: 8; background: var(--signal); color: var(--signal-fg); padding: 10px 0; font-size: 0.9rem; }
+.savewarn { flex: none; background: var(--signal); color: var(--signal-fg); padding: 10px 0; font-size: 0.9rem; }
 .savewarn p { margin: 0 0 8px; }
-body.ob-on .savewarn { top: 0; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
 .savewarn .btn { background: transparent; color: inherit; border-color: currentColor; }
 .stale-note { border-color: var(--signal); }
 

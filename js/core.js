@@ -404,7 +404,7 @@ function parseLoose(t) {
 }
 /* Fenster über der Seite, das oberste zuletzt */
 const SHEETS = ['#sheet', '#datasheet', '#entrysheet', '#termsheet', '#bridge', '#scanner'];
-function syncSheetLock() { const top = SHEETS.map((s) => $(s)).filter((el) => el && !el.hidden).pop() || null; document.body.classList.toggle('sheet-open', !!top); sheetFocus(top); }
+function syncSheetLock() { sheetFocus(SHEETS.map((s) => $(s)).filter((el) => el && !el.hidden).pop() || null); }
 function sheetHead(eyebrow, title, closeAct, id) {
   return `<div class="sheet-head"><div><p class="eyebrow">${eyebrow}</p><h2 id="${id}">${title}</h2></div>
     <button class="icon-btn" type="button" data-act="${closeAct}" aria-label="Schließen" id="${id}-close">${ICON.x}</button></div>`;

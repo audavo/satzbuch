@@ -37,7 +37,7 @@ Damit auch die Übungsbilder da sind, eine Ebene höher starten, sodass `satzbuc
 - **Automatische Tests gibt es nicht.** Änderungen im Browser durchspielen und die Konsole auf Fehler prüfen. Alle Funktionen und `S` sind global, man kann sie dort direkt aufrufen, z. B. `suggestion(curPlan().days[0].exercises[0], curPlan())`.
 - **Bei Umbenennen oder Löschen von Dateien** den Umstieg testen: erst die alte Version laden, dann die neue.
 - **Bei Änderungen an gespeicherten Daten** mit einem alten Datenstand testen: Backup aus der letzten Live-Version laden, alle Seiten und ein paar Auswertungen ansehen, ein laufendes Training fortsetzen.
-- **Breite prüfen:** 375 und 320 px, dazu die Schriftgrößen „Groß“ und „Sehr groß“ (`setSize`). Nichts darf breiter als der Bildschirm werden, und kein kurzes Wort darf mitten im Wort umbrechen.
+- **Breite prüfen:** 375 und 320 px, dazu die Schriftgrößen „Groß“ und „Sehr groß“ (`setSize`). Nichts darf breiter als der Bildschirm werden (messen an `pageEl.scrollWidth`), und kein kurzes Wort darf mitten im Wort umbrechen.
 
 ## Architektur
 
@@ -66,7 +66,7 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/chat.js` | Coach: Fragen an Claude über den eigenen Server (`chatAsk`), Zusammenfassung der Daten (`chatContext`), Zustimmung, Verlauf. Sichtbar nur mit `SERVER.chat` |
 | `js/begriffe.js` | Fachwörter einfach erklärt (`TERMS`, Blatt `#termsheet`, Seite „Begriffe“), Hilfe im ersten Training, Nachfrage bei leerem Gewicht, Rückmeldung per E-Mail |
 | `js/home.js` | Startseite „Heute“ (`viewStart`), Titelzeile (`PAGES`, `renderHead`), Ringe, Kacheln, welcher Plan dran ist (`duePlan`) |
-| `js/nav.js` | Seitenwechsel und Verlauf für die Zurück-Geste, liegen gelassene Formulare, Weg zurück zur laufenden Übung, Schutz vor doppelten Tipps, Tastatur und Vorlesefunktion |
+| `js/nav.js` | Scrollen (`pageTo`, `pageSee`), Seitenwechsel und Verlauf für die Zurück-Geste, liegen gelassene Formulare, Weg zurück zur laufenden Übung, Schutz vor doppelten Tipps, Tastatur und Vorlesefunktion |
 | `js/push.js` | Benachrichtigungen aufs Handy: Einstellungen, Aufträge an den Server. Sichtbar nur mit `SERVER.push` |
 | `js/main.js` | `render()`, Pausenleiste, alle Klicks und Eingaben, Backup, Start (`boot`) |
 
@@ -82,6 +82,7 @@ Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.
 - **Keine Befehle im HTML:** Die Content-Security-Policy im Kopf von `index.html` lässt nur Dateien aus der App laufen. Ein `onclick=` oder ein `<script>` mit Inhalt tut deshalb nichts. Eine neue fremde Adresse (Server, Schrift, Bild) muss dort eingetragen sein.
 - Nach Datenänderungen `save()` und dann `render()` aufrufen.
 - **Navigation (`nav.js`):** `go(view)` wechselt die Seite und schreibt einen Eintrag in den Verlauf des Browsers. Der Pfeil oben (`goBack`) und die Wischgeste gehen denselben Weg. Über einem offenen Fenster liegt ein Platzhalter (`g`), damit „Zurück“ zuerst das Fenster schließt. Unten gibt es vier Bereiche: Start, Training, Ernährung, Fortschritt. Alles andere sind Unterseiten mit Zurück-Knopf.
+- **Scrollen (`nav.js`):** Es scrollt nur der Kasten `#page`, nie das Dokument. Kopfzeile, Hinweise und untere Leiste liegen daneben. Deshalb nie `window.scrollTo`, sondern `pageTo(y)` oder `pageSee(element)`, und die Stelle steht in `pageEl.scrollTop`. Klebende Teile in den Seiten (`.start-bar`, `.ob-foot`) richten sich nach `#page`, ein Innenabstand am Kasten selbst würde sie verschieben. Ein Tipp auf die Kopfzeile oder auf den aktiven Bereich führt nach oben, weil der Tipp auf die Uhr das bei einem Kasten nicht mehr kann.
 - **Neue Ansicht = zwei Einträge:** `VIEWS` in `main.js` und `PAGES` in `home.js` (Titel, zugehöriger Bereich `nav`, bei Unterseiten `up`). Ist sie ohne Anmeldung erreichbar, dazu `GATE_VIEWS` in `account.js`. Der Titel steht in der Titelzeile als `<h1>`, in den Ansichten selbst also nur `<h2>` und `<h3>`. `go()` merkt sich in `S.ui.back`, woher man kam, `backTarget()` führt dorthin zurück.
 - **Neues Formular in `S.ui`:** in `FORMS` (`nav.js`) eintragen, dann bleibt es beim kurzen Seitenwechsel liegen und kommt zurück. Dazu in `syncHeld()` (`account.js`), damit der Abgleich wartet, und seine CSS-Klasse in `PANELS` (`nav.js`), damit die Auswahl der Tastatur stimmt.
 - **Doppelte Tipps:** Nach einem Wechsel liegt unter dem Finger etwas anderes. `aroundTap` und `lockTaps` lassen einen zweiten schnellen Tipp kurz nicht zählen.
@@ -183,6 +184,7 @@ Jede Version wird als ein vollständiger Satz Dateien mit `cache: 'reload'` gela
 ### iPhone und fremde Dienste
 
 - **Pausenton:** iOS erlaubt Ton erst nach einem Tippen, darum `ensureAudio()` bei einer Tipp-Aktion aufrufen. Während des Trainings hält `requestWake()` den Bildschirm an. iOS gibt die Sperre bei jedem App-Wechsel frei, deshalb wird sie bei der Rückkehr und bei jedem Satz neu angefordert. Vibration gibt es in Safari nicht, deshalb zeigt die Pausenleiste das Ende zusätzlich in Amber (`restT.over`, 8 Sekunden sichtbar).
+- **Tastatur und Leiste:** Das iPhone hält die Tastatur manchmal noch für offen, auch die einer anderen App. Beim Scrollen des Dokuments rutscht dann alles mit `position: fixed` oder `sticky` um eine Tastaturhöhe nach oben, bis die App neu gestartet wird (gesehen am 27.12.2026, ähnlich WebKit 297779). Darum scrollt das Dokument nicht mehr. Beim Tippen schiebt das iPhone es weiter selbst über die Tastatur, `pageHome()` holt es danach zurück. Die Höhe der App nie aus `visualViewport.height` nehmen, der Wert ist in diesem Zustand falsch.
 - **Formulare:** Datumsfelder brauchen in Safari `appearance: none`, sonst ragen sie aus der Spalte. `.field` ist eine Spalte, Beschriftung und Einheit deshalb zusammen in ein `<span>`. Desktop-Browser zeigen den Datumsfehler nicht.
 - **Kamera** gibt es nur über HTTPS oder `localhost`. Klappt der Live-Scanner nicht, bleiben Foto und Nummer eintippen.
 - **Lebensmittel suchen:** Beim Tippen erscheinen sofort eigene Produkte, Alltagsnamen mit üblichen Portionen (`data/alltag.json`) und Grundlebensmittel aus dem BLS (7.140 Stück, liegt in der App, wird erst bei der ersten Suche geladen). „In der Datenbank suchen“ fragt dann die gemeinsame Produktliste und Open Food Facts. Der BLS nennt manches anders als im Alltag, solche Wörter stehen in `BLS_SYN`. Fehlt ein Alltagswort, kommt es nach `alltag.json`: `n` Name, `a` andere Wörter, `c` BLS-Nummer oder `v` eigene Werte, `u` Einheit, `p` Portionen. Die Quelle des BLS (Max Rubner-Institut, CC BY 4.0) muss in der App sichtbar bleiben.
@@ -281,6 +283,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.22.1 | v33 | Benachrichtigungen aufs Handy eingeschaltet: Pausenende, Training, Wiegen und Essen |
 | 2.23.0 | v34 | Zu jeder Übung ein eigenes Video, die Farbe der Muskeln ist wählbar (Blau oder Rot). Hilfsband bei Klimmzügen und Dips richtig verstanden, egal wie die Übung heißt. Schutz vor Datenverlust: kaputter oder leerer Speicher löscht nie das Konto, der Server hebt die letzten fünf Stände auf. Backup und Konto werden beim Laden geprüft. Kein Kalorienziel und kein Hyrox-Plan in der Schwangerschaft, Kalorien werden nie zu weit gesenkt, klare Meldungen beim Teilen von Produkten. Die Auswertung begründet den nächsten Vorschlag aus Sicht von heute (`laterWhy`) |
 | 2.23.1 | v35 | Das allererste Öffnen geht schneller: Alle Skripte laden gleichzeitig (`defer`) |
+| 2.23.2 | v36 | Kopfzeile und untere Leiste bleiben beim Scrollen immer an ihrem Platz: Es scrollt nur noch der Kasten dazwischen, nicht mehr das Dokument. Ein Tipp auf die Kopfzeile führt nach oben |
 
 ## Offene Punkte
 

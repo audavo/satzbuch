@@ -1,5 +1,27 @@
-/* Satzbuch nav: Seitenwechsel, Zurück-Geste, liegen gelassene Formulare, der Weg zurück zur laufenden Übung, der Schutz vor doppelten Tipps und die Bedienung mit Tastatur und Vorlesefunktion. */
+/* Satzbuch nav: Scrollen, Seitenwechsel, Zurück-Geste, liegen gelassene Formulare, der Weg zurück zur laufenden Übung, der Schutz vor doppelten Tipps und die Bedienung mit Tastatur und Vorlesefunktion. */
 'use strict';
+
+/* ---------- Scrollen ---------- */
+/* Es scrollt nur der Kasten #page zwischen Kopfzeile und unterer Leiste, nie das Dokument. Sonst rutscht die Leiste ins Bild, wenn das iPhone die Tastatur noch für offen hält */
+const pageEl = $('#page') || document.scrollingElement;
+function pageTo(y, smooth) { if (smooth && !calmMotion()) pageEl.scrollTo({ top: y, behavior: 'smooth' }); else pageEl.scrollTop = y; }
+const pageOff = (el) => el.getBoundingClientRect().top - pageEl.getBoundingClientRect().top; // Abstand zur Kopfzeile
+function pageSee(el, smooth) { pageTo(pageEl.scrollTop + pageOff(el) - 13, smooth); } // holt el direkt unter die Kopfzeile
+/* Beim Tippen schiebt das iPhone das ganze Dokument über die Tastatur, und mit zwei Fingern lässt es sich vergrößern. Sonst gehört es immer an seinen Platz, das vergisst das iPhone manchmal */
+const pageFree = () => FIELD.test((document.activeElement || document.body).tagName) || ((window.visualViewport || {}).scale || 1) > 1.01;
+let homeT = 0;
+function pageHome() {
+  document.body.classList.toggle('page-free', pageFree()); clearTimeout(homeT);
+  homeT = setTimeout(() => { if (!pageFree() && (window.visualViewport ? window.visualViewport.pageTop : window.scrollY) > 0.5) window.scrollTo(0, 0); }, 350);
+}
+['focusin', 'focusout', 'visibilitychange'].forEach((t) => document.addEventListener(t, pageHome)); window.addEventListener('scroll', pageHome);
+if (window.visualViewport) ['resize', 'scroll'].forEach((t) => window.visualViewport.addEventListener(t, pageHome));
+/* Tastatur: Pfeile, Bild auf und ab blättern auch dann, wenn die Auswahl gerade in der Kopfzeile oder der Leiste steht */
+document.addEventListener('keydown', (ev) => {
+  const a = document.activeElement || document.body, h = pageEl.clientHeight * 0.9, by = { ArrowDown: 60, ArrowUp: -60, PageDown: h, PageUp: -h, ' ': ev.shiftKey ? -h : h, Home: -1e6, End: 1e6 }[ev.key];
+  if (!by || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || sheetNow || pageEl.contains(a) || FIELD.test(a.tagName) || (ev.key === ' ' && a.matches(FOCUSABLE))) return;
+  ev.preventDefault(); pageTo(pageEl.scrollTop + by);
+});
 
 /* ---------- Angefangene Formulare ---------- */
 /* Sie gehören zu ihrer Seite. Wer kurz woandershin geht, findet sie beim Zurückkommen wieder. Den Abgleich mit dem Konto halten sie dort nicht auf */
@@ -11,7 +33,7 @@ function parkForms(view) {
   if (na && na.step === 'busy') { na.step = na.back || 'menu'; na.ctl = null; na.error = null; }
   if (nutIdle(na)) S.ui.nutAdd = null; // alles eingetragen, da ist nichts angefangen
   FORMS.forEach((k) => { if (S.ui[k]) ui[k] = S.ui[k]; S.ui[k] = null; });
-  parked[view] = { at: Date.now(), y: window.scrollY, ui };
+  parked[view] = { at: Date.now(), y: pageEl.scrollTop, ui };
 }
 /* Holt die Formulare einer Seite zurück und sagt, wohin gescrollt wird */
 function takeForms(view, back) {
@@ -39,7 +61,7 @@ function show(view, back) {
   S.view = view;
   ['confirm', 'undoFood', 'exs', 'entry', 'skipped', 'trainDay', 'push'].forEach((k) => { S.ui[k] = null; });
   const y = takeForms(view, back);
-  render(); window.scrollTo(0, y);
+  render(); pageTo(y);
   if (!seen(curEl())) focusTop(); // der Knopf hierher ist weg: mit der Überschrift der neuen Seite weitermachen
 }
 function go(view) {
@@ -95,7 +117,7 @@ function goCurrentEx() {
   go('training');
   toCurrentEx(here);
 }
-function toCurrentEx(smooth) { const el = document.querySelector('.ex-card.current'); if (!el) return; window.scrollBy({ top: el.getBoundingClientRect().top - 72, behavior: smooth ? 'smooth' : 'auto' }); focusTo(el.querySelector('h3')); }
+function toCurrentEx(smooth) { const el = document.querySelector('.ex-card.current'); if (!el) return; pageSee(el, smooth); focusTo(el.querySelector('h3')); }
 
 /* ---------- Doppelte Tipps ---------- */
 /* Nach einem Wechsel liegt unter dem Finger etwas anderes als eben. Ein schneller zweiter Tipp trifft dann den falschen Knopf und zählt deshalb kurz nicht */

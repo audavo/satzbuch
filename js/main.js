@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.23.1';
+const APP_VERSION = '2.23.2';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, mitteilungen: viewPush, datenschutz: viewPrivacy, quellen: viewSources, installieren: viewInstall };
 /* Lässt sich mit den Daten jede Seite bauen? Nur zur Probe nach dem Laden eines Backups, angezeigt wird nichts */
 function viewsOk() {
@@ -170,7 +170,7 @@ function showErr(sel) { const el = document.querySelector(sel); if (!el) return;
 /* Nachfrage „Stimmt das?“ mit dem Knopf, der trotzdem speichert. Ändert jemand den Wert, verschwindet sie */
 const askBox = (t, act, label) => (t ? `<div class="w-ask" role="alert"><p>${esc(t)}</p><button class="btn" type="button" data-act="${act}" data-yes="1">${label || 'Ja, stimmt'}</button></div>` : '');
 function askGone(o, box) { if (!o || !(o.ask || o.error)) return; const had = o.ask; o.ask = null; const q = had && document.querySelector(`${box} .w-ask`); if (q) q.remove(); }
-function scrollToOpen(sel) { requestAnimationFrame(() => { const el = document.querySelector(sel); if (!el) return; const top = el.getBoundingClientRect().top; if (top < 70 || top > window.innerHeight * 0.6) window.scrollBy({ top: top - 72, behavior: 'smooth' }); }); }
+function scrollToOpen(sel) { requestAnimationFrame(() => { const el = document.querySelector(sel); if (!el) return; const top = pageOff(el); if (top < 11 || top > pageEl.clientHeight * 0.57) pageSee(el, true); }); }
 const calmMotion = () => !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- clicks ---------- */
 document.addEventListener('click', (ev) => aroundTap(() => onTap(ev), ev));
@@ -179,7 +179,7 @@ function onTap(ev) {
   flushField();
   if (nav) { // zweiter Tipp auf denselben Reiter: nach oben
     const same = nav.dataset.nav === S.view; if (nav.dataset.nav === 'ernaehrung') nutToday();
-    go(nav.dataset.nav); if (same) window.scrollTo({ top: 0, behavior: calmMotion() ? 'auto' : 'smooth' }); return;
+    go(nav.dataset.nav); if (same) pageTo(0, true); return;
   }
   const b = ev.target.closest('[data-act]');
   if (!b || b.disabled) return;
@@ -194,6 +194,7 @@ function onTap(ev) {
     case 'swap-back': swapBack(); save(); render(); break;
     case 'mail-copy': navigator.clipboard.writeText(SERVER.contact).then(() => say('Adresse kopiert.'), () => say('Kopieren hat nicht geklappt. Halt die Adresse gedrückt, dann kannst du sie kopieren.')); break;
     case 'back': goBack(); break;
+    case 'page-top': pageTo(0, true); break;
     case 'nut-open': nutToday(); S.ui.nutView = 'tag'; go('ernaehrung'); break;
     case 'day-sel': S.ui.trainDay = ds.id; render(); { const c = document.querySelector('.day-chips [aria-pressed="true"]'); focusTo(c); } break;
     case 'quick-scan': stopLiveScan(); nutOpen(ds.meal); startLiveScan(); break;
@@ -223,9 +224,9 @@ function onTap(ev) {
     }
     case 'gen-keep': if (S.gen) { S.gen.keep = ds.val === '1'; render(); } break;
     /* Abgelegte Pläne */
-    case 'plan-off': if (p) { p.off = Date.now(); S.ui.flash = `„${p.name}“ ist abgelegt.`; S.ui.edit = false; S.ui.confirm = null; S.ui.planPick = null; S.sel = (activePlans()[0] || { id: null }).id; pickPlan(); save(); render(); window.scrollTo(0, 0); } break;
+    case 'plan-off': if (p) { p.off = Date.now(); S.ui.flash = `„${p.name}“ ist abgelegt.`; S.ui.edit = false; S.ui.confirm = null; S.ui.planPick = null; S.sel = (activePlans()[0] || { id: null }).id; pickPlan(); save(); render(); pageTo(0); } break;
     case 'off-list': S.ui.offOpen = !S.ui.offOpen; S.ui.confirm = null; render(); break;
-    case 'plan-on': { const q = planById(ds.plan); if (!q) break; delete q.off; S.sel = q.id; S.ui.planPick = { id: q.id, day: dayKey(Date.now()) }; S.ui.flash = `„${q.name}“ ist wieder da.`; save(); render(); window.scrollTo(0, 0); break; }
+    case 'plan-on': { const q = planById(ds.plan); if (!q) break; delete q.off; S.sel = q.id; S.ui.planPick = { id: q.id, day: dayKey(Date.now()) }; S.ui.flash = `„${q.name}“ ist wieder da.`; save(); render(); pageTo(0); break; }
     case 'off-del-ask': S.ui.confirm = { kind: 'off-del', id: ds.plan }; render(); break;
     case 'off-del': S.plans = S.plans.filter((x) => x.id !== ds.plan || !x.off); S.ui.confirm = null; save(); render(); break;
     case 'half': { const h = S.ui.half, w = h && S.workouts.find((x) => x.id === h.id); S.ui.half = null; if (w && ds.val === '1') { w.again = true; S.ui.flash = `Alles klar, „${w.dayName}“ kommt noch einmal dran.`; pickPlan(); save(); } render(); break; }
@@ -236,7 +237,7 @@ function onTap(ev) {
       if (v) q.flat = v; else { delete q.flat; if (!q.rir && !q.repeat) withCycle(q, q.type); setPlanWeek(q, 1, 1); }
       if (!g) save(); render(); break;
     }
-    case 'calm-set': { const q = planById(ds.plan); if (!q) break; startEasy(q, Math.min(4, Math.max(1, +ds.val || 1))); gapDone(q); S.ui.moved = null; save(); render(); window.scrollTo(0, 0); break; }
+    case 'calm-set': { const q = planById(ds.plan); if (!q) break; startEasy(q, Math.min(4, Math.max(1, +ds.val || 1))); gapDone(q); S.ui.moved = null; save(); render(); pageTo(0); break; }
     case 'calm-off': { const q = planById(ds.plan); if (!q) break; endEasy(q); gapDone(q); save(); render(); break; }
     case 'share-open': if (p) { S.ui.share = { id: p.id, kg: false }; render(); scrollToOpen('.share'); } break;
     case 'share-close': S.ui.share = null; render(); break;
@@ -250,12 +251,12 @@ function onTap(ev) {
       if (!p) break; const np = clone(p); ['startDate', 'off', 'easy', 'skip', 'dl', 'cycAck', 'gapAck', 'gapAt', 'few'].forEach((k) => { delete np[k]; });
       if (S.workouts.some((w) => w.planId === p.id)) delete np.calm; // die ruhigen Wochen zum Einstieg sind schon vorbei
       Object.assign(np, { id: uid(), createdAt: Date.now(), name: /\(Kopie\)( \d+)?$/.test(p.name) ? p.name : `${p.name} (Kopie)` }); np.days.forEach((d) => { d.id = uid(); d.exercises.forEach((x) => { x.id = uid(); }); });
-      addPlan(np); S.ui.editDay = S.ui.editEx = S.ui.exPick = null; S.ui.flash = `Das ist jetzt „${np.name}“. Beide Pläne laufen nebeneinander. Wechseln kannst du oben, und den alten kannst du ablegen.`; render(); window.scrollTo(0, 0); break;
+      addPlan(np); S.ui.editDay = S.ui.editEx = S.ui.exPick = null; S.ui.flash = `Das ist jetzt „${np.name}“. Beide Pläne laufen nebeneinander. Wechseln kannst du oben, und den alten kannst du ablegen.`; render(); pageTo(0); break;
     }
     case 'plan-sel': S.sel = ds.id; S.ui.planPick = { id: ds.id, day: dayKey(Date.now()) }; S.ui.edit = false; S.ui.confirm = null; save(); render(); break;
-    case 'start-day': if (S.active) { S.ui.flash = 'Hier läuft noch ein Training. Schließ es zuerst ab oder verwirf es.'; go('training'); window.scrollTo(0, 0); break; } S.ui.skipped = S.ui.moved = null; S.ui.trainDay = null; startWorkout(ds.plan, ds.day); break;
+    case 'start-day': if (S.active) { S.ui.flash = 'Hier läuft noch ein Training. Schließ es zuerst ab oder verwirf es.'; go('training'); pageTo(0); break; } S.ui.skipped = S.ui.moved = null; S.ui.trainDay = null; startWorkout(ds.plan, ds.day); break;
     case 'week-open': S.ui.openHist = ds.id; S.ui.hed = null; delete parked.verlauf; go('verlauf'); scrollToOpen('.hist-head[aria-expanded="true"]'); break;
-    case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); S.ui.trainDay = null; save(); render(); window.scrollTo(0, 0); break; }
+    case 'skip-day': { const p = planById(ds.plan); if (!p) break; skipDay(p, ds.day); S.ui.trainDay = null; save(); render(); pageTo(0); break; }
     case 'skip-undo': undoSkip(); S.ui.trainDay = null; save(); render(); break;
     case 'body-new': bodyOpen(null); render(); scrollToOpen('.body-form'); break;
     case 'body-edit': bodyOpen(ds.id); render(); scrollToOpen('.body-form'); break;
@@ -264,29 +265,29 @@ function onTap(ev) {
     case 'body-save': if (bodySave(ds.yes === '1')) { S.ui.flash = 'Messung gespeichert.'; guardGoal(); save(); } render(); if (S.ui.bodyEdit) showErr('.body-form .err, .body-form .w-ask'); break;
     case 'body-del-ask': S.ui.confirm = { kind: 'body-del' }; render(); break;
     case 'body-del': S.ui.confirm = null; bodyDelete(ds.id); save(); render(); break;
-    case 'week-undo': undoWeek(); save(); render(); window.scrollTo(0, 0); break;
+    case 'week-undo': undoWeek(); save(); render(); pageTo(0); break;
     case 'deload-now': {
       const p = planById(ds.plan), e = p && earlyDeload(p); if (!e) break;
-      keepWeek(p); setPlanWeek(p, e.cycle, e.week); p.dl = e.cycle; gapDone(p); S.ui.moved.text = 'Ab heute ist Deload. Diese Woche trainierst du leichter, danach geht es normal weiter.'; save(); go('training'); window.scrollTo(0, 0); break;
+      keepWeek(p); setPlanWeek(p, e.cycle, e.week); p.dl = e.cycle; gapDone(p); S.ui.moved.text = 'Ab heute ist Deload. Diese Woche trainierst du leichter, danach geht es normal weiter.'; save(); go('training'); pageTo(0); break;
     }
     case 'deload-skip': {
       const p = planById(ds.plan), a = p && posAfterDeload(p); if (!a) break;
-      keepWeek(p); setPlanWeek(p, a.cycle, a.week); gapDone(p); S.ui.moved.text = `Deload ausgelassen.${planOver(p) ? '' : ` Weiter geht es mit ${cyclePos(p).cycle > 1 ? `Zyklus ${cyclePos(p).cycle}, ` : ''}Woche ${planWeek(p)}.`}`; save(); render(); window.scrollTo(0, 0); break;
+      keepWeek(p); setPlanWeek(p, a.cycle, a.week); gapDone(p); S.ui.moved.text = `Deload ausgelassen.${planOver(p) ? '' : ` Weiter geht es mit ${cyclePos(p).cycle > 1 ? `Zyklus ${cyclePos(p).cycle}, ` : ''}Woche ${planWeek(p)}.`}`; save(); render(); pageTo(0); break;
     }
     case 'gap-week': {
       const p = planById(ds.plan); if (!p) break;
       keepWeek(p); setPlanWeek(p, +ds.cycle || 1, +ds.week || 1); gapDone(p);
-      S.ui.moved.text = `Diese Woche ist jetzt ${cyclePos(p).cycle > 1 || p.repeat ? `${cycWord(p)} ${cyclePos(p).cycle}, ` : ''}Woche ${planWeek(p)}.`; save(); render(); window.scrollTo(0, 0); break;
+      S.ui.moved.text = `Diese Woche ist jetzt ${cyclePos(p).cycle > 1 || p.repeat ? `${cycWord(p)} ${cyclePos(p).cycle}, ` : ''}Woche ${planWeek(p)}.`; save(); render(); pageTo(0); break;
     }
     case 'plan-repeat': {
       const p = planById(ds.plan); if (!p) break;
       p.repeat = true; setPlanWeek(p, 2, 1); gapDone(p);
-      S.ui.flash = `Weiter geht es mit ${cycWord(p)} 2, Woche 1.`; save(); render(); window.scrollTo(0, 0); break;
+      S.ui.flash = `Weiter geht es mit ${cycWord(p)} 2, Woche 1.`; save(); render(); pageTo(0); break;
     }
     case 'cyc-sel': S.ui.cycSel = ds.val; render(); break;
     case 'cyc-len': { const p = curPlan(); if (!p || (+ds.val < 0 && +ds.c === cyclePos(p).cycle && cycleVals(p, +ds.c).length <= planWeek(p))) break; cycleLen(p, +ds.c || 1, +ds.val); save(); render(); break; }
     case 'cyc-preset': { const p = curPlan(), x = p && (CYCLE_PRESETS[p.type] || [])[+ds.val]; if (!x) break; setCycle(p, +ds.c || 1, x.rir.slice()); p.scale = 'rir'; save(); render(); break; }
-    case 'cyc-take': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!o) break; setCycle(p, o.c, o.rir.slice()); S.ui.flash = `Zyklus ${o.c} ist angepasst. Ändern kannst du ihn unter Pläne, „Bearbeiten“.`; save(); render(); window.scrollTo(0, 0); break; }
+    case 'cyc-take': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!o) break; setCycle(p, o.c, o.rir.slice()); S.ui.flash = `Zyklus ${o.c} ist angepasst. Ändern kannst du ihn unter Pläne, „Bearbeiten“.`; save(); render(); pageTo(0); break; }
     case 'cyc-keep': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!o) break; p.cycAck = o.c; save(); render(); break; }
     case 'cyc-edit': { const p = planById(ds.plan), o = p && cycleOffer(p); if (!p) break; S.sel = p.id; S.ui.cycSel = o && o.c > cyclePos(p).cycle ? 'next' : 'now'; S.ui.edit = true; S.ui.editMeta = true; go('plan'); const el = document.querySelector('.cyc-edit'); if (el) el.scrollIntoView({ block: 'center' }); break; }
     case 'gap-ok': { const p = planById(ds.plan); if (!p) break; gapDone(p); save(); render(); break; }
@@ -368,7 +369,7 @@ function onTap(ev) {
       const e = findEx(ds.ex); if (!e) break;
       const ac = S.active, g = ssInfo(ac.exercises)[ac.exercises.indexOf(e)];
       if (g) ac.exercises.slice(g.start, g.end).forEach((x) => { x.ss = false; delete x.ssSet; });
-      restFresh(); S.ui.flash = 'Heute geht es Satz für Satz, mit Pause nach jedem Satz. Im Plan bleibt es ein Zirkel.'; save(); render(); window.scrollTo(0, 0); break;
+      restFresh(); S.ui.flash = 'Heute geht es Satz für Satz, mit Pause nach jedem Satz. Im Plan bleibt es ein Zirkel.'; save(); render(); pageTo(0); break;
     }
     case 'add-ex-session': {
       const name = str(S.ui.newEx); if (!S.active) break; if (!name) { const inp = document.getElementById('new-ex'); if (inp) inp.focus(); break; }
@@ -381,7 +382,7 @@ function onTap(ev) {
     case 'new-cancel': S.ui.newAsk = null; render(); break;
     case 'ex-out': exOut(ds.ex); save(); render(); break;
     case 'ex-back': exBack(); save(); render(); break;
-    case 'start-free': if (S.active) { S.ui.flash = 'Hier läuft noch ein Training. Schließ es zuerst ab oder verwirf es.'; go('training'); window.scrollTo(0, 0); break; } S.ui.skipped = S.ui.moved = null; startFree(); break;
+    case 'start-free': if (S.active) { S.ui.flash = 'Hier läuft noch ein Training. Schließ es zuerst ab oder verwirf es.'; go('training'); pageTo(0); break; } S.ui.skipped = S.ui.moved = null; startFree(); break;
     case 'finish-ask': S.ui.confirm = { kind: openSets(S.active).length ? 'finish-open' : 'finish' }; render(); scrollToOpen('.confirm:not(.pop)'); break;
     case 'finish-open': { // Sätze mit Werten, aber ohne Haken: mitnehmen oder weglassen
       const a = S.active; if (!a) break;
@@ -391,7 +392,7 @@ function onTap(ev) {
     }
     case 'discard-ask': S.ui.confirm = { kind: 'discard' }; render(); scrollToOpen('.confirm'); break;
     case 'finish-confirm': finishWorkout(ds.plan === '1'); break;
-    case 'discard-confirm': setRest(null); S.active = null; S.ui.confirm = null; save(); releaseWake(); window.scrollTo(0, 0); render(); break;
+    case 'discard-confirm': setRest(null); S.active = null; S.ui.confirm = null; save(); releaseWake(); pageTo(0); render(); break;
     case 'confirm-cancel': S.ui.confirm = null; render(); break;
     case 'rest-plus': if (restT) { setRest(restT.over ? Object.assign(restT, { over: false, end: Date.now() + 15000, total: 15 }) : Object.assign(restT, { end: restT.end + 15000, total: restT.total + 15 })); save(); renderRest(); } break;
     case 'rest-less': if (restT && !restT.over && !restT.hold) { setRest(Object.assign(restT, { end: Math.max(Date.now(), restT.end - 15000), total: Math.max(15, restT.total - 15) })); save(); tick(); } break;
@@ -448,7 +449,7 @@ function onTap(ev) {
     case 'nut-today': S.ui.nutDate = dayKey(Date.now()); S.ui.nutAdd = null; render(); break;
     case 'nut-week': { const nw = weekStart(S.ui.nutWeek + Number(ds.dir) * 7 * DAY + 12 * 3600e3); if (nw <= weekStart(Date.now())) { S.ui.nutWeek = nw; render(); } break; }
     case 'nut-month': { const [y, m] = (S.ui.nutMonth || dayKey(Date.now()).slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 1 + Number(ds.dir), 1); if (d.getTime() <= Date.now()) { S.ui.nutMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; render(); } break; }
-    case 'nut-goto': S.ui.nutDate = ds.k; S.ui.nutView = 'tag'; S.ui.nutAdd = null; window.scrollTo(0, 0); render(); break;
+    case 'nut-goto': S.ui.nutDate = ds.k; S.ui.nutView = 'tag'; S.ui.nutAdd = null; pageTo(0); render(); break;
     case 'nut-add': nutOpen(ds.meal); scrollToOpen('.add-panel'); break;
     case 'nut-close': stopLiveScan(); if (S.ui.nutAdd && S.ui.nutAdd.ctl) S.ui.nutAdd.ctl.abort(); dishKeep(S.ui.nutAdd); S.ui.nutAdd = null; render(); break;
     case 'nut-step': {
@@ -460,7 +461,7 @@ function onTap(ev) {
       render();
       // Feld nach oben holen, sonst liegen die Treffer unter der Tastatur
       const focusId = { describe: 'nut-text', foods: 'food-q', manual: 'mn-name' }[ds.step], el = focusId && document.getElementById(focusId);
-      if (el) { window.scrollBy(0, el.closest('.add-panel').getBoundingClientRect().top - 72); el.focus({ preventScroll: true }); }
+      if (el) { pageSee(el.closest('.add-panel')); el.focus({ preventScroll: true }); }
       break;
     }
     case 'busy-cancel': { const na = S.ui.nutAdd; if (!na) break; if (na.ctl) na.ctl.abort(); backFromBusy(na, null); break; }
@@ -522,7 +523,7 @@ function onTap(ev) {
       S.ui.undoFood = { k, meal: na.meal, ids: list.map((e) => e.id), text: `${nOf(list.length, 'Eintrag', 'Einträge')} übernommen.` };
       S.ui.nutAdd = null; save(); render(); break;
     }
-    case 'dish-item': { const na = S.ui.nutAdd; if (!na || !na.dish) break; Object.assign(na, { pick: true, step: 'foods', via: 'foods', error: null, note: null }); S.ui.foodQuery = ''; S.ui.offRes = null; render(); const el = document.getElementById('food-q'); if (el) { window.scrollBy(0, el.closest('.add-panel').getBoundingClientRect().top - 72); el.focus({ preventScroll: true }); } break; }
+    case 'dish-item': { const na = S.ui.nutAdd; if (!na || !na.dish) break; Object.assign(na, { pick: true, step: 'foods', via: 'foods', error: null, note: null }); S.ui.foodQuery = ''; S.ui.offRes = null; render(); const el = document.getElementById('food-q'); if (el) { pageSee(el.closest('.add-panel')); el.focus({ preventScroll: true }); } break; }
     case 'dish-del': { const na = S.ui.nutAdd; if (!na || !na.dish) break; na.dish.items = na.dish.items.filter((x, i) => i !== Number(ds.i)); render(); break; }
     case 'dish-save': if (S.ui.nutAdd && S.ui.nutAdd.dish) dishSave(); break;
     case 'estimate-run': estimateMeal(null); break;
@@ -567,7 +568,7 @@ function onTap(ev) {
       }
       e.meal = u.meal || e.meal;
       if (to !== from) { S.nut.days[from].entries = S.nut.days[from].entries.filter((x) => x.id !== e.id); ensureDay(to).entries.push(e); S.ui.flash = `${e.name} steht jetzt am ${keyToDate(to).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' })}`; }
-      save(); S.ui.entry = null; render(); if (to !== from) window.scrollTo(0, 0); break;
+      save(); S.ui.entry = null; render(); if (to !== from) pageTo(0); break;
     }
     case 'off-search': offSearch(); break;
     case 'bls-pick': { const f = foodById(ds.id); if (f) openAmount(f); break; } // in die eigene Liste kommt es erst mit dem Eintragen
@@ -580,7 +581,7 @@ function onTap(ev) {
       if (!o) break;
       o.own = false; o.kcal = String(macroKcal(o)); render(); break;
     }
-    case 'me-edit': meOpen(); render(); window.scrollTo(0, 0); break;
+    case 'me-edit': meOpen(); render(); pageTo(0); break;
     case 'me-cancel': S.ui.meEdit = null; render(); break;
     case 'me-save': meSave(); save(); render(); break;
     case 'bodyp-edit': bodyProfOpen(); render(); scrollToOpen('.body-prof'); break;
@@ -600,9 +601,9 @@ function onTap(ev) {
     case 'hist-toggle': S.ui.openHist = S.ui.openHist === ds.id ? null : ds.id; S.ui.confirm = null; S.ui.hed = null; render(); break;
     case 'hist-fix': { const w = S.workouts.find((x) => x.id === ds.id); if (!w) break; go('verlauf'); S.ui.openHist = w.id; S.ui.hed = histDraft(w); S.ui.confirm = null; render(); scrollToOpen('.hed'); break; }
     case 'hed-open': { const w = S.workouts.find((x) => x.id === ds.id); if (!w) break; S.ui.hed = histDraft(w); S.ui.confirm = null; render(); break; }
-    case 'late-open': lateOpen(); S.ui.confirm = null; S.ui.openHist = null; render(); window.scrollTo(0, 0); break;
+    case 'late-open': lateOpen(); S.ui.confirm = null; S.ui.openHist = null; render(); pageTo(0); break;
     case 'hed-cancel': S.ui.hed = null; render(); break;
-    case 'hed-save': if (S.ui.hed) S.ui.hed.yes = ds.yes === '1'; if (!histSave()) { render(); scrollToOpen('.hed .err'); break; } S.ui.flash = S.ui.hed && S.ui.hed.neu ? 'Training nachgetragen.' : 'Training gespeichert.'; S.ui.hed = null; save(); render(); window.scrollTo(0, 0); break;
+    case 'hed-save': if (S.ui.hed) S.ui.hed.yes = ds.yes === '1'; if (!histSave()) { render(); scrollToOpen('.hed .err'); break; } S.ui.flash = S.ui.hed && S.ui.hed.neu ? 'Training nachgetragen.' : 'Training gespeichert.'; S.ui.hed = null; save(); render(); pageTo(0); break;
     case 'hed-add-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e) break; e.sets.push(blankSet(e.sets.filter((x) => !x.drop).pop())); render(); break; }
     case 'hed-del-set': { const e = S.ui.hed && S.ui.hed.exercises.find((x) => x.id === ds.ex); if (!e || e.sets.length < 2) break; e.sets.pop(); render(); break; }
     case 'hed-del-ex': { const h = S.ui.hed; if (!h) break; h.exercises = h.exercises.filter((x) => x.id !== ds.ex); render(); break; }

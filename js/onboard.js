@@ -40,7 +40,7 @@ function obBoot(resume) {
   S.ui.ob = o;
 }
 function obKeep(later) { const o = S.ui.ob; if (o && !o.test && (o.page !== 'start' || later)) obWrite(JSON.stringify({ page: o.page, f: o.f, b: o.b, later: later ? 1 : undefined })); }
-function obEnd(view) { const o = S.ui.ob; S.ui.ob = null; if (o && !o.test) obWrite('fertig'); window.scrollTo(0, 0); go(view || 'start'); }
+function obEnd(view) { const o = S.ui.ob; S.ui.ob = null; if (o && !o.test) obWrite('fertig'); pageTo(0); go(view || 'start'); }
 
 /* Plan aus den Antworten, neu gebaut nur wenn sich etwas geändert hat */
 function obPlan() {
@@ -81,17 +81,17 @@ function obCommit() {
 }
 
 function obAct(a, ds) {
-  if (a === 'ob-test') { S.ui.data = null; renderData(); S.ui.exs = null; S.ui.ob = obNew(true); render(); window.scrollTo(0, 0); return; }
+  if (a === 'ob-test') { S.ui.data = null; renderData(); S.ui.exs = null; S.ui.ob = obNew(true); render(); pageTo(0); return; }
   const o = S.ui.ob;
   if (a === 'ob-account') {
-    if (o && o.test) { o.gate = false; o.note = 'Hier legt man sein Konto an. Im Test geht es gleich weiter.'; render(); window.scrollTo(0, 0); focusTop(); return; }
+    if (o && o.test) { o.gate = false; o.note = 'Hier legt man sein Konto an. Im Test geht es gleich weiter.'; render(); pageTo(0); focusTop(); return; }
     S.ui.ob = null; accMode(ds.val); go('konto'); return;
   }
   if (a === 'ob-resume') { obBoot(true); if (S.ui.ob) go('start'); else { S.ui.tab = 'new'; go('erstellen'); } return; }
   if (!o) return;
   o.note = ''; o.error = null; o.miss = '';
   const step = (n) => { const l = obPages(o.f), i = l.indexOf(o.page) + n; if (i >= 0 && i < l.length) o.page = l[i]; };
-  const show = () => { obKeep(); render(); window.scrollTo(0, 0); focusTop(); };
+  const show = () => { obKeep(); render(); pageTo(0); focusTop(); };
   switch (a) {
     case 'ob-here': o.safari = false; show(); break;
     case 'ob-set': {

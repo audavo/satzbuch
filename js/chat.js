@@ -89,8 +89,8 @@ function chatPaint() {
 }
 /* Nach unten scrollen. Beim Mitlesen nur, wenn man schon unten ist. */
 function chatDown(soft) {
-  const el = document.scrollingElement; if (!el || S.view !== 'chat') return;
-  if (!soft || el.scrollHeight - el.scrollTop - window.innerHeight < 160) window.scrollTo(0, el.scrollHeight);
+  if (S.view !== 'chat') return;
+  if (!soft || pageEl.scrollHeight - pageEl.scrollTop - pageEl.clientHeight < 160) pageTo(pageEl.scrollHeight);
 }
 /* Eingabefeld wächst mit dem Text */
 function chatGrow(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 132) + 'px'; }
@@ -107,7 +107,7 @@ function chatHtml(t) {
 }
 function chatAct(a, ds) {
   const c = chatData();
-  if (a === 'chat-ok') { if (!S.ui.chatAdult || !S.ui.chatYes) { S.ui.chatErr = 'Setz bitte beide Haken.'; render(); return; } S.ui.chatErr = ''; c.ok = Date.now(); chatSave(); render(); window.scrollTo(0, 0); }
+  if (a === 'chat-ok') { if (!S.ui.chatAdult || !S.ui.chatYes) { S.ui.chatErr = 'Setz bitte beide Haken.'; render(); return; } S.ui.chatErr = ''; c.ok = Date.now(); chatSave(); render(); pageTo(0); }
   else if (a === 'chat-q') chatAsk(ds.val);
   else if (a === 'chat-send') chatAsk(S.ui.chatText);
   else if (a === 'chat-stop') { if (chatRun) chatRun.ctl.abort(); }
