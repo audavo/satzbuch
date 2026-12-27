@@ -1,8 +1,18 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.22.1';
+const APP_VERSION = '2.23.0';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, mitteilungen: viewPush, datenschutz: viewPrivacy, quellen: viewSources, installieren: viewInstall };
+/* Lässt sich mit den Daten jede Seite bauen? Nur zur Probe nach dem Laden eines Backups, angezeigt wird nichts */
+function viewsOk() {
+  const ui = S.ui, view = S.view, sel = S.sel; S.ui = Object.assign({}, ui, { ob: null });
+  try {
+    Object.keys(VIEWS).forEach((v) => { S.view = v; VIEWS[v](); });
+    S.view = 'training'; activePlans().forEach((p) => { S.sel = p.id; VIEWS.training(); VIEWS.plan(); });
+    S.view = 'auswertung'; S.workouts.slice(0, 12).forEach((w) => { S.ui.feedbackId = w.id; VIEWS.auswertung(); });
+    JSON.stringify(dataPayload()); return true;
+  } catch (e) { return false; } finally { S.ui = ui; S.view = view; S.sel = sel; }
+}
 function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
   const gate = accGate() && !(S.ui.ob && S.ui.ob.test), form = gate && GATE_VIEWS.includes(S.view);
@@ -13,7 +23,8 @@ function render() {
   app.innerHTML = fn(); app.dataset.view = fn === viewOnboard ? 'einstieg' : fn === viewGate ? 'willkommen' : S.view;
   const chip = app.querySelector('.day-chips [aria-pressed="true"]'); // gewählten Tag bei vielen Tagen ins Bild holen
   if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - (chip.parentElement.clientWidth - chip.offsetWidth) / 2;
-  renderHead(); focusBack(at); renderRest(); renderSheet(); renderEntry();
+  renderHead(); focusBack(at); renderRest(); renderSheet(); renderEntry(); picFill();
+  const d = S.view !== 'training' ? null : S.active || (curPlan() || { days: [] }).days.find((x) => x.id === S.ui.trainDay) || (curPlan() && nextDay(curPlan())); if (d) picAhead(d.exercises.map((e) => e.name));
 }
 const REST_SOON = 10, REST_SHOW_OVER = 8000, REST_STAY = 15 * 60e3; // auf anderen Seiten bleibt die Leiste länger stehen, als Weg zurück zur Übung
 const restGone = (r, view) => Date.now() >= r.end + (view === 'training' ? REST_SHOW_OVER : REST_STAY);
@@ -190,6 +201,7 @@ function onTap(ev) {
     case 'gen-tab': S.ui.tab = ds.tab; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break;
     case 'set-type': askSet(S.form, 'type', ds.val); S.ui.formDirty = true; S.ui.formMiss = ''; if (S.gen && S.gen.status === 'error') S.gen = null; render(); break;
     case 'chip': askSet(S.form, ds.group, ds.val); S.ui.formDirty = true; if (S.ui.formMiss === ds.group) S.ui.formMiss = ''; render(); break;
+    case 'care-fit': { fitInstead(S.form); S.ui.formDirty = true; S.ui.formMiss = ''; render(); const q = askOpen(S.form); if (q) scrollToOpen(`[data-q="${q.k}"]`); break; }
     case 'train-chip': if (S.ui.trainEdit) { askSet(S.ui.trainEdit, ds.group, ds.val); render(); } break;
     case 'set-ab': S.form.ab = ds.val === '1'; S.ui.formDirty = true; render(); break;
     // Fehlt noch eine Antwort, geht es dorthin statt zu einem Plan mit geratenen Angaben
@@ -284,6 +296,8 @@ function onTap(ev) {
     case 'set-done': { ensureAudio(); requestWake(); const e = findEx(ds.ex); if (e && e.sets[+ds.i]) tickSet(e, +ds.i, ds.yes === '1'); break; }
     case 'theme': setTheme(ds.val); renderData(); break;
     case 'size-set': setSize(ds.val); renderData(); break;
+    case 'mus-set': setMus(ds.val); renderData(); break;
+    case 'film': filmTap(b.parentNode); break;
     case 'hide-set': setMe({ hide: ds.val === 'an' ? 1 : 0 }); save(); render(); renderData(); break;
     case 'ex-unfold': S.ui.openDone = Object.assign({}, S.ui.openDone, { [ds.ex]: true }); render(); break;
     case 'ex-fold': if (S.ui.openDone) delete S.ui.openDone[ds.ex]; render(); break;
@@ -336,6 +350,8 @@ function onTap(ev) {
       const inp = document.getElementById('ex-weights'); if (inp) { inp.scrollIntoView({ block: 'center' }); inp.focus({ preventScroll: true }); }
       break;
     }
+    case 'band-yes': { const e = findEx(ds.ex); if (!e) break; toBand(e.name); save(); render(); break; }
+    case 'band-no': { const e = findEx(ds.ex); if (!e) break; const k = exSlug(e.name); S.exset[k] = Object.assign({}, S.exset[k], { noHelp: 1 }); save(); render(); break; }
     case 'ex-w-other': {
       const x = S.ui.exs; if (!x) break;
       const k = exSlug(x.name), o = Object.assign({}, S.exset[k]); x.wtext = null;
@@ -633,11 +649,20 @@ function onTap(ev) {
     case 'backup-discard': if (S.ui.data) { S.ui.data.pending = null; renderData(); } break;
     case 'backup-apply': {
       const d = S.ui.data; if (!d || !d.pending) break;
-      S.active = null; applyData(d.pending.data); lsWrite();
+      const was = JSON.stringify(dataPayload()), x = d.pending.data; d.pending = null;
+      S.active = null; applyData(x);
+      if (!viewsOk()) { applyData(JSON.parse(was)); d.msg = 'Dieses Backup ist beschädigt und lässt sich nicht laden. Deine Daten sind unverändert.'; d.err = true; render(); renderData(); break; }
+      brokenSeen(); lsWrite(); lostWarn();
       if (S.ui.ob) { obEnd('start'); }
-      d.pending = null; d.msg = 'Backup geladen.'; d.err = false;
+      d.msg = 'Backup geladen.'; d.err = false;
       render(); renderData(); break;
     }
+    // Daten beim Start weg oder unlesbar (lostWarn)
+    case 'lost-get': accMode('home'); go('konto'); syncNow(); break;
+    case 'lost-hide': brokenSeen(); lostWarn(); break;
+    case 'lost-save': { const b = brokenRead(); if (!b) break; S.ui.data = { msg: null, err: false, pending: null, at: 'backup' }; renderData(); giveFile(b.text, `satzbuch-unlesbar-${dayKey(b.at)}.txt`, 'text/plain', 'Unlesbare Daten'); break; }
+    case 'lost-ask': if (S.ui.data) { S.ui.data.drop = ds.val === '1'; renderData(); } break;
+    case 'lost-drop': brokenDrop(); lostWarn(); if (S.ui.data) { S.ui.data.drop = false; renderData(); } break;
     default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds); else if (a.startsWith('chat-')) chatAct(a, ds); else if (a.startsWith('push-')) pushAct(a, ds);
   }
 }
@@ -877,7 +902,7 @@ function acShow(inp) {
     Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'ac-list', 'aria-expanded': 'true' }).forEach(([k, v]) => inp.setAttribute(k, v));
   }
   acAt = -1; inp.removeAttribute('aria-activedescendant');
-  acEl.innerHTML = list.map((x, i) => `<button class="ac-opt" id="ac-${i}" type="button" role="option" tabindex="-1" aria-selected="false" data-name="${esc(x.name)}"><span>${esc(x.name)}</span><small>${esc(x.hint)}</small></button>`).join('');
+  acEl.innerHTML = list.map((x, i) => `<button class="ac-opt" id="ac-${i}" type="button" role="option" tabindex="-1" aria-selected="false" data-name="${esc(x.name)}">${picThumb(x.name)}<span class="sw-main"><span>${esc(x.name)}</span><small>${esc(x.hint)}</small></span></button>`).join('');
 }
 document.addEventListener('input', (ev) => { const t = ev.target; if (t.dataset && t.dataset.ac === 'ex') acShow(t); });
 document.addEventListener('focusout', (ev) => { if (ev.target === acInput) setTimeout(() => { if (acInput && document.activeElement !== acInput) acClose(); }, 150); });
@@ -899,18 +924,21 @@ $('#file-backup').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0]; if (!f || !S.ui.data) return;
   const d = S.ui.data;
   f.text().then((t) => {
-    const obj = parseLoose(t);
-    if (!obj || obj.app !== 'satzbuch' || !obj.data) { d.msg = 'Das ist keine Satzbuch-Backup-Datei.'; d.err = true; d.pending = null; renderData(); return; }
-    const x = obj.data, plans = Array.isArray(x.plans) ? x.plans : x.plan ? [x.plan] : [];
+    const obj = parseLoose(t), x = obj && obj.app === 'satzbuch' ? cleanData(obj.data) : null; // cleanData: Eine Datei kann von irgendwem kommen
+    const bad = !x ? 'Das ist keine Satzbuch-Backup-Datei.' : x.rev > DATA_REV ? 'Dieses Backup kommt aus einer neueren Fassung. Schließ die App ganz, öffne sie neu und versuch es noch einmal.' : dataBare(x) ? 'In diesem Backup ist nichts drin. Deine Daten bleiben, wie sie sind.' : '';
+    if (bad) { d.msg = bad; d.err = true; d.pending = null; renderData(); return; }
+    const plans = Array.isArray(x.plans) ? x.plans : x.plan ? [x.plan] : [];
     const foods = x.nut && x.nut.foods ? Object.keys(x.nut.foods).length : 0;
     const at = Date.parse(obj.exportedAt), who = str((x.me || {}).name), nDays = Object.values((x.nut || {}).days || {}).filter((k) => k && k.entries && k.entries.length).length;
     d.pending = { data: x, title: `Backup${isFinite(at) ? ` vom ${new Date(at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}${who ? ` von ${who}` : ''}`,
-      summary: [nOf((x.workouts || []).length, 'Training', 'Trainings'), plans.length === 1 ? 'Plan „' + plans[0].name + '“' : plans.length + ' Pläne', nOf(nDays, 'Ernährungstag', 'Ernährungstage'), nOf((x.body || []).length, 'Messung', 'Messungen'), nOf(foods, 'Produkt', 'Produkte')].join(', ') };
+      summary: [nOf((x.workouts || []).length, 'Training', 'Trainings'), plans.length === 1 ? 'Plan „' + (str(plans[0].name) || 'ohne Namen') + '“' : plans.length + ' Pläne', nOf(nDays, 'Ernährungstag', 'Ernährungstage'), nOf((x.body || []).length, 'Messung', 'Messungen'), nOf(foods, 'Produkt', 'Produkte')].join(', ') };
     d.msg = null; d.err = false; renderData();
   }, () => { d.msg = 'Die Datei ließ sich nicht lesen.'; d.err = true; renderData(); });
 });
 
 /* ---------- data & backup sheet ---------- */
+/* Ein Stand ganz ohne Inhalt. Ihn zu laden hieße nur, alles zu löschen */
+const dataBare = (x) => { const n = x.nut || {}; return !['plans', 'workouts', 'body'].some((k) => (x[k] || []).length) && !x.plan && !x.profile && !n.goals && ![x.me, x.exnotes, x.exset, n.days, n.foods].some((o) => o && Object.keys(o).length); };
 function exportPayload() { return { app: 'satzbuch', version: 2, exportedAt: new Date().toISOString(), data: dataPayload() }; }
 /* Datei über das Teilen-Menü weitergeben, sonst herunterladen */
 async function giveFile(text, name, type, title) {
@@ -948,8 +976,15 @@ function setTheme(t) {
   if (!THEMES.some(([id]) => id === t)) t = 'dark';
   document.documentElement.setAttribute('data-theme', t);
   try { localStorage.setItem('satzbuch.theme', t); } catch (e) { /* storage blocked */ }
-  const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  const m = document.getElementById('theme-color'); if (m) m.setAttribute('content', dark ? '#11141A' : '#F1F3F6');
+  const m = document.getElementById('theme-color'); if (m) m.setAttribute('content', isDark() ? '#11141A' : '#F1F3F6');
+  picSwap();
+}
+/* Ein Stand, den die App beim Start nicht lesen konnte und beiseitegelegt hat (core.js) */
+function brokenBox(d) {
+  const b = brokenRead(); if (!b) return '';
+  return `<section class="stack"><h4>Unlesbare Daten vom ${dayMon(b.at)}</h4><p class="small muted">Diesen Stand konnte die App nicht mehr lesen. Brauchst du ihn nicht, lösch ihn, dann ist wieder mehr Platz.</p>
+    ${d.drop ? '<div class="confirm"><strong>Unlesbare Daten löschen?</strong><p class="small">Danach lässt sich daraus nichts mehr retten.</p><div class="btn-row"><button class="btn danger solid" type="button" data-act="lost-drop">Löschen</button><button class="btn" type="button" data-act="lost-ask" data-val="0">Abbrechen</button></div></div>'
+    : '<div class="btn-row"><button class="btn" type="button" data-act="lost-save">Als Datei speichern</button><button class="btn danger" type="button" data-act="lost-ask" data-val="1">Löschen</button></div>'}</section>`;
 }
 function renderData() {
   const el = $('#datasheet'), d = S.ui.data;
@@ -967,6 +1002,10 @@ function renderData() {
         </section>
         <section class="stack"><h4>Schrift</h4>
           <div class="seg three" role="group" aria-label="Schrift">${SIZES.map(([id, label]) => `<button type="button" aria-pressed="${sizeNow() === id}" data-act="size-set" data-val="${id}">${label}</button>`).join('')}</div>
+        </section>
+        <section class="stack"><h4>Farbe der Muskeln</h4>
+          <div class="mus-pick">${picThumb('Klimmzüge')}<div class="seg" role="group" aria-label="Farbe der Muskeln">${MUS_COLORS.map(([id, label]) => `<button type="button" aria-pressed="${musNow() === id}" data-act="mus-set" data-val="${id}">${label}</button>`).join('')}</div></div>
+          <p class="small muted">So leuchten die trainierten Muskeln in den Übungsvideos und in der Figur beim Trainingstag.</p>
         </section>
         <section class="stack"><h4>Ton am Ende der Pause</h4>
           <div class="seg" role="group" aria-label="Ton am Ende der Pause"><button type="button" aria-pressed="${soundOn()}" data-act="sound-set" data-val="an">An</button><button type="button" aria-pressed="${!soundOn()}" data-act="sound-set" data-val="aus">Aus</button></div>
@@ -992,6 +1031,7 @@ function renderData() {
             <div class="btn-row"><button class="btn danger solid" type="button" data-act="backup-apply">Ersetzen</button><button class="btn" type="button" data-act="backup-discard">Abbrechen</button></div></div>`
           : '<button class="btn" type="button" data-act="backup-pick">Backup-Datei auswählen</button>'}
         </section>
+        ${brokenBox(d)}
         <section class="stack"><h4>Hilfe von Claude</h4>
           <div class="seg" role="group" aria-label="Hilfe von Claude"><button type="button" aria-pressed="${claudeOn()}" data-act="claude-set" data-val="an">Anzeigen</button><button type="button" aria-pressed="${!claudeOn()}" data-act="claude-set" data-val="aus">Ausblenden</button></div>
           <p class="small muted">Zeigt Knöpfe, mit denen du deinen eigenen Claude-Chat fragst, zum Beispiel zu einem Training oder einem Etikett. Dafür brauchst du ein Konto bei claude.ai.</p>
@@ -1038,7 +1078,6 @@ function formFromProfile() {
 }
 (function boot() {
   applyData(lsRead()); pickPlan();
-  if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { ['w', 'r', 't', 'd', 'rpe'].forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
   if (S.active && S.active.rest) { // laufende Pause nach einem Neuladen wieder aufnehmen
     const r = S.active.rest, over = Date.now() >= r.end;
     if (!r.hold && !restGone(r, 'training')) setRest(Object.assign(r, { over })); else setRest(null);
@@ -1050,6 +1089,7 @@ function formFromProfile() {
   navBoot(S.view);
   obBoot();
   accBoot();
+  lostWarn();
   if (!accGate() && !S.ui.ob) claudeBack();
   render();
   if (S.active && S.view === 'training') toCurrentEx();

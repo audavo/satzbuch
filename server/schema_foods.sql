@@ -20,12 +20,14 @@ create table if not exists public.shared_foods (
   updated_at timestamptz not null default now(),
   hidden boolean not null default false
 );
+alter table public.shared_foods add column if not exists locked boolean not null default false; -- mehrmals als falsch gemeldet: Nur der Betreiber gibt es wieder frei
 create table if not exists public.shared_food_reports (
   ean text not null references public.shared_foods (ean) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (ean, user_id)
 );
+update public.shared_foods f set locked = true where hidden and not locked and (select count(*) from public.shared_food_reports r where r.ean = f.ean and r.user_id is distinct from f.added_by) >= 2; -- was schon vorher gemeldet war
 alter table public.shared_foods enable row level security;
 alter table public.shared_food_reports enable row level security;
 revoke all on public.shared_foods, public.shared_food_reports from anon, authenticated;
@@ -34,8 +36,8 @@ grant select (ean, name, brand, unit, portion, kcal, protein, carbs, sugar, fat,
 drop policy if exists shared_foods_read on public.shared_foods;
 create policy shared_foods_read on public.shared_foods for select to authenticated using (not hidden);
 
--- Teilen: neu anlegen oder eigenes Produkt verbessern. Fremde Einträge bleiben, außer sie wurden ausgeblendet.
--- Antwort: 'ok', 'exists' (gibt es schon von jemand anderem), 'limit' (zu viele heute) oder 'bad' (Werte passen nicht)
+-- Teilen: neu anlegen oder eigenes Produkt verbessern. Fremde Einträge bleiben, außer ihr Besitzer hat sie zurückgezogen.
+-- Antwort: 'ok', 'exists' (gibt es schon von jemand anderem), 'locked' (als falsch gemeldet), 'limit' (zu viele heute) oder 'bad' (Werte passen nicht)
 create or replace function public.food_share(p_ean text, p_name text, p_brand text, p_unit text, p_portion numeric,
   p_kcal numeric, p_protein numeric, p_carbs numeric, p_sugar numeric, p_fat numeric, p_fiber numeric, p_salt numeric)
 returns text language plpgsql security definer set search_path = '' as $$
@@ -58,8 +60,9 @@ begin
   if today >= 30 then return 'limit'; end if;
   perform pg_advisory_xact_lock(hashtext('satzbuch_food_' || p_ean));
   select * into cur from public.shared_foods where ean = p_ean;
+  if found and cur.locked then return 'locked'; end if;
   if found and cur.added_by is distinct from me and not cur.hidden then return 'exists'; end if;
-  if found and cur.hidden then delete from public.shared_food_reports where ean = p_ean; end if;
+  if found and cur.hidden then delete from public.shared_food_reports where ean = p_ean and user_id = cur.added_by; end if; -- nur das eigene Zurückziehen, fremde Meldungen bleiben
   insert into public.shared_foods as f (ean, name, brand, unit, portion, kcal, protein, carbs, sugar, fat, fiber, salt, added_by)
   values (p_ean, p_name, p_brand, p_unit, p_portion, p_kcal, p_protein, p_carbs, p_sugar, p_fat, p_fiber, p_salt, me)
   on conflict (ean) do update set name = excluded.name, brand = excluded.brand, unit = excluded.unit, portion = excluded.portion,
@@ -68,7 +71,7 @@ begin
   return 'ok';
 end $$;
 
--- Melden: Nach zwei Meldungen verschiedener Nutzer verschwindet das Produkt. Meldet es der, der es angelegt hat, sofort.
+-- Melden: Nach zwei Meldungen von anderen verschwindet das Produkt und ist gesperrt. Meldet es der, der es angelegt hat, zieht er es nur zurück.
 create or replace function public.food_report(p_ean text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); n int; today int;
@@ -78,8 +81,8 @@ begin
   select count(*) into today from public.shared_food_reports where user_id = me and created_at > now() - interval '1 day';
   if today >= 20 then return 'limit'; end if;
   insert into public.shared_food_reports (ean, user_id) values (p_ean, me) on conflict do nothing;
-  select count(*) into n from public.shared_food_reports where ean = p_ean;
-  update public.shared_foods set hidden = true where ean = p_ean and (n >= 2 or added_by = me);
+  select count(*) into n from public.shared_food_reports r join public.shared_foods f on f.ean = r.ean where r.ean = p_ean and r.user_id is distinct from f.added_by;
+  update public.shared_foods set hidden = true, locked = locked or n >= 2 where ean = p_ean and (n >= 2 or added_by = me);
   return 'ok';
 end $$;
 revoke execute on function public.food_share(text, text, text, text, numeric, numeric, numeric, numeric, numeric, numeric, numeric, numeric) from public, anon;
@@ -88,6 +91,7 @@ grant execute on function public.food_share(text, text, text, text, numeric, num
 grant execute on function public.food_report(text) to authenticated;
 
 -- Für den Betreiber:
---   Gemeldete und ausgeblendete Produkte:  select ean, name, brand, kcal, protein, carbs, fat, hidden, (select count(*) from public.shared_food_reports r where r.ean = f.ean) meldungen from public.shared_foods f where hidden or exists (select 1 from public.shared_food_reports r where r.ean = f.ean);
---   Wieder einblenden:  delete from public.shared_food_reports where ean = '4000000000000'; update public.shared_foods set hidden = false where ean = '4000000000000';
+--   Gemeldete und ausgeblendete Produkte:  select ean, name, brand, kcal, protein, carbs, fat, hidden, locked, (select count(*) from public.shared_food_reports r where r.ean = f.ean) meldungen from public.shared_foods f where hidden or exists (select 1 from public.shared_food_reports r where r.ean = f.ean);
+--   Wieder freigeben:   delete from public.shared_food_reports where ean = '4000000000000'; update public.shared_foods set hidden = false, locked = false where ean = '4000000000000';
+--   Selbst sperren:     update public.shared_foods set hidden = true, locked = true where ean = '4000000000000';
 --   Ganz löschen:       delete from public.shared_foods where ean = '4000000000000';

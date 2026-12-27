@@ -180,7 +180,7 @@ function sheetFocus(top) {
   const was = sheetNow, back = was && was.hidden ? sheetFrom.get(was) : null, fresh = !!top && !sheetFrom.has(top); sheetNow = top;
   if (was && was.hidden) sheetFrom.delete(was);
   if (fresh) sheetFrom.set(top, back || focusMark(curEl()));
-  ['.appbar', '#savewarn', '#app', '#restbar', '.tabbar', ...SHEETS].forEach((q) => { const el = $(q); if (el) el.toggleAttribute('inert', !!top && el !== top); });
+  ['.appbar', '#savewarn', '#lostwarn', '#app', '#restbar', '.tabbar', ...SHEETS].forEach((q) => { const el = $(q); if (el) el.toggleAttribute('inert', !!top && el !== top); });
   queueMicrotask(() => {
     if (sheetNow !== top) return;
     if (fresh) { if (!top.contains(document.activeElement)) focusTo(top.querySelector('.sheet-head .icon-btn') || top.querySelector('button')); } else focusBack(back);

@@ -76,7 +76,7 @@ window.SATZ_CATALOG = {
     { n: 'Latzug Neutralgriff', g: 'lat', t: 'Enger Griff, schonend für die Schulter', a: ['Latzug eng', 'Enger Latzug'], e: 'gym' },
     { n: 'Einarmiger Latzug', g: 'lat', t: 'Einseitig, gute Dehnung', e: 'gym' },
     { n: 'Straight-Arm-Pulldown', g: 'lat', t: 'Nur für den breiten Rücken', a: ['Überzüge am Kabel', 'Gestreckter Pulldown', 'Pullover am Kabel'], e: 'gym', i: 1 },
-    { n: 'Klimmzüge mit Band', g: 'lat', t: 'Das Band hilft beim Hochkommen', a: ['Band-Klimmzüge', 'Klimmzüge mit Band als Hilfe'], e: 'kg', b: 1, q: 'stange+band' },
+    { n: 'Klimmzüge mit Band', g: 'lat', t: 'Das Band hilft beim Hochkommen', a: ['Band-Klimmzüge', 'Klimmzüge mit Band als Hilfe', 'Klimmzüge (Band)', 'Klimmzüge mit Unterstützungsband', 'Klimmzüge mit Hilfsband', 'Klimmzüge mit Gummiband', 'Klimmzüge mit Widerstandsband', 'Klimmzüge mit Fitnessband', 'Klimmzüge mit Theraband', 'Klimmzüge mit Resistance Band', 'Pull-ups mit Band', 'Chin-ups mit Band', 'Banded Pull-ups'], e: 'kg', b: 1, q: 'stange+band' },
     { n: 'Negative Klimmzüge', g: 'lat', t: 'Nur langsam ablassen, zum Lernen', a: ['Negativ-Klimmzüge'], e: 'kg', b: 1, q: 'stange', x: 1 },
     { n: 'Latzug mit Band', g: 'lat', t: 'Band am Türanker oben', a: ['Band-Latzug', 'Band Pulldown'], e: 'band', q: 'band' },
     { n: 'Überzüge KH', g: 'lat', t: 'Eine Kurzhantel, viel Dehnung', a: ['Überzüge', 'Pullover', 'Dumbbell Pullover'], e: 'kh', i: 1, q: 'bank', x: 1 },

@@ -22,14 +22,17 @@ const ACC_ON = !!(SERVER.url && SERVER.key && SERVER.operator);
 const FONTS_LOCAL = !document.querySelector('link[href*="fonts.googleapis.com"]'); // Schriften in der App oder noch von Google
 
 /* ---------- Anmeldung auf diesem Gerät ----------
-   ACC = {uid, email, at, rt, exp, rev, hash, last, fresh, foreign, choice, expired}
-   rev/hash = Stand, den Handy und Server zuletzt gemeinsam hatten. Weicht der Hash ab, gibt es Änderungen auf dem Handy. */
+   ACC = {uid, email, at, rt, exp, rev, hash, last, fresh, foreign, choice, expired, lost}
+   rev/hash = Stand, den Handy und Server zuletzt gemeinsam hatten. Weicht der Hash ab, gibt es Änderungen auf dem Handy.
+   lost = die Daten auf dem Handy waren beim Start weg oder unlesbar. Dann gilt das Konto, und nichts Leeres geht dorthin. */
 const ACC_KEY = 'satzbuch.konto';
 let ACC = null;
 function accRead() { try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); return a && a.uid ? a : null; } catch (e) { return null; } }
 /* Merker auf dem Gerät: „vorher“ = die Daten hier gehörten schon zu einem Konto, „ab“ = gerade abgemeldet */
 const PAST_KEY = 'satzbuch.vorher', OUT_KEY = 'satzbuch.abgemeldet';
 const accFlag = (k, on) => { try { if (on === undefined) return localStorage.getItem(k) === '1'; if (on) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) { /* storage blocked */ } return false; };
+/* Fehlt beim Start hier alles, was schon im Konto lag? Dann beginnt kein Einstieg, und das Konto gilt (accBoot) */
+const accLost = () => { const a = accRead(); return !!a && (!!a.lost || (a.rev > 0 && !a.fresh && (!!lsLost || (accEmpty() && syncHash(syncText()) !== a.hash)))); };
 function accSave() { try { if (ACC) localStorage.setItem(ACC_KEY, JSON.stringify(ACC)); else localStorage.removeItem(ACC_KEY); } catch (e) { /* storage blocked */ } }
 
 /* ---------- Anfragen ---------- */
@@ -116,7 +119,7 @@ const accEmpty = () => obEmpty() && !Object.keys(S.nut.foods).length && !Object.
 /* Den gemeinsamen Stand nur merken, wenn die Daten wirklich auf dem Handy stehen. Sonst (Speicher voll) würde nach
    dem Neustart ein alter Stand als neuer gelten und das Konto überschreiben. */
 function syncMark(rev, hash, ix) {
-  ACC.rev = rev; ACC.hash = hash; ACC.fresh = false; ACC.foreign = false; ACC.choice = false;
+  ACC.rev = rev; ACC.hash = hash; ACC.fresh = false; ACC.foreign = false; ACC.choice = false; ACC.lost = false;
   let ok = false; try { ok = localStorage.getItem(LS_KEY) === JSON.stringify(dataPayload()); } catch (e) { /* storage blocked */ }
   if (!ok) return;
   accSave();
@@ -168,7 +171,7 @@ function syncNow(decide) {
   clearTimeout(syncT);
   syncRun = syncLoop(decide).then((r) => { syncErr = ''; if (r === 'ok' && ACC) { ACC.last = Date.now(); if (!syncDirty()) syncMark(ACC.rev, ACC.hash, syncBase() ? null : syncIndex(dataPayload())); } if (r === 'held') { clearTimeout(syncT); syncT = setTimeout(syncNow, 15000); } return r; },
     (e) => { syncErr = accError(e); if (ACC && !ACC.expired && !e.net) { clearTimeout(syncT); syncT = setTimeout(syncNow, 120000); } return 'error'; }) // ohne Internet meldet sich das Handy selbst ('online')
-    .finally(() => { syncRun = null; if (syncAgain) { syncAgain = false; accChanged(); } accRefreshView(); });
+    .finally(() => { syncRun = null; if (syncAgain) { syncAgain = false; accChanged(); } lostWarn(); accRefreshView(); });
   accRefreshView();
   return syncRun;
 }
@@ -180,21 +183,24 @@ async function syncLoop(decide) {
     const rev = head && head[0] ? Number(head[0].rev) : 0;
     if (ACC.fresh || (rev && rev !== ACC.rev)) {
       const row = rev ? (await srvMe('/rest/v1/app_state?select=rev,data', { method: 'GET' }))[0] : null; if (gone()) return 'error';
-      const d = row && row.data;
-      if (row && (!d || typeof d !== 'object' || !Array.isArray(d.workouts) || !Array.isArray(d.plans))) throw { text: 'Die Daten im Konto sind nicht lesbar. Auf diesem Handy wurde nichts geändert.' };
+      const d = row && row.data, lost = ACC.lost, b = brokenRead(), back = lost || (!!b && !b.seen); // back: Nach einem leeren Start sind die Daten jetzt wieder da
+      if (row && (!isRow(d) || !Array.isArray(d.workouts) || !Array.isArray(d.plans))) throw { text: 'Die Daten im Konto sind nicht lesbar. Auf diesem Handy wurde nichts geändert.' };
       if (d && d.rev > DATA_REV) throw { text: 'Im Konto liegen Daten einer neueren Version. Schließ die App ganz und öffne sie neu.' };
+      if (row) cleanData(d); // vor dem Vergleich, damit auch das Verzeichnis zum geprüften Stand passt
+      if (row && back) brokenSeen(); // ersetzt: macht notfalls Platz zum Speichern (lsWrite)
       const empty = accEmpty();
       let how = empty || !syncDirty() ? 'take' : 'merge';
       if (ACC.fresh) {
-        if (!empty && (row || ACC.foreign) && !decide) { ACC.choice = row ? 'voll' : 'leer'; accSave(); return 'choice'; }
+        if (lost && syncHeld()) return 'held';
+        if (!empty && (row || ACC.foreign) && !decide && !lost) { ACC.choice = row ? 'voll' : 'leer'; accSave(); return 'choice'; }
         how = decide || (empty ? 'take' : 'merge');
       } else if (syncHeld()) return 'held';
       if (how === 'take' && (row || decide)) { // Stand aus dem Konto übernehmen. Ist dort nichts, fängt das Handy leer an.
         syncApply(d || {}, decide ? null : S.active);
         syncMark(row ? Number(row.rev) : 0, row ? syncHash(syncText()) : '', row ? syncIndex(dataPayload()) : {});
-        syncShow(); return 'ok';
+        if (row && back) lostBack(); syncShow(); return 'ok';
       }
-      if (row) { syncApply(syncMerge(dataPayload(), d, ACC.fresh ? null : syncBase()), S.active); syncMark(Number(row.rev), '', syncIndex(d)); syncShow(); } else syncMark(0, '', {});
+      if (row) { syncApply(syncMerge(dataPayload(), d, ACC.fresh ? null : syncBase()), S.active); syncMark(Number(row.rev), '', syncIndex(d)); if (back) lostBack(); syncShow(); } else { syncMark(0, '', {}); lostWarn(); }
       decide = null;
     } else if (!rev && ACC.rev) { ACC.rev = 0; ACC.hash = ''; }
     const text = syncText(), hash = syncHash(text), ix = syncIndex(dataPayload());
@@ -202,7 +208,7 @@ async function syncLoop(decide) {
     let next;
     try { next = await srvMe('/rest/v1/rpc/save_state', { body: `{"p_data":${text},"p_base":${ACC.rev || 0}}` }); }
     catch (e) {
-      if (e.code === '23503') { ACC.expired = true; ACC.gone = true; accSave(); throw { text: ACC_GONE }; }
+      if (e.code === '23503') { ACC.expired = true; ACC.gone = true; accSave(); throw { text: accGoneText() }; }
       if (e.code === '23514' || e.status === 413) throw { text: 'Deine Daten sind zu groß fürs Konto. Speicher bitte ein Backup.' };
       throw e;
     }
@@ -223,13 +229,16 @@ function accBoot() {
     if (document.visibilityState === 'visible') syncNow(); else if (syncDirty() && !ACC.fresh) syncNow(); // beim Weglegen noch schnell sichern
   });
   window.addEventListener('online', () => syncNow());
+  // Sonst ginge der leere Stand gleich nach oben, und die letzte Kopie wäre auch weg
+  if (ACC && !ACC.lost && accLost()) { Object.assign(ACC, { fresh: true, lost: true, foreign: false, choice: false, rev: 0, hash: '' }); accSave(); }
+  const old = brokenRead(); if (old && old.seen && ACC && !ACC.lost && Date.now() - old.at > 30 * DAY) brokenDrop(); // längst ersetzt, nimmt nur noch Platz weg
   // Nach dem Update aus einer Version ohne Verzeichnis: Ist seit dem letzten Abgleich nichts neu, ist dieser Stand der gemeinsame
   if (ACC && ACC.rev && !ACC.fresh && !ACC.choice && !syncDirty() && !syncBase()) syncMark(ACC.rev, ACC.hash, syncIndex(dataPayload()));
   if (ACC) syncNow();
 }
 
 /* ---------- Aktionen ---------- */
-const ACC_GONE = 'Dieses Konto gibt es nicht mehr. Deine Daten auf diesem Handy sind noch da.';
+const accStill = () => (ACC && ACC.lost ? '' : ' Deine Daten auf diesem Handy sind noch da.'), accGoneText = () => 'Dieses Konto gibt es nicht mehr.' + accStill();
 function accForm() { if (!S.ui.acc) S.ui.acc = { mode: ACC ? (ACC.gone ? 'signup' : 'home') : 'login', f: { email: (ACC && ACC.email) || '', password: '', repeat: '', old: '', invite: '', code: '', age16: false, consent: false, wipe: false }, busy: false, error: '', note: '', show: false, guess: '', kept: '' }; return S.ui.acc; }
 /* Häufige Vertipper bei der Adresse: ein Zeichen neben einem bekannten Anbieter */
 const MAIL_HOSTS = ['gmail.com', 'googlemail.com', 'gmx.de', 'gmx.net', 'web.de', 't-online.de', 'outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'icloud.com', 'yahoo.de', 'yahoo.com', 'freenet.de', 'posteo.de'];
@@ -250,7 +259,7 @@ const accGate = () => ACC_ON && !ACC && obEmpty();
 function accMode(mode) { const a = accForm(); a.mode = mode; a.error = ''; a.note = ''; a.busy = false; a.guess = ''; Object.assign(a.f, { code: '', old: '', repeat: '', wipe: false }); if (['password', 'delete', 'home'].includes(mode)) a.f.password = ''; }
 async function accEnter(s) {
   const gate = accGate(), old = ACC || accRead(), same = old && old.uid === s.user.id;
-  ACC = Object.assign({ uid: s.user.id, email: s.user.email || '', last: 0 }, accTokens(s), same ? { rev: old.rev, hash: old.hash, last: old.last, fresh: old.fresh, foreign: old.foreign } : { rev: 0, hash: '', fresh: true, foreign: (!!old && (!old.fresh || old.foreign)) || accFlag(PAST_KEY) });
+  ACC = Object.assign({ uid: s.user.id, email: s.user.email || '', last: 0 }, accTokens(s), same ? { rev: old.rev, hash: old.hash, last: old.last, fresh: old.fresh, foreign: old.foreign, lost: old.lost } : { rev: 0, hash: '', fresh: true, foreign: (!!old && (!old.fresh || old.foreign)) || accFlag(PAST_KEY) });
   accFlag(OUT_KEY, false); accSave(); S.ui.acc = null; accForm().busy = true;
   return accAfter(await syncNow(), gate);
 }
@@ -287,7 +296,7 @@ async function accSubmit() {
   try {
     if (a.mode === 'login') await accEnter(await srv('/auth/v1/token?grant_type=password', { body: { email, password: f.password } }));
     else if (a.mode === 'signup') {
-      const s = await srv('/auth/v1/signup', { body: { email, password: f.password, data: { invite: str(f.invite), consent_at: new Date().toISOString() } } });
+      const s = await srv('/auth/v1/signup', { body: { email, password: f.password, data: { invite: str(f.invite), consent_at: new Date().toISOString(), consent_v: PRIVACY_V } } });
       if (s && s.access_token) await accEnter(s); else { accMode('confirm'); render(); } // nur wenn auf dem Server die Bestätigung per E-Mail an ist
     }
     else if (a.mode === 'confirm') await accEnter(await srv('/auth/v1/verify', { body: { type: 'signup', email, token: code } }));
@@ -305,7 +314,7 @@ async function accSubmit() {
     if (e.code === 'email_not_confirmed') { accMode('confirm'); render(); return; }
     const wrong = e.code === 'invalid_credentials' || e.code === 'invalid_grant';
     if (wrong && ['password', 'delete'].includes(a.mode)) { fail('Das jetzige Passwort stimmt nicht.', a.mode === 'delete' ? 'password' : 'old'); return; }
-    if (wrong && a.mode === 'login' && ACC && ACC.expired && email === ACC.email) { fail('E-Mail oder Passwort stimmt nicht. Hast du das Konto auf einem anderen Gerät gelöscht, gibt es das Konto nicht mehr. Deine Daten auf diesem Handy sind noch da.'); return; }
+    if (wrong && a.mode === 'login' && ACC && ACC.expired && email === ACC.email) { fail('E-Mail oder Passwort stimmt nicht. Hast du das Konto auf einem anderen Gerät gelöscht, gibt es das Konto nicht mehr.' + accStill()); return; }
     fail(accError(e));
   }
 }
@@ -359,10 +368,22 @@ function accAct(act, ds) {
 const accWhen = (t) => (!t ? 'noch nie' : dayKey(t) === dayKey(Date.now()) ? `heute um ${new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : `am ${dateShort(t)}`);
 const accRow = () => (ACC_ON ? rowLink('user', 'Konto', !ACC ? 'Anmelden' : ACC.expired ? 'Neu anmelden' : ACC.choice ? 'Auswahl offen' : 'Angemeldet', 'konto') : '');
 function accNotice() {
-  if (!ACC || !(ACC.expired || ACC.choice)) return '';
-  return `<section class="panel acc-note"><strong>${ACC.gone ? 'Dein Konto gibt es nicht mehr' : ACC.expired ? 'Du bist abgemeldet' : 'Deine Anmeldung ist noch nicht fertig'}</strong><p class="small muted">Deine Daten sind auf diesem Handy, werden aber gerade nicht im Konto gesichert.</p>
+  if (!ACC || !(ACC.expired || ACC.choice) || (ACC.lost && !ACC.gone)) return ''; // lost: Das sagt schon der Streifen ganz oben
+  return `<section class="panel acc-note"><strong>${ACC.gone ? 'Dein Konto gibt es nicht mehr' : ACC.expired ? 'Du bist abgemeldet' : 'Deine Anmeldung ist noch nicht fertig'}</strong><p class="small muted">Deine Daten ${ACC.lost ? 'werden' : 'sind auf diesem Handy, werden aber'} gerade nicht im Konto gesichert.</p>
     <button class="btn" type="button" data-act="go" data-to="konto">${ACC.gone ? 'Ansehen' : ACC.expired ? 'Neu anmelden' : 'Weiter'}</button></section>`;
 }
+/* Streifen ganz oben: Die Daten auf diesem Handy waren beim Start weg oder unlesbar */
+function lostWarn() {
+  const el = $('#lostwarn'), b = brokenRead(), acc = !!ACC && !!ACC.lost && !ACC.gone, on = acc || (!!b && !b.seen); if (!el) return;
+  el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+  const [t, btn] = acc ? [`<strong>Deine Daten fehlen gerade auf diesem Handy.</strong> ${ACC.expired ? 'Melde dich neu an, dann kommen sie aus deinem Konto zurück.' : 'Sie kommen aus deinem Konto zurück, sobald du wieder Verbindung hast.'}`,
+    ACC.expired ? '<button class="btn" type="button" data-act="go" data-to="konto">Neu anmelden</button>' : '<button class="btn" type="button" data-act="lost-get">Jetzt holen</button>']
+    : ['<strong>Deine Daten auf diesem Handy lassen sich nicht mehr lesen.</strong> Speicher sie als Datei und schreib uns, vielleicht ist noch etwas zu retten. Hast du ein Konto oder ein Backup, holst du sie damit zurück.',
+      '<button class="btn" type="button" data-act="lost-save">Als Datei speichern</button><button class="btn" type="button" data-act="lost-hide">Ausblenden</button>'];
+  el.innerHTML = `<div class="wrap"><p>${t}</p><div class="btn-row">${btn}</div></div>`;
+}
+/* Der Stand aus dem Konto ist da. Der unlesbare Rest bleibt noch eine Weile unter „Einstellungen und Backup“ */
+function lostBack() { lostWarn(); S.ui.flash = 'Deine Daten sind wieder da. Sie kommen aus deinem Konto.'; }
 const accBad = (k) => (S.ui.acc.bad === k ? ' bad' : ''), badAttr = (k) => (S.ui.acc.bad === k ? 'aria-invalid="true"' : '');
 /* Berichtigt: Rahmen und Meldung verschwinden sofort */
 function accFixed(k, el) { const a = accForm(); if (a.bad !== k) return; a.bad = ''; a.error = ''; el.removeAttribute('aria-invalid'); const l = el.closest('.bad'), e = document.querySelector('.acc-form .err'); if (l) l.classList.remove('bad'); if (e) e.remove(); }
@@ -376,8 +397,8 @@ const accCode = () => accInput('code', 'Code aus der E-Mail', 'text', 'autocompl
 const accLink = (mode, label) => `<button class="link" type="button" data-act="acc-mode" data-val="${mode}">${label}</button>`;
 /* Formulare: [Titel, Text, Felder, Knopf, Verweise] */
 const ACC_FORMS = {
-  login: () => ['Anmelden', ACC && ACC.expired ? 'Melde dich neu an, damit deine Daten wieder im Konto gesichert werden.' : 'Dann sind deine Pläne und Trainings auf jedem Handy da.', accMail() + accPass('Passwort'), 'Anmelden', accLink('forgot', 'Passwort vergessen?') + accLink('signup', 'Konto erstellen')],
-  signup: () => ['Konto erstellen', ACC && ACC.gone ? `${ACC_GONE} Du kannst ein neues Konto anlegen und sie mitnehmen.` : 'Deine Daten werden gesichert und sind nach einem Handywechsel wieder da. Satzbuch ist kostenlos und noch im Test: Es kann mal haken, sag dann einfach Bescheid.', `${accInput('invite', 'Einladungscode', 'text', 'autocomplete="off" maxlength="20"')}${accMail()}${accPass('Passwort (mindestens 8 Zeichen)', true)}
+  login: () => ['Anmelden', ACC && ACC.expired ? (ACC.lost ? 'Melde dich neu an, dann kommen deine Daten aus deinem Konto zurück.' : 'Melde dich neu an, damit deine Daten wieder im Konto gesichert werden.') : 'Dann sind deine Pläne und Trainings auf jedem Handy da.', accMail() + accPass('Passwort'), 'Anmelden', accLink('forgot', 'Passwort vergessen?') + accLink('signup', 'Konto erstellen')],
+  signup: () => ['Konto erstellen', ACC && ACC.gone ? `${accGoneText()} Du kannst ein neues Konto anlegen${ACC.lost ? '' : ' und sie mitnehmen'}.` : 'Deine Daten werden gesichert und sind nach einem Handywechsel wieder da. Satzbuch ist kostenlos und noch im Test: Es kann mal haken, sag dann einfach Bescheid.', `${accInput('invite', 'Einladungscode', 'text', 'autocomplete="off" maxlength="20"')}${accMail()}${accPass('Passwort (mindestens 8 Zeichen)', true)}
     <label class="acc-check${accBad('age16')}"><input type="checkbox" id="acc-age16" ${badAttr('age16')} ${S.ui.acc.f.age16 ? 'checked' : ''} data-bind="acc" data-f="age16"><span>Ich bin mindestens ${AGE_MIN} Jahre alt.</span></label>
     <label class="acc-check${accBad('consent')}"><input type="checkbox" id="acc-consent" ${badAttr('consent')} ${S.ui.acc.f.consent ? 'checked' : ''} data-bind="acc" data-f="consent"><span>Ich stimme zu, dass meine Trainings-, Ernährungs- und Körperdaten in meinem Konto gespeichert werden. Darunter sind auch Gesundheitsdaten, zum Beispiel Gewicht, Umfänge, Beschwerden, eine Schwangerschaft und Notizen, wenn ich sie eintrage. Das kann ich jederzeit beenden, indem ich das Konto lösche.</span></label>
     ${accGuess()}`, 'Konto erstellen', accLink('login', 'Ich habe schon ein Konto')],
@@ -422,30 +443,31 @@ function viewAccount() {
   const [title, sub, fields, button, links] = ACC_FORMS[a.mode]();
   return `<form class="panel acc-form" data-acc="1" novalidate><h2>${title}</h2>${sub ? `<p class="small muted">${sub}</p>` : ''}${button ? '' : msg}${fields}${button ? msg : ''}
     ${button ? `<button class="btn ${a.mode === 'delete' ? 'danger solid' : 'primary'} big" type="submit"${off}>${a.busy ? 'Einen Moment …' : button}</button>` : ''}<div class="acc-links">${links}</div>
-    ${ACC && ACC.expired && !ACC.gone ? '<p class="small muted">Deine Daten auf diesem Handy sind noch da.</p>' : ''}</form>${['login', 'signup'].includes(a.mode) ? legalLinks() : ''}
+    ${ACC && ACC.expired && !ACC.gone && !ACC.lost ? `<p class="small muted">${accStill().trim()}</p>` : ''}</form>${['login', 'signup'].includes(a.mode) ? legalLinks() : ''}
   ${a.mode === 'login' && !ACC && !obEmpty() ? '<p class="small muted">Ohne Anmeldung liegen deine Daten nur auf diesem Handy.</p>' : ''}`;
 }
+const PRIVACY_V = '2026-12-27'; // Fassung von Zustimmung und Datenschutztext, bei jeder Änderung daran hochsetzen. Der Server merkt sie sich beim Anlegen des Kontos
 const textPanel = (h, t) => `<section class="panel"><h3>${h}</h3>${t.filter(Boolean).map((x) => `<p class="small">${x}</p>`).join('')}</section>`;
 const extLink = (url, label) => `<a class="link" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
 function viewPrivacy() {
   const p = textPanel;
   return p('Anbieter und Verantwortlicher', [[SERVER.operator, SERVER.address, SERVER.contact].filter(Boolean).map(esc).join('<br>') || 'Noch offen', SERVER.imprint ? extLink(SERVER.imprint, 'Vollständiges Impressum') : ''])
     + p('Ohne Konto', ['Deine Pläne, Trainings, Ernährung und Körperwerte liegen nur auf deinem Handy. Wir können sie nicht sehen.'])
-    + p('Mit Konto', [`Ein Konto geht erst ab ${AGE_MIN} Jahren.`, 'Wir speichern deine E-Mail-Adresse, dein Passwort in verschlüsselter Form, deinen Einladungscode, den Zeitpunkt deiner Zustimmung und deine Daten aus der App: Pläne, Trainings, Ernährung, Gewicht, Umfänge, Größe, Alter, Geschlecht, Name, Notizen und worauf dein Plan Rücksicht nehmen soll (zum Beispiel Knie, Blutdruck oder Schwangerschaft), soweit du sie einträgst.',
+    + p('Mit Konto', [`Ein Konto geht erst ab ${AGE_MIN} Jahren.`, 'Wir speichern deine E-Mail-Adresse, dein Passwort in verschlüsselter Form, deinen Einladungscode, wann du welcher Fassung dieses Textes zugestimmt hast, und deine Daten aus der App: Pläne, Trainings, Ernährung, Gewicht, Umfänge, Größe, Alter, Geschlecht, Name, Notizen und worauf dein Plan Rücksicht nehmen soll (zum Beispiel Knie, Blutdruck oder Schwangerschaft), soweit du sie einträgst.',
       'Ein Teil davon sind Gesundheitsdaten, zum Beispiel Gewicht, Beschwerden oder eine Schwangerschaft. Wir speichern sie nur, weil du beim Erstellen des Kontos zugestimmt hast, und nur, um deine Daten zu sichern und auf deinen Geräten anzuzeigen. Keine Werbung, kein Verkauf, keine Auswertung.',
       'Die Daten liegen beim Dienst Supabase in einem Rechenzentrum in der EU. Supabase ist eine Firma aus den USA und arbeitet dabei in unserem Auftrag. Andere Nutzer sehen deine Daten nicht. Der Betreiber könnte sie technisch einsehen und tut das nur, wenn es für Hilfe oder Sicherheit nötig ist.'])
-    + p('Rechtsgrundlage und Dauer', ['Dein Konto verwalten wir, damit du die App nutzen kannst (Art. 6 Abs. 1 b DSGVO). Gesundheitsdaten speichern wir nur mit deiner Zustimmung (Art. 9 Abs. 2 a DSGVO). Du kannst sie jederzeit zurücknehmen, indem du dein Konto löschst.', 'Wir speichern alles, solange dein Konto besteht. Löschst du es, sind die Daten sofort weg. Sicherungskopien beim Dienst verschwinden danach von selbst.'])
-    + p('Gemeinsame Produktliste', ['Legst du ein Produkt mit Barcode selbst an, kannst du es für alle Satzbuch-Nutzer teilen. Das passiert nur, wenn du den Haken setzt. Andere sehen dann Barcode, Name, Marke und Nährwerte, aber nicht, von wem es kommt. Nimmst du den Haken wieder weg, verschwindet das Produkt aus der Liste.', 'Wir speichern intern, wer es angelegt hat, um Missbrauch zu verhindern. Löschst du dein Konto, wird diese Verbindung entfernt, ein geteiltes Produkt bleibt in der Liste.', 'Meldest du ein Produkt als falsch, speichern wir das zusammen mit deinem Konto, damit jeder nur einmal melden kann.'])
+    + p('Rechtsgrundlage und Dauer', ['Dein Konto verwalten wir, damit du die App nutzen kannst (Art. 6 Abs. 1 b DSGVO). Gesundheitsdaten speichern wir nur mit deiner Zustimmung (Art. 9 Abs. 2 a DSGVO). Du kannst sie jederzeit zurücknehmen, indem du dein Konto löschst.', 'Wir speichern alles, solange dein Konto besteht. Damit nichts verloren geht, heben wir auch die letzten fünf Stände auf. Löschst du dein Konto, ist alles sofort weg. Sicherungskopien beim Dienst verschwinden danach von selbst.'])
+    + p('Gemeinsame Produktliste', ['Suchst du mit Konto ein Lebensmittel, schaut die App auch in dieser Liste nach. Dein Suchwort oder der Barcode geht dafür an unseren Server.', 'Legst du ein Produkt mit Barcode selbst an, kannst du es für alle Satzbuch-Nutzer teilen. Das passiert nur, wenn du den Haken setzt. Andere sehen dann Barcode, Name, Marke und Nährwerte, aber nicht, von wem es kommt. Nimmst du den Haken wieder weg, verschwindet das Produkt aus der Liste.', 'Wir speichern intern, wer es angelegt hat, um Missbrauch zu verhindern. Löschst du dein Konto, wird diese Verbindung entfernt, ein geteiltes Produkt bleibt in der Liste.', 'Meldest du ein Produkt als falsch, speichern wir das zusammen mit deinem Konto, damit jeder nur einmal melden kann.'])
     + (PUSH_ON ? p('Benachrichtigungen', ['Schaltest du Benachrichtigungen ein, speichern wir eine technische Adresse deines Handys, deine Zeitzone und wann du woran erinnert werden willst. Während einer Trainingspause steht auf dem Server auch, wann sie endet und welche Übung danach kommt. Das wird gleich danach gelöscht.', 'Zugestellt werden die Nachrichten über den Dienst deines Geräts, zum Beispiel von Apple oder Google, beides Firmen aus den USA. Der Inhalt ist verschlüsselt, lesen kann ihn nur dein Handy. Der Dienst sieht aber, dass und wann Satzbuch dir etwas schickt.', 'Schaltest du sie aus oder meldest du dich ab, löschen wir die Adresse sofort.']) : '')
     + p('Löschen und mitnehmen', ['Unter „Konto“ löschst du dein Konto mit allen Daten sofort und auf Wunsch auch die Daten auf deinem Handy.', 'Unter „Einstellungen und Backup“ speicherst du alles, was du in der App eingetragen hast, als Datei. E-Mail-Adresse und Zeitpunkt der Zustimmung sind nicht darin, die nennen wir dir auf Anfrage.'])
     + p('Andere Dienste', [`Die App wird über GitHub Pages ausgeliefert${FONTS_LOCAL ? '' : ', die Schriften kommen von Google Fonts'}. ${FONTS_LOCAL ? 'GitHub ist eine Firma' : 'Beides sind Firmen'} aus den USA. Suchst du ein Lebensmittel oder scannst du einen Barcode, fragt die App Open Food Facts in Frankreich. Diese Dienste sehen dabei deine IP-Adresse, aber nicht deine Trainingsdaten.`, CHAT_ON ? 'Ohne den Coach geht an Claude nur, was du selbst kopierst und dort einfügst.' : 'An Claude geht nur, was du selbst kopierst und dort einfügst.'])
     + (CHAT_ON ? p('Coach', [`Den Coach gibt es ab ${CHAT_AGE} Jahren und erst, wenn du ihn einschaltest. Stellst du eine Frage, gehen sie, der letzte Teil des Gesprächs und eine Zusammenfassung deiner Daten über unseren Server an Anthropic in den USA: Ziel, Erfahrung, Alter, Geschlecht, Größe, Gewicht, Beschwerden, Plan, letzte Trainings und Ernährung. Dein Name und deine E-Mail gehen nicht mit.`, 'Wir speichern deine Fragen und die Antworten nicht, nur wie viele Fragen du am Tag stellst. Anthropic löscht sie in der Regel nach 30 Tagen, bei Verdacht auf Missbrauch später. Der Verlauf liegt nur auf deinem Handy.', 'Deine Zustimmung beendest du im Coach unter „Löschen oder ausschalten“. Danach geht nichts mehr dorthin.']) : '')
-    + p('Deine Rechte', ['Du kannst Auskunft, Berichtigung, Löschung und Einschränkung verlangen und deine Daten mitnehmen. Schreib dafür an die Adresse oben. Du kannst dich auch bei einer Datenschutzbehörde beschweren.', 'Stand: Dezember 2026']);
+    + p('Deine Rechte', ['Du kannst Auskunft, Berichtigung, Löschung und Einschränkung verlangen und deine Daten mitnehmen. Schreib dafür an die Adresse oben. Du kannst dich auch bei einer Datenschutzbehörde beschweren.', `Stand: ${keyToDate(PRIVACY_V).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}`]);
 }
 function viewSources() {
   const p = textPanel;
   return p('Lebensmittel', [`Produkte mit Barcode: ${extLink('https://de.openfoodfacts.org', 'Open Food Facts')}, eine offene Datenbank, veröffentlicht unter der ${extLink('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}.`, `Grundlebensmittel: Bundeslebensmittelschlüssel 4.0 des Max Rubner-Instituts, ${extLink('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Die Werte liegen in der App, die Namen sind teils gekürzt.`])
-    + p('Trainingsregeln', ['Wiederholungen, Sätze, Pausen, Zyklen und Deload folgen Übersichtsarbeiten und Leitlinien aus der Sportwissenschaft. Wo die Forschung keine genaue Zahl hergibt, nimmt die App bewährte Werte aus der Praxis.', 'Die App ersetzt keinen Arzt und keinen Trainer, der dir zusieht.'])
+    + p('Trainingsregeln', ['Wiederholungen, Sätze, Pausen, Zyklen und Deload folgen Übersichtsarbeiten und Leitlinien aus der Sportwissenschaft. Wo die Forschung keine genaue Zahl hergibt, nimmt die App bewährte Werte aus der Praxis.', 'Gut belegt ist zum Beispiel, wie viele Sätze pro Muskel sich lohnen. Wann eine leichte Woche kommt und in welchen Schritten das Gewicht steigt, ist vor allem Erfahrung.', 'Die App ersetzt keinen Arzt und keinen Trainer, der dir zusieht.'])
     + p('Kalorien und Körper', ['Grundumsatz nach Mifflin und St Jeor, Eiweiß nach Übersichtsarbeiten zu Krafttraining. Alle Werte sind Schätzungen. Dein Gewicht über mehrere Wochen zeigt, ob sie zu dir passen.'])
     + p('Software', [`Barcode-Erkennung: ${extLink('https://github.com/zxing-js/library', 'ZXing')}, Apache-Lizenz 2.0.`, `Schriften: Barlow Condensed und Inter, ${extLink('https://openfontlicense.org', 'SIL Open Font License 1.1')}.`]);
 }

@@ -45,10 +45,14 @@ function askBad(q, f) {
   if (q.kind === 'date' && f.eventAt && f.eventAt < dayKey(Date.now())) return 'Dieser Tag ist schon vorbei.';
   return '';
 }
-const askDone = (q, f) => (askBad(q, f) ? false : !!q.opt || (q.multi ? (f[q.k] || []).length > 0 : q.list.some((x) => x.id === f[q.k])));
+/* Hyrox passt nicht in die Schwangerschaft: Statt des Plans gibt es den Wechsel zu „Gesund und fit“. act = Knopf im Einstieg oder unter „Neuer Plan“ */
+const careStop = (f) => f.type === 'hyrox' && (f.care || []).includes('schwanger');
+const careStopBox = (f, act) => (careStop(f) ? `<div class="note care-stop"><p>In der Schwangerschaft und in der ersten Zeit danach passt ein Hyrox-Plan nicht. Besser ist „Gesund und fit“, abgesprochen mit deiner Ärztin, deinem Arzt oder deiner Hebamme.</p><button class="btn" type="button" data-act="${act}">Zu „Gesund und fit“ wechseln</button></div>` : '');
+function fitInstead(f) { const gym = /^gym/.test(f.equipment); askSet(f, 'type', 'bodybuilding'); f.goal = 'gesund'; if (gym) f.equipment = 'gym'; }
+const askDone = (q, f) => (askBad(q, f) || (q.k === 'care' && careStop(f)) ? false : !!q.opt || (q.multi ? (f[q.k] || []).length > 0 : q.list.some((x) => x.id === f[q.k])));
 /* Erste Frage ohne Antwort, sonst null. page = nur auf dieser Seite */
 const askOpen = (f, page) => planAsks(f).find((q) => (!page || q.page === page) && !askDone(q, f)) || null;
-const askMiss = (q, f) => askBad(q, f) || (q.multi ? 'Wähl bitte mindestens eine Antwort aus.' : 'Hier fehlt noch deine Antwort.');
+const askMiss = (q, f) => askBad(q, f) || (q.k === 'care' && careStop(f) ? 'Damit gibt es keinen Hyrox-Plan. Wechsle zu „Gesund und fit“ oder wähl eine andere Trainingsart.' : '') || (q.multi ? 'Wähl bitte mindestens eine Antwort aus.' : 'Hier fehlt noch deine Antwort.');
 
 /* Erfahrung gehört zur Sportart: Wer Krafttraining kennt, kann beim Laufen neu sein. Gemerkt in profile.exp */
 const EXP_KEYS = ['did', 'level', 'pause', 'tech'], expKey = (type) => DID_WHAT[type] || type;
@@ -119,7 +123,7 @@ function askForm(q, f, miss) {
   const on = (v) => (q.multi ? (f[q.k] || []).includes(v) : f[q.k] === v), small = !q.list || q.list.every((x) => !x.hint);
   const body = q.kind ? askInput(q, f, 'form') : q.pill ? `<div class="ob-pills" role="group" aria-label="${esc(q.ask)}">${q.list.map((x) => `<button type="button" aria-pressed="${on(x.id)}" data-act="chip" data-group="${q.k}" data-val="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>`
     : `<div class="${small ? 'chips' : `goal-grid${q.list.length === 3 ? ' three' : ''}`}">${q.list.map((x) => `<button class="${small ? 'chip' : 'chip-card'}" type="button" aria-pressed="${on(x.id)}" data-act="chip" data-group="${q.k}" data-val="${esc(x.id)}">${esc(x.label)}${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</button>`).join('')}</div>`;
-  return `<fieldset data-q="${q.k}"><legend>${esc(q.ask)}${q.opt ? ' <span class="muted small">(freiwillig)</span>' : ''}</legend>${body}${miss === q.k ? `<p class="err small" role="alert">${esc(askMiss(q, f))}</p>` : ''}${q.k === 'care' ? `<p class="small muted">${HEALTH_HINT}</p>` : q.k === 'did' && f.did && !askOpen(f, 'stand') && levelNote(f) ? `<p class="small muted">${esc(levelNote(f))}</p>` : ''}</fieldset>`;
+  return `<fieldset data-q="${q.k}"><legend>${esc(q.ask)}${q.opt ? ' <span class="muted small">(freiwillig)</span>' : ''}</legend>${body}${miss === q.k ? `<p class="err small" role="alert">${esc(askMiss(q, f))}</p>` : ''}${q.k === 'care' ? `${careStopBox(f, 'care-fit')}<p class="small muted">${HEALTH_HINT}</p>` : q.k === 'did' && f.did && !askOpen(f, 'stand') && levelNote(f) ? `<p class="small muted">${esc(levelNote(f))}</p>` : ''}</fieldset>`;
 }
 /* Fragen als Auswahllisten (Trainingsprofil) */
 function askSelect(q, d) {
@@ -131,7 +135,7 @@ function askSelect(q, d) {
 }
 /* Hinweise zum fertigen Plan, im Einstieg und unter „Neuer Plan“ gleich. all = auch das, was sonst in der Beschreibung des Plans steht */
 function planHints(f, p, all) {
-  const max = Math.max(...p.days.map(obDayMin)), out = [aimNote(f), all && careNote(f), all && ageNote(f), all && eventNote(f), all && longNote(f, p.days)].filter(Boolean);
+  const max = Math.max(...p.days.map(obDayMin)), out = [all && aimNote(f), all && careNote(f), all && ageNote(f), all && eventNote(f), all && longNote(f, p.days)].filter(Boolean);
   if (Number(f.minutes) - max >= 15) out.push(`Die Trainings sind kürzer als ${f.minutes} Minuten. ${f.type === 'mobility' ? 'Länger zu dehnen bringt kaum etwas extra.' : `${+f.days >= 4 ? 'Bei so vielen Tagen' : 'Für deinen Stand'} reicht das.`}`);
   if (obThin(p)) out.push('In dieser Zeit schafft die App nur wenige Sätze pro Muskel. Ein Tag oder 10 Minuten mehr bringen dir deutlich mehr.');
   return out;

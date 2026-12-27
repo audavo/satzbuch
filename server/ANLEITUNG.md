@@ -14,6 +14,8 @@ Die Namen der Menüpunkte bei Supabase ändern sich manchmal leicht.
 
 Links **SQL Editor** öffnen, den ganzen Inhalt von `schema.sql` einfügen und ausführen. Es muss „Success“ erscheinen.
 
+**Nach einem Update** dieselbe Datei noch einmal ganz ausführen, vorhandene Daten bleiben. Vor Fassung 2.23.0 der App gilt das für `schema.sql` (ältere Stände, Zustimmung) und `schema_foods.sql` (Sperre für gemeldete Produkte). Erst der Server, dann die App: Der Datenschutztext der App beschreibt schon den neuen Server.
+
 ## 3. Anmeldung einstellen
 
 Unter **Authentication → Sign In / Providers → Email**:
@@ -56,11 +58,20 @@ Mit eigenem Mailversand geht es in der App von allein:
 2. In den Vorlagen „Reset password“ und „Confirm signup“ den Code `{{ .Token }}` statt des Links einsetzen. Links öffnen auf dem iPhone Safari statt der App.
 3. In `js/account.js` `mail: true` setzen.
 
+**Daten verloren?** Der Server hebt pro Konto die letzten fünf Stände auf, höchstens einen pro Tag und dazu einen, wenn auf einmal mehr als die Hälfte fehlt:
+
+```sql
+select * from public.alte_staende('mail@beispiel.de');
+select public.stand_zurueck('mail@beispiel.de', 123);
+```
+
+Die Nummer steht in der Spalte `rev`. Beim nächsten Öffnen lädt die App diesen Stand.
+
 ## 7. Gemeinsame Produktliste
 
 Im **SQL Editor** den Inhalt von `schema_foods.sql` ausführen. Danach finden alle Nutzer die Produkte, die andere mit Barcode angelegt haben. Ohne diesen Schritt läuft die App trotzdem, sie teilt dann nur nichts.
 
-Am Ende der Datei stehen Befehle, mit denen du gemeldete Produkte ansiehst, wieder einblendest oder löschst.
+Am Ende der Datei stehen Befehle, mit denen du gemeldete Produkte ansiehst, wieder freigibst, selbst sperrst oder löschst. Nach zwei Meldungen von anderen ist ein Produkt gesperrt, und nur du kannst es freigeben.
 
 ## 8. Coach (Fragen an Claude in der App)
 
@@ -94,7 +105,7 @@ Abschalten: `select cron.unschedule('satzbuch-push');`. Das Schlüsselpaar in `p
 
 - Registrieren mit falschem und mit bereits benutztem Code muss scheitern.
 - Zwei Testkonten anlegen: Keines darf Daten des anderen sehen.
-- Konto löschen: Der Nutzer und seine Zeile in `app_state` müssen weg sein.
+- Konto löschen: Der Nutzer und seine Zeilen in `app_state`, `app_state_old` und `consents` müssen weg sein.
 
 ## Auf dem eigenen Rechner testen
 

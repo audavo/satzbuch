@@ -40,7 +40,7 @@ function chatContext() {
   const own = Object.keys(S.exset).filter((k) => (S.exset[k].weights || []).length).slice(0, 12);
   if (own.length) L.push('', 'Vorhandene Gewichte am Gerät (kg):', ...own.map((k) => `- ${k}: ${S.exset[k].weights.map((v) => fmt(v, 2)).join(' / ')}`));
   const g = goals(), days = Array.from({ length: 7 }, (_, i) => daySum(shiftKey(dayKey(Date.now()), -1 - i))).filter((x) => x.n);
-  L.push('', `Ernährung: Ziel ${fmt(g.kcal, 0)} kcal, Eiweiß ${fmt(g.protein, 0)} g${g.isDefault ? ' (Standardwert, nicht berechnet)' : ''}.${days.length ? ` Schnitt der letzten ${days.length} eingetragenen Tage: ${fmt(days.reduce((x, y) => x + y.kcal, 0) / days.length, 0)} kcal, ${fmt(days.reduce((x, y) => x + y.protein, 0) / days.length, 0)} g Eiweiß.` : ' Nichts eingetragen.'}`);
+  L.push('', `Ernährung: ${g.none ? 'Kein Kalorienziel' : `Ziel ${fmt(g.kcal, 0)} kcal, Eiweiß ${fmt(g.protein, 0)} g${g.isDefault ? ' (Standardwert, nicht berechnet)' : ''}`}.${days.length ? ` Schnitt der letzten ${days.length} eingetragenen Tage: ${fmt(days.reduce((x, y) => x + y.kcal, 0) / days.length, 0)} kcal, ${fmt(days.reduce((x, y) => x + y.protein, 0) / days.length, 0)} g Eiweiß.` : ' Nichts eingetragen.'}`);
   return L.join('\n').slice(0, 13500);
 }
 

@@ -134,6 +134,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   eye: '<svg viewBox="0 0 24 24"><circle class="ic-t" cx="12" cy="12" r="8.2"/><path class="ic-f" d="M12 3.8a8.2 8.2 0 0 1 0 16.4z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5v11a1 1 0 0 0 1.5.9l8.7-5.5a1 1 0 0 0 0-1.8L10 5.6a1 1 0 0 0-1.5.9z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><path class="ic-a" d="M4 10V8.2A3.2 3.2 0 0 1 7.2 5h9.6A3.2 3.2 0 0 1 20 8.2V10z"/><rect x="4" y="5" width="16" height="15.5" rx="3.2"/><path d="M4 10h16M8.3 3v3.6M15.7 3v3.6"/><circle class="ic-f" cx="15.4" cy="15.5" r="1"/></svg>',
@@ -214,7 +215,7 @@ const CARE = [
   { id: 'schwanger', label: 'Schwanger oder stillend' }, { id: 'herz', label: 'Herz oder Blutdruck' }
 ];
 const careList = (type) => CARE.filter((c) => (type === 'ausdauer' ? !['ruecken', 'schulter', 'beine'].includes(c.id) : type === 'hyrox' ? c.id !== 'beine' : type === 'mobility' ? !['beine', 'schonend'].includes(c.id) : true));
-const HEALTH_HINT = 'Herz, Blutdruck, Gelenke, frisch operiert oder schwanger? Klär das Training vorher ärztlich ab. Hör sofort auf bei Schmerz oder Druck in der Brust, Schwindel oder ungewohnter Atemnot.';
+const HEALTH_HINT = 'Herz, Blutdruck, Diabetes, Nieren, Gelenke, frisch operiert oder schwanger? Klär Training und Ernährung vorher ärztlich ab. Hör sofort auf bei Schmerz oder Druck in der Brust, Schwindel oder ungewohnter Atemnot.';
 /* So weit läuft jemand zurzeit am Stück (km). Entscheidet, ob es mit Gehpausen losgeht und wie lang die Läufe werden */
 const RUNS = [{ id: '0', label: 'Noch gar nicht' }, { id: '3', label: '2 bis 3 km' }, { id: '5', label: 'Etwa 5 km' }, { id: '8', label: 'Etwa 8 km' }, { id: '10', label: 'Etwa 10 km' }, { id: '15', label: '15 km oder mehr' }];
 const HCLASS = [{ id: 'w', label: 'Frauen' }, { id: 'wp', label: 'Frauen Pro' }, { id: 'm', label: 'Männer' }, { id: 'mp', label: 'Männer Pro' }];
@@ -250,12 +251,41 @@ const LS_KEY = 'satzbuch.v1';
 const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
 function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me }; }
 let lsLast = null; // was dieses Fenster zuletzt gelesen oder geschrieben hat
-function lsRead() { try { lsLast = localStorage.getItem(LS_KEY); return JSON.parse(lsLast || 'null'); } catch (e) { return null; } }
+let lsLost = ''; // beim letzten Lesen: '' = Daten da, 'weg' = nichts gespeichert, 'defekt' = nicht lesbar. Wichtig fürs Konto (accBoot): Ein leerer Start darf es nie leeren
+function lsRead() {
+  lsLost = '';
+  try { lsLast = localStorage.getItem(LS_KEY); } catch (e) { return null; } // Speicher gesperrt, dann gibt es auch keine Anmeldung
+  if (!lsLast || lsLast === 'null') { lsLost = 'weg'; return null; }
+  let d = null; try { d = JSON.parse(lsLast); } catch (e) { /* abgeschnitten oder beschädigt */ }
+  if (isRow(d)) return d;
+  lsLost = 'defekt'; brokenKeep(lsLast); return null;
+}
+/* Was sich nicht lesen lässt, kommt zur Seite, bevor etwas Neues gespeichert wird. Vielleicht ist daraus noch etwas zu retten.
+   Gespeichert als „Zeitpunkt|gesehen|Text“. Passt es nicht doppelt in den Speicher, wird es verschoben, sonst bleibt es wenigstens, solange die App offen ist */
+const BROKEN_KEY = 'satzbuch.defekt';
+let brokenMem = null;
+function brokenRead() {
+  let t = null; try { t = localStorage.getItem(BROKEN_KEY); } catch (e) { /* storage blocked */ }
+  const m = /^(\d+)\|([01])\|/.exec(t || ''); return m ? { at: +m[1], seen: m[2] === '1', text: t.slice(m[0].length) } : brokenMem;
+}
+function brokenKeep(text) {
+  const old = brokenRead(); if (old && old.text.length > text.length) return;
+  brokenMem = { at: Date.now(), seen: false, text }; const v = `${brokenMem.at}|0|${text}`;
+  try { localStorage.setItem(BROKEN_KEY, v); return; } catch (e) { /* zu groß für zweimal */ }
+  try { localStorage.removeItem(LS_KEY); localStorage.setItem(BROKEN_KEY, v); lsLast = null; } catch (e) { try { localStorage.setItem(LS_KEY, text); } catch (e2) { /* nur noch im Arbeitsspeicher */ } }
+}
+function brokenSeen() { const b = brokenRead(); if (!b || b.seen) return; b.seen = true; try { if (localStorage.getItem(BROKEN_KEY)) localStorage.setItem(BROKEN_KEY, `${b.at}|1|${b.text}`); } catch (e) { /* storage blocked */ } }
+function brokenDrop() { brokenMem = null; try { localStorage.removeItem(BROKEN_KEY); } catch (e) { /* storage blocked */ } }
 function lsWrite() {
   let ok = true;
   try { const now = localStorage.getItem(LS_KEY); if (now && lsLast && now !== lsLast) lsOther(JSON.parse(now), JSON.parse(lsLast)); } catch (e) { /* nicht lesbar: dann gilt dieses Fenster */ } // ein zweites Fenster hat inzwischen gespeichert
   try {
-    const text = JSON.stringify(dataPayload()); localStorage.setItem(LS_KEY, text); lsLast = text;
+    const text = JSON.stringify(dataPayload());
+    try { localStorage.setItem(LS_KEY, text); } catch (e) { // voll: Der aktuelle Stand geht vor, ein schon ersetzter unlesbarer macht Platz
+      const b = brokenRead(); if (!b || !b.seen) throw e;
+      brokenDrop(); brokenMem = b; localStorage.setItem(LS_KEY, text);
+    }
+    lsLast = text;
   } catch (e) { ok = false; }
   saveWarn(!ok); accChanged(); // accChanged: Abgleich mit dem Konto (account.js)
 }
@@ -299,12 +329,13 @@ function migrateData(workouts) {
   }));
 }
 function applyData(d) {
-  if (!d) return;
+  d = cleanData(d); if (!d) return; // pruefen.js
   S.profile = d.profile || null;
   const plans = Array.isArray(d.plans) ? d.plans : d.plan ? [d.plan] : [];
   S.plans = plans.map(fixPlan).filter(Boolean);
   S.sel = d.sel && activePlans().some((p) => p.id === d.sel) ? d.sel : (activePlans()[0] || { id: null }).id;
   S.active = d.active || null;
+  if (S.active) S.active.exercises.forEach((e) => { e.mode = e.mode || 'kraft'; e.sets.forEach((s) => { SET_TEXTS.forEach((f) => { if (s[f] == null) s[f] = ''; }); }); });
   S.nut = { days: (d.nut && d.nut.days) || {}, foods: (d.nut && d.nut.foods) || {}, goals: (d.nut && d.nut.goals) || null };
   S.exinfo = d.exinfo && typeof d.exinfo === 'object' ? d.exinfo : {};
   S.exnotes = d.exnotes && typeof d.exnotes === 'object' ? d.exnotes : {};
@@ -470,8 +501,9 @@ function guideFor(name) {
   const k = exSlug(name);
   if (S.exinfo[k]) return S.exinfo[k];
   if (GUIDES[k]) return GUIDES[k];
-  const e = catEntry(name);
-  return e ? GUIDES[exSlug(e.n)] || [e.n].concat(e.a || []).map((n) => GUIDES[exSlug(n)]).find(Boolean) || null : null;
+  const e = catEntry(name), bare = String(name || '').replace(/\s+mit band$/i, '');
+  if (!e) return bare !== name && ASSISTED.test(name) ? guideFor(bare) : null; // „Dips mit Band“ gehen wie Dips
+  return GUIDES[exSlug(e.n)] || [e.n].concat(e.a || []).map((n) => GUIDES[exSlug(n)]).find(Boolean) || null;
 }
 /* Dieselbe Bewegung zuerst: Fly für Fly, Bein nach hinten für Bein nach hinten */
 const MOVES = [/fly|pec deck|fliegende/i, /kickback/i, /abdukt/i, /thrust|bridge/i, /crunch|bauchmaschine|sit-up|twist/i, /beinheben/i, /stütz|plank|dead bug|pallof|wheel/i, /gehen/i, /trizepsdrücken|trizepsmaschine/i, /über kopf|overhead|french/i, /scott|schrägbank-curls|bayesian/i];

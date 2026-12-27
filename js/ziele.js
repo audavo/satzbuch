@@ -1,18 +1,21 @@
 /* Satzbuch Tagesziele: Kalorien, Nährwerte und Trinkmenge aus den Körperdaten, Bewertung der Tage und Hinweise, wenn ein Ziel nicht mehr passt.
-   S.nut.goals = { kcal, protein, carbs, fat, water, at, body: { weight, height, age, sex, activity, target }, was: [frühere Ziele, je mit until] } */
+   S.nut.goals = { kcal, protein, carbs, fat, water, at, body: { weight, height, age, sex, activity, target, own }, was: [frühere Ziele, je mit until] }
+   none = kein Kalorienziel (unter 18, schwanger oder stillend), body.own = dann selbst eingetragen */
 'use strict';
 
 const DEFAULT_GOALS = { kcal: 2500, protein: 150, carbs: 290, fat: 80, water: 2250, isDefault: true };
-const NO_GOALS = { kcal: 0, protein: 0, carbs: 0, fat: 0, water: 2000, isDefault: true, none: true }; // unter 18: nur zeigen, was gegessen wurde
+const NO_GOALS = { kcal: 0, protein: 0, carbs: 0, fat: 0, water: 2000, isDefault: true, none: true }; // unter 18, schwanger oder stillend: nur zeigen, was gegessen wurde
 const isTeen = () => { const a = about().age; return a != null && a < 18; };
-const goals = () => S.nut.goals || (isTeen() ? NO_GOALS : DEFAULT_GOALS);
+const isPreg = (care) => (care || careNow()).includes('schwanger'), noCalc = () => isTeen() || isPreg();
+/* Schwanger oder stillend gilt ein vorher ausgerechnetes Ziel nicht mehr, nur ein danach selbst eingetragenes */
+function goals() { const g = S.nut.goals, no = noCalc(); return g && (g.none ? no : !isPreg() || (g.body || {}).own) ? g : no ? NO_GOALS : DEFAULT_GOALS; }
 /* Das Ziel, das an diesem Tag galt. Alte Tage behalten so ihre Bewertung, auch wenn sich das Ziel ändert */
-function goalsAt(k) { const g = goals(), old = (g.was || []).filter((x) => k < x.until).sort((a, b) => (a.until < b.until ? -1 : 1))[0]; return old || g; }
+function goalsAt(k) { const g = goals(), old = ((S.nut.goals || {}).was || []).filter((x) => k < x.until).sort((a, b) => (a.until < b.until ? -1 : 1))[0]; return old || g; }
 const goalAim = (g) => g.target || (g.body && g.body.target) || 'halten';
 /* Neues Ziel speichern, das alte bleibt für die Tage davor gemerkt */
 function setGoals(vals) {
   const old = S.nut.goals, today = dayKey(Date.now()), was = old ? (old.was || []).slice() : [];
-  if (old && (!old.at || dayKey(old.at) !== today) && !was.some((x) => x.until === today)) was.push({ until: today, kcal: old.kcal, protein: old.protein, carbs: old.carbs, fat: old.fat, water: old.water, target: goalAim(old) });
+  if (old && (!old.at || dayKey(old.at) !== today) && !was.some((x) => x.until === today)) was.push({ until: today, kcal: old.kcal, protein: old.protein, carbs: old.carbs, fat: old.fat, water: old.water, target: goalAim(old), none: old.none });
   S.nut.goals = Object.assign({}, vals, { at: Date.now(), was: was.slice(-24) });
 }
 
@@ -36,7 +39,7 @@ const useKcal = (w, h, age, sex, activity) => (10 * w + 6.25 * h - 5 * age + (SE
 const cutOf = (w, h) => Math.round(Math.min(450, Math.max(200, 200 + ((bmiOf(w, h) - 18.5) / 3) * 250)) / 10) * 10;
 const rawKcal = (w, h, age, sex, activity, target) => Math.round((useKcal(w, h, age, sex, activity) + (target === 'abnehmen' ? -cutOf(w, h) : target === 'aufbauen' ? 250 : 0)) / 10) * 10;
 function calcGoals(w, h, age, sex, activity, target, care) {
-  if (age < 18) return null;
+  if (age < 18 || isPreg(care)) return null;
   target = safeTarget(w, h, target, care);
   const kcal = Math.max(KCAL_MIN[sex] || KCAL_MIN.d, rawKcal(w, h, age, sex, activity, target));
   // Bei starkem Übergewicht (BMI über 30) zählt das Gewicht darüber nur zu einem Viertel, sonst werden Eiweiß, Fett und Wasser viel zu hoch
@@ -52,12 +55,13 @@ function calcGoals(w, h, age, sex, activity, target, care) {
   return { kcal, protein, fat, carbs: Math.max(0, rest()), water: Math.max(1500, Math.round((ref * (age > 50 ? 20 : 22) + (Number(activity) >= 1.375 ? 500 : 0)) / 250) * 250) };
 }
 const TEEN_NOTE = 'Unter 18 rechnet die App kein Kalorienziel aus, denn die Formel gilt nur für Erwachsene. Iss regelmäßig und zu jeder Mahlzeit etwas mit Eiweiß. Für genaue Zahlen frag deine Eltern oder in der Arztpraxis.';
+const PREG_NOTE = 'In der Schwangerschaft und beim Stillen rechnet die App kein Kalorienziel aus. Du brauchst jetzt mehr Energie, nicht weniger. Wie viel, besprichst du am besten mit deiner Ärztin, deinem Arzt oder deiner Hebamme.';
+const noGoalNote = () => (isTeen() ? TEEN_NOTE : PREG_NOTE);
 /* Was man zum Ergebnis wissen sollte, sonst leer */
 function goalNote(w, h, age, sex, activity, target, care) {
-  if (age < 18) return TEEN_NOTE;
+  if (age < 18) return TEEN_NOTE; if (isPreg(care)) return PREG_NOTE;
   const c = care || careNow(), t = safeTarget(w, h, target, c), min = KCAL_MIN[sex] || KCAL_MIN.d, use = useKcal(w, h, age, sex, activity), raw = rawKcal(w, h, age, sex, activity, t), out = [];
-  if (c.includes('schwanger')) out.push(`In der Schwangerschaft und beim Stillen brauchst du mehr Energie, nicht weniger.${t !== target ? ' Die App rechnet deshalb mit „Gewicht halten“.' : ''} Wie viel du zusätzlich brauchst, besprichst du am besten mit deiner Ärztin, deinem Arzt oder deiner Hebamme.`);
-  else if (t !== target) out.push('Für deine Größe ist dein Gewicht schon niedrig. Die App rechnet deshalb mit „Gewicht halten“. Wenn du trotzdem abnehmen willst, sprich vorher mit deiner Ärztin oder deinem Arzt.');
+  if (t !== target) out.push('Für deine Größe ist dein Gewicht schon niedrig. Die App rechnet deshalb mit „Gewicht halten“. Wenn du trotzdem abnehmen willst, sprich vorher mit deiner Ärztin oder deinem Arzt.');
   if (raw < min) out.push(`Weniger als ${fmt(min, 0)} kcal am Tag schlägt die App nicht vor. Das geht nur mit ärztlicher Begleitung.`);
   if (t === 'abnehmen') { const kg = ((use - Math.max(min, raw)) * 7) / 7700; if (cutOf(w, h) < 450 && raw >= min) out.push(`Du bist schon schlank. Die App zieht deshalb nur ${cutOf(w, h)} kcal ab, das sind etwa ${fmt(kg, 1)} kg pro Woche. Bei mehr gehen leicht Muskeln verloren.`); else if (kg < 0.3) out.push(kg < 0.08 ? 'Damit nimmst du kaum ab. Mehr Bewegung im Alltag hilft hier mehr als weniger Essen.' : `So geht es langsamer, etwa ${fmt(kg, 1)} kg pro Woche. Mehr Bewegung hilft hier mehr als weniger Essen.`); }
   if (t === 'aufbauen') out.push(`Gut ist ein langsames Plus von etwa ${fmt(w * 0.0025, 1)} bis ${fmt(w * 0.005, 1)} kg pro Woche.`);
@@ -101,9 +105,13 @@ function weightTrend(since) {
 const freshGoals = () => { const b = (S.nut.goals || {}).body, a = about(); return b && b.weight && a.weight && a.height && a.age && b.sex ? calcGoals(a.weight, a.height, a.age, b.sex, b.activity, b.target) : null; };
 const hintBox = (title, text, btns) => `<section class="panel recov goal-hint"><strong>${title}</strong><p class="small">${text}</p><div class="btn-row">${btns}</div></section>`;
 const hintBtn = (act, label, main, extra) => `<button class="btn${main ? ' primary' : ''}" type="button" data-act="${act}" ${extra || ''}>${label}</button>`;
-/* Passt Abnehmen nicht mehr (Gewicht zu niedrig, schwanger oder stillend), steht das Ziel sofort auf „halten“. Läuft nach jeder neuen Messung und nach dem Trainingsprofil. endAt = darüber informieren */
+/* Läuft nach jeder neuen Messung und nach dem Trainingsprofil. Schwanger oder stillend endet das ausgerechnete Ziel, danach rechnet die App es neu aus.
+   Ist das Gewicht zum Abnehmen zu niedrig, steht das Ziel sofort auf „halten“ (endAt = darüber informieren) */
 function guardGoal() {
-  const g = S.nut.goals, b = g && g.body, a = about(); if (!b || goalAim(g) !== 'abnehmen') return;
+  const g = S.nut.goals, b = g && g.body, a = about(); if (!g) return;
+  if (isPreg()) { if (!g.none && !(b || {}).own) setGoals(Object.assign({}, NO_GOALS, { water: g.water, isDefault: undefined, body: b })); return; }
+  if (g.none) { const n = isTeen() ? null : freshGoals(); if (n) setGoals(Object.assign(n, { body: Object.assign({}, b, { weight: a.weight, height: a.height, age: a.age, target: safeTarget(a.weight, a.height, b.target) }) })); return; }
+  if (!b || goalAim(g) !== 'abnehmen') return;
   const w = a.weight || b.weight, h = a.height || b.height, age = a.age || b.age; if (!w || !h || safeTarget(w, h, 'abnehmen') === 'abnehmen') return;
   const n = age && b.sex ? calcGoals(w, h, age, b.sex, b.activity, 'halten') : null;
   setGoals(Object.assign({}, g, n && n.kcal > g.kcal ? n : {}, { body: Object.assign({}, b, { weight: w, height: h, target: 'halten', endAt: Date.now(), okWeight: undefined, tipAt: undefined }) }));
@@ -121,16 +129,17 @@ const lowGoalAsk = (kcal, use, sex, age) => (age != null && age < 18 ? (kcal < 1
 /* Höchstens ein Hinweis, das Wichtigste zuerst: Abnehmen beendet, viel zu wenig gegessen, Gewicht bewegt sich falsch, Gewicht deutlich anders, letzte Messung sehr alt. page = 'koerper' lässt weg, was dort schon steht */
 function goalHint(page) {
   const g = S.nut.goals, b = g && g.body, a = about(); if (S.ui.goalEdit) return '';
-  if (b && b.endAt && a.weight && a.height && safeTarget(a.weight, a.height, 'abnehmen') !== 'abnehmen') return hintBox('Dein Ziel steht jetzt auf „Gewicht halten“', careNow().includes('schwanger') ? `In der Schwangerschaft und beim Stillen brauchst du mehr Energie, nicht weniger. Dein Kalorienziel ist jetzt <b class="num">${fmt(g.kcal, 0)} kcal</b>. Wie viel du zusätzlich brauchst, besprichst du am besten mit deiner Ärztin, deinem Arzt oder deiner Hebamme.`
-    : `Für deine Größe ist dein Gewicht jetzt niedrig, weiter abnehmen wäre nicht gut für dich. Dein Kalorienziel ist jetzt <b class="num">${fmt(g.kcal, 0)} kcal</b>. Nimmst du trotzdem weiter ab, sprich bitte mit deiner Ärztin oder deinem Arzt.`, hintBtn('goal-seen', 'Verstanden', true) + termBtn('essen', 'Sorgen rund ums Essen?'));
+  if (b && b.endAt && !noCalc() && a.weight && a.height && safeTarget(a.weight, a.height, 'abnehmen') !== 'abnehmen') return hintBox('Dein Ziel steht jetzt auf „Gewicht halten“', `Für deine Größe ist dein Gewicht jetzt niedrig, weiter abnehmen wäre nicht gut für dich. Dein Kalorienziel ist jetzt <b class="num">${fmt(g.kcal, 0)} kcal</b>. Nimmst du trotzdem weiter ab, sprich bitte mit deiner Ärztin oder deinem Arzt.`, hintBtn('goal-seen', 'Verstanden', true) + termBtn('essen', 'Sorgen rund ums Essen?'));
   const lf = page === 'koerper' ? null : lowFood();
   if (lf) return hintBox('Fehlt da etwas?', `An ${lf.low} der letzten 14 Tage stehen hier weniger als ${fmt(lf.min, 0)} kcal. Hast du nur nicht alles eingetragen, ist alles gut. Isst du wirklich so wenig, fehlt deinem Körper Energie fürs Training und für die Erholung. Dann iss ruhig mehr.`, hintBtn('low-seen', 'Verstanden') + termBtn('essen', 'Sorgen rund ums Essen?'));
-  if (!b || !b.weight || !a.weight || isTeen()) return '';
-  const t = weightTrend(g.at), aim = b.target, min = KCAL_MIN[b.sex] || KCAL_MIN.d;
-  if (t && t.days >= 18 && !careNow().includes('schwanger') && !(Date.now() - (b.tipAt || 0) < 21 * DAY)) {
+  if (!b || !b.weight || !a.weight || noCalc()) return '';
+  const t = weightTrend(g.at), aim = b.target, use = useKcal(a.weight, a.height || b.height, a.age || b.age, b.sex, b.activity);
+  const min = Math.max(KCAL_MIN[b.sex] || KCAL_MIN.d, use > 0 ? use - 500 : 0); // tiefer geht die App von sich aus nie
+  if (t && t.days >= 18 && !(Date.now() - (b.tipAt || 0) < 21 * DAY)) {
     const w = t.week, slow = aim === 'abnehmen' ? w > -0.1 : aim === 'aufbauen' ? w < 0.05 : false, fast = aim === 'abnehmen' ? w < -a.weight * 0.01 : aim === 'aufbauen' ? w > a.weight * 0.0075 : Math.abs(w) > 0.3;
     const d = aim === 'abnehmen' ? (slow ? -150 : 200) : aim === 'aufbauen' ? (slow ? 150 : -150) : w > 0 ? -150 : 150, wk = `${w > 0 ? '+' : '−'}${esc(fmt(Math.abs(w), 1))} kg pro Woche`;
-    if ((slow || fast) && g.kcal + d >= min) {
+    if ((slow || fast) && d < 0 && g.kcal + d < min) return hintBox('Ist alles eingetragen?', `${slow ? `Seit ${Math.round(t.days / 7)} Wochen tut sich auf der Waage fast nichts.` : `Dein Gewicht verändert sich um ${wk}.`} Dein Ziel ist schon niedrig genug, noch weniger zu essen schlägt die App nicht vor. Prüf erst, ob alles drinsteht, auch Getränke, Öl und Snacks. Ist alles drin, hilft mehr Bewegung im Alltag.`, hintBtn('goal-later', 'Verstanden'));
+    if (slow || fast) {
       const text = slow ? `Seit ${Math.round(t.days / 7)} Wochen tut sich auf der Waage fast nichts.` : aim === 'abnehmen' ? `Du nimmst sehr schnell ab, ${wk}. Etwas langsamer bleiben mehr Muskeln erhalten.` : aim === 'aufbauen' ? `Du nimmst schneller zu als nötig, ${wk}. Das ist dann vor allem Fett.` : `Dein Gewicht verändert sich um ${wk}.`;
       return hintBox('Ziel anpassen?', `${text} Wenn du dein Kalorienziel meistens triffst, passen <b class="num">${fmt(g.kcal + d, 0)} statt ${fmt(g.kcal, 0)} kcal</b> besser.`, hintBtn('goal-shift', 'Ziel anpassen', true, `data-d="${d}"`) + hintBtn('goal-later', 'So lassen'));
     }
@@ -158,24 +167,29 @@ function goalAct(a, ds) {
 function initGoalDraft() {
   const g = goals(), b = (S.nut.goals && S.nut.goals.body) || {}, me = about(), pf = S.profile || {}; // Grunddaten aus dem Profil, Gewicht aus der letzten Messung
   const d = {
-    preg: careNow().includes('schwanger'), own: false, kcal: String(g.kcal || ''), protein: String(g.protein || ''), carbs: String(g.carbs || ''), fat: String(g.fat || ''), water: String(g.water),
+    preg: isPreg(), free: noCalc(), own: false, kcal: String(g.kcal || ''), protein: String(g.protein || ''), carbs: String(g.carbs || ''), fat: String(g.fat || ''), water: String(g.water),
     weight: me.weight ? fmt(me.weight) : '', height: me.height ? fmt(me.height) : '', age: me.age ? String(me.age) : '',
     sex: me.sex || '', activity: b.activity || activityFor((pf.type === 'mobility' ? 0 : +pf.days || 3) + (+pf.extra || 0)), target: b.target || S.me.target || OB_TARGET[pf.goal] || 'halten', error: null
   };
   d.open = !(d.weight && d.height && d.age && d.sex);
-  if (!S.nut.goals) goalRecalc(d); // Standardwerte gleich durch eigene ersetzen, wenn alles da ist
+  if (g.isDefault || g.none) goalRecalc(d); // Standardwerte gleich durch eigene ersetzen, wenn alles da ist
   return d;
 }
 /* Ziele aus den Körperdaten im Entwurf. Fehlt etwas, bleibt alles, wie es ist */
 function goalRecalc(d) {
   const w = num(d.weight), h = heightCm(d.height), age = num(d.age), miss = [[w, 'Gewicht'], [h, 'Größe'], [age, 'Alter'], [d.sex, 'Geschlecht']].filter(([v]) => !v).map(([, l]) => l);
   d.note = miss.length ? (miss.length < 4 ? `Zum Berechnen fehlt noch: ${miss.join(', ')}.` : '') : bodyCheck(d) || goalNote(w, h, age, d.sex, d.activity, d.target, goalCare(d));
-  const c = !miss.length && !bodyCheck(d) ? calcGoals(w, h, age, d.sex, d.activity, d.target, goalCare(d)) : null; if (!c) return;
+  // Unter 18, schwanger oder stillend bleiben die Felder leer, für eigene Werte zum Beispiel aus der Arztpraxis
+  const was = d.free; d.free = goalFree(d); if (d.free && !bodyCheck(d)) d.note = isPreg(goalCare(d)) && !(age < 18) ? PREG_NOTE : TEEN_NOTE;
+  if (d.free !== was) { const v = d.free ? {} : DEFAULT_GOALS; ['kcal', 'protein', 'carbs', 'fat'].forEach((k) => { d[k] = String(v[k] || ''); }); d.own = false; }
+  const c = !d.free && !miss.length && !bodyCheck(d) ? calcGoals(w, h, age, d.sex, d.activity, d.target, goalCare(d)) : null; if (!c) return;
   Object.keys(c).forEach((k) => { d[k] = String(c[k]); }); d.own = false;
 }
 const GOAL_BASE = ['weight', 'height', 'age', 'sex', 'activity', 'target', 'preg'];
 /* Rücksicht, wie sie gerade im Formular steht. Beim Speichern kommt sie ins Trainingsprofil, ohne Profil nach S.me.preg */
 const goalCare = (d) => careNow().filter((c) => c !== 'schwanger').concat(d.preg && d.sex !== 'm' ? ['schwanger'] : []);
+const goalFree = (d) => { const age = num(d.age); return (age >= AGE_MIN && age < 18) || isPreg(goalCare(d)); }; // darunter ist die Zahl noch nicht fertig getippt
+const goalTitle = (d) => (goalFree(d) ? 'Eigene Werte, zum Beispiel aus der Arztpraxis' : 'Dein Ziel pro Tag');
 function setPreg(on) {
   const pf = S.profile; delete S.me.preg;
   if (!pf) { if (on) S.me.preg = true; return; }
@@ -187,26 +201,29 @@ function goalBind(f, v) {
   if (!GOAL_BASE.includes(f)) { setMacro(d, f, v, 'gd'); return; }
   d[f] = v; goalRecalc(d); if (f === 'sex') { const o = document.getElementById('gd-preg-row'); if (o) o.hidden = v === 'm' || !v; }
   ['protein', 'carbs', 'fat', 'kcal', 'water'].forEach((k) => { const el = document.getElementById('gd-' + k); if (el) el.value = d[k]; });
-  const n = document.getElementById('gd-note'), h = document.getElementById('gd-hint'); if (n) { n.textContent = d.note || ''; n.hidden = !d.note; } if (h) h.innerHTML = kcalHint(d, 'gd');
+  const n = document.getElementById('gd-note'), h = document.getElementById('gd-hint'), t = document.getElementById('gd-title'); if (t) t.textContent = goalTitle(d); if (n) { n.textContent = d.note || ''; n.hidden = !d.note; } if (h) h.innerHTML = kcalHint(d, 'gd');
 }
 function goalSave(yes) {
   const d = S.ui.goalDraft; if (!d) return false; d.ask = null; d.error = null;
   const bad = (t) => { d.error = t; return false; }, vals = { kcal: num(d.kcal) ?? macroKcal(d), protein: num(d.protein), carbs: num(d.carbs), fat: num(d.fat), water: num(d.water) };
   const wrong = bodyCheck(d); if (wrong) return bad(wrong);
-  if (!vals.kcal || vals.kcal < KCAL_MIN.w) return bad(`Trag ein Kalorienziel von mindestens ${fmt(KCAL_MIN.w, 0)} kcal ein. Weniger nur mit ärztlicher Begleitung.`);
+  const free = goalFree(d), none = free && !vals.kcal; // ohne eigene Werte zeigt die App dann nur, was gegessen wurde
+  if (!none && (!vals.kcal || vals.kcal < KCAL_MIN.w)) return bad(`Trag ein Kalorienziel von mindestens ${fmt(KCAL_MIN.w, 0)} kcal ein. Weniger nur mit ärztlicher Begleitung.`);
   if (vals.water > 0 && vals.water < 20) vals.water *= 1000; // „2,5“ sind Liter
   if (str(d.water) !== '' && !(vals.water >= 500 && vals.water <= 15000)) return bad('Trag die Trinkmenge in Millilitern ein, zum Beispiel 2500, oder in Litern, zum Beispiel 2,5.');
   if (vals.kcal > 10000 || ['protein', 'carbs', 'fat'].some((k) => vals[k] > 1500) ) return bad('Prüf bitte deine Ziele, ein Wert ist zu hoch.');
   ['protein', 'carbs', 'fat'].forEach((k) => { vals[k] = Math.max(0, Math.round(vals[k] || 0)); });
-  vals.water = Math.max(500, Math.round(vals.water || 2250)); vals.kcal = Math.round(vals.kcal);
+  vals.water = Math.max(500, Math.round(vals.water || 2250)); vals.kcal = Math.round(vals.kcal || 0);
   const w = num(d.weight), h = heightCm(d.height), age = num(d.age);
-  if (!yes && (d.ask = lowGoalAsk(vals.kcal, w && h && age ? useKcal(w, h, age, d.sex, d.activity) : 0, d.sex, age) || null)) return false;
-  vals.body = { weight: w, height: h, age, sex: d.sex, activity: d.activity, target: w && h ? safeTarget(w, h, d.target, goalCare(d)) : d.target }; setPreg(goalCare(d).includes('schwanger'));
+  if (!yes && !none && (d.ask = lowGoalAsk(vals.kcal, w && h && age ? useKcal(w, h, age, d.sex, d.activity) : 0, d.sex, age) || null)) return false;
+  vals.body = { weight: w, height: h, age, sex: d.sex, activity: d.activity, target: w && h ? safeTarget(w, h, d.target, goalCare(d)) : d.target };
+  if (none) vals.none = true; else if (free) vals.body.own = true;
+  setPreg(isPreg(goalCare(d)));
   setGoals(vals); setMe({ sex: d.sex || S.me.sex || '', age, height: h, target: undefined });
   S.ui.goalEdit = false; return true;
 }
 function viewGoals() {
-  const d = S.ui.goalDraft, teen = num(d.age) != null && num(d.age) < 18;
+  const d = S.ui.goalDraft;
   const inp = (k, l, mode) => `<label class="field">${l}<input id="gd-${k}" inputmode="${mode || 'numeric'}" autocomplete="off" value="${esc(d[k])}" data-bind="goal" data-f="${k}"></label>`, sel = (k, l, opts) => `<label class="field">${l}<select id="gd-${k}" data-bind="goal" data-f="${k}">${optList(opts, d[k])}</select></label>`;
   return `<section class="panel goal-form">
     <h3>Deine Tagesziele</h3>
@@ -218,11 +235,11 @@ function viewGoals() {
       <div class="row2">${inp('age', 'Alter')}${sel('sex', 'Geschlecht', [['', 'Auswählen'], ...SEXES])}</div>
       <p class="small muted">Das Geschlecht zählt nur für die Kalorienformel. Bei „divers oder keine Angabe“ rechnet die App mit der Mitte.</p></div></details>
     <p class="note" id="gd-note" role="status" ${d.note ? '' : 'hidden'}>${esc(d.note || '')}</p>
-    <h4>${teen ? 'Eigene Werte, zum Beispiel aus der Arztpraxis' : 'Dein Ziel pro Tag'}</h4>
+    <h4 id="gd-title">${goalTitle(d)}</h4>
     <div class="edit-grid">${inp('kcal', 'kcal')}${inp('protein', 'Eiweiß (g)')}${inp('carbs', 'Kohlenhydrate (g)')}${inp('fat', 'Fett (g)')}</div>
     ${kcalHintP(d, 'gd')}
     <label class="field" style="max-width:12rem">Trinken (ml)<input id="gd-water" inputmode="decimal" value="${esc(d.water)}" data-bind="goal" data-f="water"></label>
-    <p class="small muted">Du kannst jede Zahl selbst ändern. Es sind Richtwerte nach der Mifflin-St-Jeor-Formel. Bei Erkrankungen lieber ärztlich abklären.</p>
+    <p class="small muted">Du kannst jede Zahl selbst ändern. Es sind Richtwerte nach der Mifflin-St-Jeor-Formel. Bei Erkrankungen, zum Beispiel an den Nieren oder bei Diabetes, klär sie vorher ärztlich ab.</p>
     ${askBox(d.ask, 'goal-save', 'Ja, speichern')}
     <div class="btn-row"><button class="btn primary" type="button" data-act="goal-save">Ziele speichern</button><button class="btn" type="button" data-act="goal-cancel">Abbrechen</button></div>
   </section>`;

@@ -181,7 +181,7 @@ function sessionIntro(p) {
       ${exs.every((e) => isStretch(e.name)) ? '' : li(rir && mode('kraft') ? 'RIR' : 'RPE', `${rir && mode('kraft') ? 'Wie viele hättest du noch geschafft?' : 'Wie anstrengend war es? 10 heißt: Mehr ging nicht.'} ${termBtn(rir && mode('kraft') ? 'rir' : 'rpe', 'Einfach erklärt')}`)}
       ${rir && mode('kraft') && exs.some((e) => (e.mode || 'kraft') !== 'kraft' && !isStretch(e.name)) ? li('RPE', `Steht bei Übungen auf Zeit oder Strecke. Wie anstrengend war es von 1 bis 10? ${termBtn('rpe', 'Einfach erklärt')}`) : ''}
       ${li('Haken', (ssInfo(exs)[0] || {}).zirkel ? 'Satz fertig, es geht direkt zur nächsten Übung.' : rest ? 'Satz fertig, die Pause läuft los.' : more ? 'Fertig damit, es geht direkt weiter.' : 'Geschafft, fertig.')}</ol>
-    <p class="small muted">Wie eine Übung geht, steht hinter den drei Punkten neben ihrem Namen.${exs.length > 1 && !exs.every((e) => isStretch(e.name)) ? ' Gerät besetzt? Mach erst eine andere Übung oder tausch sie dort für heute.' : ''}</p>
+    <p class="small muted">Tipp auf das Bild einer Übung, dann siehst du, wie sie geht.${exs.length > 1 && !exs.every((e) => isStretch(e.name)) ? ' Gerät besetzt? Mach erst eine andere Übung oder tausch sie dort für heute.' : ''}</p>
     <button class="btn" type="button" data-act="intro-off">Verstanden</button></section>`;
 }
 

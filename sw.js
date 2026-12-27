@@ -2,9 +2,10 @@
    Each version is cached as one complete set, so old and new files never mix.
    A new version is loaded fresh from the network (bypassing the HTTP cache) and
    the page reloads once when it takes over. */
-const CACHE = 'satzbuch-v33';
+const CACHE = 'satzbuch-v34';
+const PICS = 'satzbuch-bilder-1', PICS_MAX = 260; // Übungsbilder und Videos (js/bilder.js): eigener Speicher, bleibt bei neuen Fassungen erhalten
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/core.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
+  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/anfang.js', 'js/core.js', 'js/pruefen.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/bilder.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
   'vendor/zxing.min.js', 'data/bls.json', 'data/alltag.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
@@ -20,7 +21,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('satzbuch-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('satzbuch-') && k !== CACHE && k !== PICS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -32,6 +33,19 @@ self.addEventListener('fetch', (event) => {
 
   // Product lookups always go to the network.
   if (url.hostname.endsWith('openfoodfacts.org')) return;
+
+  // Exercise pictures and clips: kept after the first load, so they also work offline. Ranges (a video tag asking the server itself) pass through.
+  if (url.origin === self.location.origin && url.pathname.includes('/satzbuch-bilder/')) {
+    if (req.headers.has('range')) return;
+    event.respondWith(caches.open(PICS).then(async (cache) => {
+      const hit = await cache.match(req.url);
+      if (hit) return hit;
+      const res = await fetch(req.url);
+      if (res.status === 200) cache.put(req.url, res.clone()).then(() => cache.keys()).then((l) => Promise.all(l.slice(0, Math.max(0, l.length - PICS_MAX)).map((k) => cache.delete(k)))).catch(() => { /* storage full */ });
+      return res;
+    }));
+    return;
+  }
 
   // App files: always from this version's cache; anything else from the network.
   if (url.origin === self.location.origin) {

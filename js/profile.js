@@ -109,7 +109,7 @@ function trainCard() {
 function nutCard() {
   if (S.ui.goalEdit) return viewGoals();
   const g = goals(), b = g.body || {}, calc = b.weight && b.height && b.age;
-  if (g.none) return `<section class="panel">${cardHead('apple', 'Ernährungsprofil', 'goal-edit', 'Eigene Werte')}<p class="small muted">${TEEN_NOTE}</p>${termBtn('essen', 'Sorgen rund ums Essen?')}</section>${goalHint()}`;
+  if (g.none) return `<section class="panel">${cardHead('apple', 'Ernährungsprofil', 'goal-edit', 'Eigene Werte')}<p class="small muted">${noGoalNote()}</p>${termBtn('essen', 'Sorgen rund ums Essen?')}</section>${goalHint()}`;
   return `<section class="panel">${cardHead('apple', 'Ernährungsprofil', 'goal-edit', 'Ändern')}
     ${facts([['Ziel beim Essen', calc ? pairLabel(NUT_TARGETS, b.target) : ''], ['Aktivität', calc ? pairLabel(ACTIVITIES, b.activity) : ''], ['Kalorienziel', `${fmt(g.kcal, 0)} kcal`], ['Wasser', `${fmt(g.water / 1000)} l`], ['Nährwerte', `Eiweiß ${fmt(g.protein, 0)} g · Kohlenhydrate ${fmt(g.carbs, 0)} g · Fett ${fmt(g.fat, 0)} g`, true]])}
     ${g.isDefault ? '<p class="small muted">Das sind Standardwerte. Mit „Ändern“ berechnest du deine eigenen.</p>' : ''}${termBtn('essen', 'Sorgen rund ums Essen?')}</section>${goalHint()}`;

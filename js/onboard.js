@@ -24,7 +24,7 @@ const obLater = () => { try { const d = JSON.parse(obRead() || 'null'); return !
 /* Beim Start der App: nur wer noch gar nichts eingetragen hat, bekommt den Einstieg */
 function obBoot(resume) {
   const saved = obRead();
-  if (saved === 'fertig') return;
+  if (saved === 'fertig' || accLost()) return; // accLost: Die Daten kommen gleich aus dem Konto zurück
   if (!obEmpty()) { obWrite('fertig'); return; }
   if (obLater() && !resume) return;
   const o = obNew(false);
@@ -100,6 +100,7 @@ function obAct(a, ds) {
       const l = obShown(o.f, o.page), i = l.findIndex((q) => q.k === ds.k), next = l[i].multi ? null : l[i + 1]; if (next) obSee(next.k);
       break;
     }
+    case 'ob-fit': { fitInstead(o.f); const q = askOpen(o.f); if (q) o.page = q.page; show(); break; }
     case 'ob-back': step(-1); show(); break;
     case 'ob-next': {
       const q = OB_ASK.includes(o.page) && askOpen(o.f, o.page); if (q) { o.miss = q.k; render(); obSee(q.k); break; }
@@ -161,7 +162,7 @@ function obQuestions(o) {
   const f = o.f, l = obShown(f, o.page), note = (t) => (t ? `<p class="note">${esc(t)}</p>` : '');
   return l.map((q, i) => {
     const body = q.kind ? askInput(q, f, 'obf') : q.pill ? obPills(q.k, q.list, f[q.k], q.ask) : obCards(q.k, q.list, f[q.k], q.two ? 'two' : '');
-    return `<div class="ob-q" data-q="${q.k}">${i ? `<h3>${esc(q.ask)}</h3>${q.sub ? `<p class="small muted">${esc(q.sub)}</p>` : ''}` : obTitle(esc(q.ask), q.sub ? esc(q.sub) : '')}${o.miss === q.k && !q.kind ? `<p class="err" role="alert">${esc(askMiss(q, f))}</p>` : ''}${body}${q.k === 'type' ? `<p class="small">${termBtn('trainingsarten', 'Welche passt zu mir?')}</p>` : q.k === 'days' ? note(daysNote(f)) : q.k === 'care' ? `<p class="small muted">${HEALTH_HINT}</p>` : ''}</div>`;
+    return `<div class="ob-q" data-q="${q.k}">${i ? `<h3>${esc(q.ask)}</h3>${q.sub ? `<p class="small muted">${esc(q.sub)}</p>` : ''}` : obTitle(esc(q.ask), q.sub ? esc(q.sub) : '')}${o.miss === q.k && !q.kind ? `<p class="err" role="alert">${esc(askMiss(q, f))}</p>` : ''}${body}${q.k === 'type' ? `<p class="small">${termBtn('trainingsarten', 'Welche passt zu mir?')}</p>` : q.k === 'days' ? note(daysNote(f)) : q.k === 'care' ? `${careStopBox(f, 'ob-fit')}<p class="small muted">${HEALTH_HINT}</p>` : ''}</div>`;
   }).join('') + (o.page === 'stand' && f.did && !askOpen(f, 'stand') ? note(levelNote(f)) : '');
 }
 const OB_PAGES = {
@@ -193,7 +194,7 @@ const OB_PAGES = {
     return `${obTitle(n ? `Alles bereit, ${esc(n)}` : 'Alles bereit')}
       <section class="panel ob-sum">${p ? `<div>${svgI('plan', 24)}<span><strong>${brk(p.name)}</strong><small>${p.days.length} ${p.days.length === 1 ? 'Trainingstag' : 'Trainingstage'}</small></span></div>` : ''}
         ${d ? `<div>${svgI('dumb', 24)}<span><strong>${esc(d.name)}</strong><small class="num">Dein erstes Training, etwa ${obDayMin(d)} min</small></span></div>` : ''}
-        <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, safeTarget(num(o.b.weight), heightCm(o.b.height), obTarget(), o.f.care)) : num(o.b.age) < 18 && o.b.age ? 'Berechnet die App erst ab 18' : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
+        <div>${svgI('apple', 24)}<span><strong class="num">${g ? `${fmt(g.kcal, 0)} kcal am Tag` : isPreg(o.f.care) ? 'Kein Kalorienziel' : 'Kalorienziel noch offen'}</strong><small>${g ? pairLabel(NUT_TARGETS, safeTarget(num(o.b.weight), heightCm(o.b.height), obTarget(), o.f.care)) : num(o.b.age) < 18 && o.b.age ? 'Berechnet die App erst ab 18' : isPreg(o.f.care) ? 'In der Schwangerschaft und beim Stillen brauchst du mehr Energie' : 'Im Profil jederzeit nachtragen'}</small></span></div></section>
       <p class="small muted">${{ ausdauer: 'Nach jeder Einheit trägst du Strecke und Zeit ein. So siehst du, wie du dich entwickelst.', mobility: 'Im Training hakst du ab, was du gemacht hast. Die App merkt sich deine Zeiten.' }[o.f.type] || `Im ersten Training trägst du ${obBody(o.f) ? 'ein, wie viele Wiederholungen du schaffst' : 'deine Gewichte ein'}. Ab dann schlägt dir die App vor, was du als Nächstes schaffen kannst.`}</p>`;
   }
 };

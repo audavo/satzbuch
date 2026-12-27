@@ -285,7 +285,8 @@ const blsByCode = (code) => { const x = BLS && BLS.find((y) => y.f[0] === code);
 const SHARED_COLS = 'ean,name,brand,unit,portion,kcal,protein,carbs,sugar,fat,fiber,salt';
 const shareOn = () => typeof ACC_ON !== 'undefined' && ACC_ON && !!ACC && !ACC.expired;
 const optNum = (v) => (v == null || v === '' || !isFinite(+v) ? null : +v);
-const sharedFood = (r) => ({ id: r.ean, ean: r.ean, name: str(r.name), brand: str(r.brand), quantity: '', unit: r.unit === 'ml' ? 'ml' : 'g', portion: optNum(r.portion), source: 'shared',
+const eanOnly = (v) => String(v == null ? '' : v).replace(/\D/g, '').slice(0, 20); // die Nummer wird zur Kennung, fremde Zeichen haben darin nichts verloren
+const sharedFood = (r) => ({ id: eanOnly(r.ean), ean: eanOnly(r.ean), name: str(r.name), brand: str(r.brand), quantity: '', unit: r.unit === 'ml' ? 'ml' : 'g', portion: optNum(r.portion), source: 'shared',
   per100: { kcal: Math.round(+r.kcal || 0), protein: +r.protein || 0, carbs: +r.carbs || 0, sugar: optNum(r.sugar), fat: +r.fat || 0, fiber: optNum(r.fiber), salt: optNum(r.salt) }, lastAmount: null, usedAt: Date.now(), uses: 0 });
 async function sharedByEan(ean) {
   if (!shareOn()) return null;
@@ -296,11 +297,11 @@ async function sharedSearch(q) {
   if (!shareOn()) return [];
   const words = String(q).replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 4); if (!words.length) return [];
   const pat = encodeURIComponent('*' + words.join('*') + '*');
-  try { const r = await srvMe(`/rest/v1/shared_foods?select=${SHARED_COLS}&or=(name.ilike.${pat},brand.ilike.${pat})&order=name&limit=20`, { method: 'GET' }); return (r || []).map(sharedFood); }
+  try { const r = await srvMe(`/rest/v1/shared_foods?select=${SHARED_COLS}&or=(name.ilike.${pat},brand.ilike.${pat})&order=name&limit=20`, { method: 'GET' }); return (Array.isArray(r) ? r : []).map(sharedFood).filter((f) => f.id); }
   catch (e) { return []; }
 }
 /* Nicht mehr teilen: Meldet jemand sein eigenes Produkt, blendet der Server es sofort aus */
-async function unshareFood(food) { if (!shareOn() || !food.ean) return; try { await srvMe('/rest/v1/rpc/food_report', { body: { p_ean: food.ean } }); food.shared = false; save(); } catch (e) { /* bleibt geteilt, der Haken steht dann noch */ } }
+async function unshareFood(food) { if (!shareOn() || !food.ean) return; try { if (await srvMe('/rest/v1/rpc/food_report', { body: { p_ean: food.ean } }) !== 'limit') { food.shared = false; save(); } } catch (e) { /* bleibt geteilt, der Haken steht dann noch */ } }
 /* Löschen: Ein geteiltes Produkt verschwindet erst bei allen, dann hier. Ohne Verbindung bleibt es stehen, sonst käme man nie wieder daran */
 async function foodDelete() {
   const na = S.ui.nutAdd, d = na && (na.step === 'dish' ? na.dish : na.draft), f = d && S.nut.foods[d.id]; S.ui.confirm = null; if (!f) return render();
@@ -311,16 +312,20 @@ async function foodDelete() {
   if (na.step === 'dish') na.dish = null;
   Object.assign(na, { draft: null, food: null, error: null, step: 'foods', note: `„${f.name}“ ist aus deiner Liste gelöscht.` }); render();
 }
-/* Teilen läuft im Hintergrund. Klappt es nicht, bleibt das Produkt trotzdem auf dem Handy. */
+/* Teilen läuft im Hintergrund. Klappt es nicht, bleibt das Produkt trotzdem auf dem Handy, und darunter steht, warum andere es nicht sehen */
+const SHARE_NO = { locked: 'Dieses Produkt wurde mehrmals als falsch gemeldet. Es steht deshalb nur in deiner Liste.', limit: 'Heute hast du schon viele Produkte geteilt. Dieses steht nur in deiner Liste.', bad: 'In die gemeinsame Liste passt das Produkt so nicht. Es steht nur bei dir.' };
 async function shareFood(food) {
   if (!shareOn() || !food.ean) return;
   const p = food.per100, body = { p_ean: food.ean, p_name: food.name, p_brand: food.brand || '', p_unit: food.unit, p_portion: food.portion || null };
   NUTRIENTS.forEach(([k]) => { body['p_' + k] = p[k] == null ? null : p[k]; });
-  try { const r = await srvMe('/rest/v1/rpc/food_share', { body }); if (r === 'ok') { food.shared = true; save(); } } catch (e) { /* bleibt nur auf dem Handy */ }
+  try {
+    const r = await srvMe('/rest/v1/rpc/food_share', { body }), a = S.ui.nutAdd; if (r === 'ok' || (r === 'locked' && food.shared)) { food.shared = r === 'ok'; save(); }
+    if (SHARE_NO[r] && a && a.food === food) { a.shareNote = SHARE_NO[r]; const el = document.getElementById('share-note'); if (el) { el.textContent = a.shareNote; el.hidden = false; } }
+  } catch (e) { /* bleibt nur auf dem Handy */ }
 }
 async function reportFood(food) {
   const a = S.ui.nutAdd; if (!food || !food.ean) return;
-  try { await srvMe('/rest/v1/rpc/food_report', { body: { p_ean: food.ean } }); if (a) a.reported = food.ean; }
+  try { const r = await srvMe('/rest/v1/rpc/food_report', { body: { p_ean: food.ean } }); if (a) { if (r === 'limit') a.error = 'Heute hast du schon viele Produkte gemeldet. Versuch es morgen wieder.'; else a.reported = food.ean; } }
   catch (e) { if (a) a.error = 'Melden hat nicht geklappt. Prüf dein Internet und versuch es noch einmal.'; }
   if (S.ui.nutAdd === a) render();
 }
@@ -390,7 +395,7 @@ async function offSearch() {
         if (res.status === 503 || res.status === 429 || res.status === 502) { st.busy = true; refreshFoodResults(); await sleep([2500, 6000, 10000][attempt] || 10000); continue; }
         if (!res.ok) throw new Error('http ' + res.status);
         const j = await res.json();
-        return (j.products || []).map((p) => offProductToFood(p, str(p.code))).filter((f) => f && f.id);
+        return (j.products || []).map((p) => offProductToFood(p, eanOnly(p.code))).filter((f) => f && f.id);
       } finally { clearTimeout(timer); }
     }
     throw { busy: true };
@@ -443,7 +448,7 @@ function stopLiveScan() {
   if (r) { try { r.reset(); } catch (e) { /* already stopped */ } }
   const el = $('#scanner'); if (el && !el.hidden) { el.hidden = true; syncSheetLock(); }
 }
-function openAmount(food) { const a = S.ui.nutAdd; a.step = 'amount'; a.food = food; a.error = null; a.ask = null; a.note = null;
+function openAmount(food) { const a = S.ui.nutAdd; a.step = 'amount'; a.food = food; a.error = null; a.ask = null; a.note = null; a.shareNote = null;
   const l = portionsOf(food), amt = food.lastAmount || (l[0] ? l[0][1] : isPcs(food) ? 1 : 100), p = l.find((x) => Number.isInteger(amt / x[1]) && amt / x[1] <= 12);
   a.amount = fmt(amt); a.por = p || null; a.cnt = p ? amt / p[1] : 1; if (!BLS) blsLoad(); render();
 }
@@ -562,7 +567,7 @@ const macroBars = (v, g) => `<div class="macros">${macroBar('Eiweiß', v.protein
 /* again = eigene Produkte mit „+“: noch einmal dieselbe Menge wie zuletzt */
 const dishSelf = () => { const a = S.ui.nutAdd; return a && a.pick && a.dish ? a.dish.id || '-' : ''; };
 function foodItem(f, act, attr, again) {
-  const b = perBase(f), amt = again && !dishSelf() && f.lastAmount, sub = amt ? `${amtText(f, amt)} · ${fmt(scaleFood(f, amt).kcal, 0)} kcal` : `${fmt(b.kcal, 0)} kcal / ${esc(perName(f))} · ${macroText(b)}`;
+  const b = perBase(f), amt = again && !dishSelf() && f.lastAmount, sub = amt ? `${esc(amtText(f, amt))} · ${fmt(scaleFood(f, amt).kcal, 0)} kcal` : `${fmt(b.kcal, 0)} kcal / ${esc(perName(f))} · ${macroText(b)}`;
   const main = `<button class="swap-item" type="button" data-act="${act}" ${attr}><span>${esc(f.name)}${f.brand ? ` <span class="muted">· ${esc(f.brand)}</span>` : ''}${f.quantity ? ` <span class="muted">· ${esc(f.quantity)}</span>` : ''}</span><small class="num">${sub}</small></button>`;
   return amt ? `<div class="food-again">${main}<button class="icon-btn add" type="button" data-act="food-again" data-id="${esc(f.id)}" aria-label="${esc(`${amtText(f, amt)} ${f.name} gleich eintragen`)}">${ICON.plus}</button></div>` : main;
 }
@@ -644,7 +649,8 @@ function addPanel() {
     body = `<div class="stack">
       <div><h3>${esc(f.name)}</h3><p class="small muted num">${f.brand ? esc(f.brand) + ' · ' : ''}${esc(pcs ? '1 Portion' : perName(f))}: ${fmt(perBase(f).kcal, 0)} kcal · ${macroText(perBase(f))}</p>
         ${f.source === 'off' ? '<p class="off-note">Nährwerte von Open Food Facts (ODbL). Kurz mit der Packung vergleichen.</p>' : ''}
-        ${f.source === 'shared' ? `<p class="off-note">Von einem anderen Nutzer angelegt. Kurz mit der Packung vergleichen. ${a.reported === f.ean ? '<strong>Danke, ist gemeldet.</strong>' : '<button class="link" type="button" data-act="food-report">Werte stimmen nicht? Melden</button>'}</p>` : ''}</div>
+        ${f.source === 'shared' ? `<p class="off-note">Von einem anderen Nutzer angelegt. Kurz mit der Packung vergleichen. ${a.reported === f.ean ? '<strong>Danke, ist gemeldet.</strong>' : '<button class="link" type="button" data-act="food-report">Werte stimmen nicht? Melden</button>'}</p>` : ''}
+        <p class="off-note" id="share-note" role="status" ${a.shareNote ? '' : 'hidden'}>${esc(a.shareNote || '')}</p></div>
       <div class="chips">${por.map((p, i) => `<button class="chip" type="button" data-act="por-pick" data-i="${i}" aria-pressed="${!!a.por && a.por[1] === p[1] && a.por[0] === p[0]}">${esc(p[0])} <small>${fmt(p[1])} ${esc(unit)}</small></button>`).join('')}${quick.map((q) => `<button class="chip" type="button" data-act="amount-quick" data-val="${q}" aria-pressed="${!a.por && now === q}">${fmt(q)}${pcs ? '' : ' ' + esc(unit)}</button>`).join('')}</div>
       ${a.por ? `<div class="qty"><button class="icon-btn" type="button" data-act="por-step" data-d="-1" aria-label="Weniger" ${a.cnt <= 0.5 ? 'disabled' : ''}>${ICON.minus}</button><span class="num" aria-live="polite">${fmt(a.cnt)} × ${esc(a.por[0].replace(/^1 /, ''))}</span><button class="icon-btn" type="button" data-act="por-step" data-d="1" aria-label="Mehr">${ICON.plus}</button></div>` : ''}
       <label class="field">${pcs ? 'Portionen' : `Menge (${esc(unit)})`}<input id="nut-amount" inputmode="decimal" value="${esc(a.amount)}" data-bind="nutAmount"></label>
@@ -685,7 +691,7 @@ function addPanel() {
     body = `<div class="stack">
       <label class="field">Name des Gerichts<input id="ds-name" value="${esc(d.name)}" placeholder="z. B. Lasagne" data-bind="dish" data-f="name"></label>
       <p class="week-label">Zutaten für das ganze Gericht</p>
-      ${d.items.length ? `<ul class="food-list">${d.items.map((e, i) => `<li><div class="food-main"><span class="food-name">${esc(e.name)}</span><span class="small muted num">${e.amount ? amtText(e, e.amount) + ' · ' : ''}${macroText(e)}</span></div><span class="food-kcal num">${fmt(e.kcal, 0)}</span><button class="icon-btn sm" type="button" aria-label="${esc(e.name)} entfernen" data-act="dish-del" data-i="${i}">${ICON.x}</button></li>`).join('')}</ul>` : '<p class="small muted">Such die Zutaten nacheinander heraus und trag jeweils die Menge für den ganzen Topf ein.</p>'}
+      ${d.items.length ? `<ul class="food-list">${d.items.map((e, i) => `<li><div class="food-main"><span class="food-name">${esc(e.name)}</span><span class="small muted num">${e.amount ? esc(amtText(e, e.amount)) + ' · ' : ''}${macroText(e)}</span></div><span class="food-kcal num">${fmt(e.kcal, 0)}</span><button class="icon-btn sm" type="button" aria-label="${esc(e.name)} entfernen" data-act="dish-del" data-i="${i}">${ICON.x}</button></li>`).join('')}</ul>` : '<p class="small muted">Such die Zutaten nacheinander heraus und trag jeweils die Menge für den ganzen Topf ein.</p>'}
       <button class="btn" type="button" data-act="dish-item">+ Zutat</button>
       <label class="field" style="max-width:12rem">Reicht für wie viele Portionen?<input id="ds-n" inputmode="decimal" value="${esc(d.n)}" data-bind="dish" data-f="n" placeholder="z. B. 4"></label>
       <p class="amount-preview num dish-end" id="dish-one">${dishLine(d)}</p>
@@ -745,7 +751,7 @@ function viewNutDay() {
     ${bare ? `<p class="small muted">Bei ${nOf(bare, 'Eintrag', 'Einträgen')} fehlen Eiweiß, Kohlenhydrate und Fett. Hier fehlt also etwas.</p>` : ''}
     ${more ? `<p class="small note">Heute war viel Ausdauer dabei. Dafür darf es etwa ${fmt(more, 0)} kcal mehr sein, vor allem Kohlenhydrate.</p>` : ''}
     ${day.entries.length ? `<details class="plan-more nut-more"><summary>Zucker, Ballaststoffe, Salz</summary><dl class="facts">${[['Zucker', sum.sugar, 0], ['Ballaststoffe', sum.fiber, 0], ['Salz', sum.salt, 1]].map(([l, v, d]) => `<div><dt>${l}</dt><dd class="num">${fmt(v, d)} g</dd></div>`).join('')}</dl><p class="small muted">Gut sind mindestens 30 g Ballaststoffe und höchstens 6 g Salz am Tag.${miss ? ` Bei ${nOf(miss, 'Eintrag', 'Einträgen')} fehlen diese Angaben.` : ''}</p></details>` : ''}
-    ${S.ui.goalEdit ? '' : g.none ? `<p class="small muted">${TEEN_NOTE}</p>` : `<button class="link" type="button" data-act="goal-edit" style="justify-self:start">${g.isDefault ? 'Das sind Standardwerte. Eigenes Ziel berechnen' : 'Ziele anpassen'}</button>`}
+    ${S.ui.goalEdit ? '' : g.none ? `<p class="small muted">${noGoalNote()}</p>${isTeen() ? '' : '<button class="link" type="button" data-act="goal-edit" style="justify-self:start">Eigene Werte eintragen</button>'}` : `<button class="link" type="button" data-act="goal-edit" style="justify-self:start">${g.isDefault ? 'Das sind Standardwerte. Eigenes Ziel berechnen' : 'Ziele anpassen'}</button>`}
   </section>
   ${S.ui.goalEdit ? viewGoals() : k === today ? goalHint() : ''}
   <section class="panel meals">${MEALS.map((x) => mealSection(x, day)).join('')}</section>

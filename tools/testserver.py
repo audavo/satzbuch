@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 LOCK, DB = Lock(), {}
-def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={}, push={}, push_key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
+def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={}, consents={}, push={}, push_key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
 reset()
 
 class H(BaseHTTPRequestHandler):
@@ -43,7 +43,7 @@ class H(BaseHTTPRequestHandler):
                 if b.get('expire'): DB['access'].clear()
                 if b.get('kill'): DB['access'].clear(); DB['refresh'].clear()
                 if 'state' in b: DB['state'][b['uid']] = {'rev': b['rev'], 'data': b['state']}
-                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last'], 'foods': DB['foods'], 'reports': {k: list(v) for k, v in DB['reports'].items()}, 'push': DB['push']} if b.get('dump') else {})
+                return self.out(200, {'state': DB['state'], 'users': list(DB['users']), 'log': DB['log'], 'last': DB['last'], 'foods': DB['foods'], 'reports': {k: list(v) for k, v in DB['reports'].items()}, 'consents': DB['consents'], 'push': DB['push']} if b.get('dump') else {})
             DB['log'].append(self.command + ' ' + p)
             if DB['down']: return self.out(503, {'message': 'down'})
             if self.headers.get('apikey') != 'test': return self.out(401, {'message': 'No API key'})
@@ -52,7 +52,7 @@ class H(BaseHTTPRequestHandler):
                 if b['email'] in DB['users']: return err(422, 'user_already_exists')
                 if b['data']['invite'].upper() not in DB['invites']: return err(500, 'unexpected_failure', 'Database error saving new user')
                 DB['invites'].discard(b['data']['invite'].upper())
-                u = DB['users'][b['email']] = {'id': str(uuid.uuid4()), 'email': b['email'], 'pw': b['password'], 'ok': not DB['confirm']}
+                u = DB['users'][b['email']] = {'id': str(uuid.uuid4()), 'email': b['email'], 'pw': b['password'], 'ok': not DB['confirm']}; DB['consents'][u['id']] = {'at': time.time(), 'version': str(b['data'].get('consent_v', ''))[:20]}
                 return self.out(200, self.session(u) if u['ok'] else {'id': u['id'], 'email': u['email']})
             if p.startswith('/auth/v1/token?grant_type=password'):
                 u = DB['users'].get(b['email'])
@@ -83,7 +83,7 @@ class H(BaseHTTPRequestHandler):
             if p.startswith('/rest/v1/shared_foods'):
                 from urllib.parse import unquote
                 q = unquote(p); vis = [f for f in DB['foods'].values() if not f['hidden']]
-                cols = lambda f: {k: v for k, v in f.items() if k not in ('added_by', 'hidden')}
+                cols = lambda f: {k: v for k, v in f.items() if k not in ('added_by', 'hidden', 'locked')}
                 m = re.search(r'ean=eq\.(\d+)', q)
                 if m: return self.out(200, [cols(f) for f in vis if f['ean'] == m.group(1)])
                 m = re.search(r'name\.ilike\.\*(.*?)\*,', q); pat = re.compile('.*'.join(map(re.escape, m.group(1).split('*'))), re.I) if m else None
@@ -91,13 +91,16 @@ class H(BaseHTTPRequestHandler):
             if p == '/rest/v1/rpc/food_share':
                 f = {k[2:]: v for k, v in b.items()}; old = DB['foods'].get(f['ean'])
                 if not re.match(r'^\d{8,14}$', f['ean']) or not 2 <= len(f['name'].strip()) <= 80 or not 0 <= f['kcal'] <= 930: return self.out(200, 'bad')
+                if old and old['locked']: return self.out(200, 'locked')
                 if old and old['added_by'] != uid and not old['hidden']: return self.out(200, 'exists')
-                f.update(added_by=uid, hidden=False); DB['foods'][f['ean']] = f; DB['reports'][f['ean']] = set(); return self.out(200, 'ok')
+                if old and old['hidden']: DB['reports'][f['ean']].discard(old['added_by'])
+                f.update(added_by=uid, hidden=False, locked=False); DB['foods'][f['ean']] = f; DB['reports'].setdefault(f['ean'], set()); return self.out(200, 'ok')
             if p == '/rest/v1/rpc/food_report':
                 f = DB['foods'].get(b['p_ean'])
                 if not f: return self.out(200, 'gone')
                 r = DB['reports'].setdefault(f['ean'], set()); r.add(uid)
-                if len(r) >= 2 or f['added_by'] == uid: f['hidden'] = True
+                n = len(r - {f['added_by']})
+                if n >= 2 or f['added_by'] == uid: f['hidden'] = True; f['locked'] = f['locked'] or n >= 2
                 return self.out(200, 'ok')
             if p == '/rest/v1/rpc/push_key': return self.out(200, DB['push_key'])
             if p == '/rest/v1/rpc/push_save':

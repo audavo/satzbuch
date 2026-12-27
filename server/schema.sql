@@ -46,7 +46,46 @@ end $$;
 revoke execute on function public.delete_me() from public, anon;
 grant execute on function public.delete_me() to authenticated;
 
--- ---------- 2. Einladungscodes: jeder Code gilt für genau ein Konto ----------
+-- ---------- 2. Ältere Stände: Geht im Konto etwas verloren, kommt man zurück ----------
+create table if not exists public.app_state_old (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  rev bigint not null,
+  data jsonb not null,
+  saved_at timestamptz not null,
+  primary key (user_id, rev)
+);
+alter table public.app_state_old enable row level security;
+revoke all on public.app_state_old from anon, authenticated; -- von außen weder lesbar noch änderbar
+
+-- Beim ersten Speichern des Tages und immer, wenn auf einmal mehr als die Hälfte fehlt, wandert der bisherige Stand hierher. Fünf bleiben.
+-- Klappt das nicht, darf es das Speichern selbst nie aufhalten.
+create or replace function public.keep_state() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.updated_at::date < now()::date or octet_length(new.data::text) < octet_length(old.data::text) / 2 then
+    insert into public.app_state_old (user_id, rev, data, saved_at) values (old.user_id, old.rev, old.data, old.updated_at) on conflict (user_id, rev) do nothing;
+    delete from public.app_state_old o where o.user_id = old.user_id
+      and o.rev not in (select k.rev from public.app_state_old k where k.user_id = old.user_id order by k.rev desc limit 5);
+  end if;
+  return new;
+exception when others then return new;
+end $$;
+revoke execute on function public.keep_state() from public, anon, authenticated;
+drop trigger if exists satzbuch_keep on public.app_state;
+create trigger satzbuch_keep before update on public.app_state for each row execute function public.keep_state();
+
+-- ---------- 3. Zustimmung: wann, und zu welcher Fassung des Textes (PRIVACY_V in js/account.js) ----------
+-- Die Uhrzeit kommt vom Server, und niemand kann hier von außen etwas ändern.
+create table if not exists public.consents (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  at timestamptz not null default now(),
+  version text not null default ''
+);
+alter table public.consents enable row level security;
+revoke all on public.consents from anon, authenticated;
+insert into public.consents (user_id, at, version) select id, created_at, 'vor 2026-12-27' from auth.users on conflict (user_id) do nothing; -- Konten von vorher
+
+-- ---------- 4. Einladungscodes: jeder Code gilt für genau ein Konto ----------
 create table if not exists public.invites (
   code text primary key,
   note text,
@@ -62,13 +101,14 @@ begin
   update public.invites set used_at = now()
     where code = upper(regexp_replace(coalesce(new.raw_user_meta_data ->> 'invite', ''), '[^A-Za-z0-9]', '', 'g')) and used_at is null;
   if not found then raise exception 'invite_invalid' using errcode = 'P0001'; end if;
+  insert into public.consents (user_id, version) values (new.id, left(coalesce(new.raw_user_meta_data ->> 'consent_v', ''), 20)) on conflict (user_id) do nothing;
   return new;
 end $$;
 revoke execute on function public.check_invite() from public, anon, authenticated;
 drop trigger if exists satzbuch_invite on auth.users;
 create trigger satzbuch_invite after insert on auth.users for each row execute function public.check_invite();
 
--- ---------- 3. Werkzeuge für den Betreiber, nur im SQL Editor benutzbar ----------
+-- ---------- 5. Werkzeuge für den Betreiber, nur im SQL Editor benutzbar ----------
 -- Neue Codes:            select * from public.neue_codes(10);
 -- Freie Codes ansehen:   select code, note from public.invites where used_at is null;
 create or replace function public.neue_codes(anzahl int, notiz text default null) returns setof text
@@ -91,3 +131,24 @@ begin
   return 'Passwort geändert.';
 end $$;
 revoke execute on function public.passwort_setzen(text, text) from public, anon, authenticated;
+
+-- Ältere Stände ansehen:      select * from public.alte_staende('mail@beispiel.de');
+-- Einen davon zurückholen:    select public.stand_zurueck('mail@beispiel.de', 123);   (die Nummer steht in der Spalte rev)
+create or replace function public.alte_staende(mail text) returns table (rev bigint, gespeichert timestamptz, zeichen int)
+language sql stable security invoker set search_path = '' as $$
+  select o.rev, o.saved_at, octet_length(o.data::text) from public.app_state_old o join auth.users u on u.id = o.user_id
+  where lower(u.email) = lower(trim(mail)) order by o.rev desc;
+$$;
+create or replace function public.stand_zurueck(mail text, nummer bigint) returns text
+language plpgsql security invoker set search_path = '' as $$
+declare alt public.app_state_old;
+begin
+  select o.* into alt from public.app_state_old o join auth.users u on u.id = o.user_id where lower(u.email) = lower(trim(mail)) and o.rev = nummer;
+  if not found then return 'Diesen Stand gibt es nicht.'; end if;
+  update public.app_state s set data = alt.data, rev = s.rev + 1, updated_at = now() where s.user_id = alt.user_id;
+  return 'Zurückgeholt. Die App lädt ihn beim nächsten Öffnen.';
+end $$;
+revoke execute on function public.alte_staende(text) from public, anon, authenticated;
+revoke execute on function public.stand_zurueck(text, bigint) from public, anon, authenticated;
+
+-- Zustimmungen ansehen:       select u.email, c.at, c.version from public.consents c join auth.users u on u.id = c.user_id order by c.at;

@@ -265,7 +265,7 @@ function normalizePlan(raw, source, type) {
     repeat: !!raw.repeat, cycles: Array.isArray(raw.cycles) && raw.cycles.length ? raw.cycles.filter((x) => x && x.from > 1 && Array.isArray(x.rir) && x.rir.length).slice(0, 20).map((x) => ({ from: Math.round(x.from), rir: x.rir.slice(0, 52).map((v) => (parseRir(v) ? v : null)) })) : undefined,
     days: cleaned.slice(0, MAX_DAYS).map((d, i) => ({ id: uid(), name: str(d.name) || 'Tag ' + (i + 1), week: str(d.week).toUpperCase().slice(0, 3), focus: str(d.focus), exercises: d.exercises.slice(0, MAX_EX).map(normEx) }))
   };
-  sortDays(plan);
+  sortDays(plan); cleanPlan(plan); // cleanPlan: Ein eingefügter Plan kann von irgendwem kommen
   return plan;
 }
 // Plan sofort aus den festen Regeln, ohne Claude. Beschwerden und freie Angaben bleiben dabei unberücksichtigt.
@@ -462,7 +462,10 @@ const shownMax = (sets, name, ts) => { const M = loadModel(name); return Math.ma
 const topSet = (sets, name) => { const help = ASSISTED.test(name); return sets.filter((s) => !s.drop && s.reps).reduce((a, s) => { const d = a ? (s.weight || 0) - (a.weight || 0) : 1; return !a || (help ? d < 0 : d > 0) || (d === 0 && s.reps > a.reps) ? s : a; }, null); };
 const kgText = (s, name) => setText(s, 'kraft', ASSISTED.test(name)) + (s.weight ? '' : ' Wdh.');
 const lowerBetter = (mode, name) => mode === 'strecke' && !isCarry(name);
-const BAND_HELP = /\bband\b/i, ASSISTED = /assist|gravitron|klimmzug.?(maschine|hilfe)|(klimmz[uü]g|\bdips?\b).*(\bhilfe\b|\bband|unterst[uü]tz)/i; // Gewicht ist hier Hilfe, kein Widerstand
+/* BAND_HELP = im Namen steht ein Band, egal ob Gummiband, Theraband oder Unterstützungsband. HELPABLE = hier hilft es dem Körper nach oben, bei allen anderen Übungen ist es der Widerstand.
+   ASSISTED = Gewicht ist hier Hilfe, kein Widerstand: mit Band, Maschine oder Partner. „Klimmzüge ohne Band“ gehört nicht dazu */
+const BAND_HELP = /^(?!.*(\bohne\s+\S*b[aä]nd|bandag|laufband)).*b[aä]nd/i, HELPABLE = /klimmz[uü]g|pull.?up|chin.?up|muscle.?up|\bdips?\b|nordic.?curl/i;
+const ASSISTED = /^(?!.*\bohne\s+\S*(hilf|b[aä]nd|unterst[uü]tz))(.*(assist|gravitron|klimmzug.?(maschine|hilfe))|(?=.*(klimmz[uü]g|pull.?up|chin.?up|muscle.?up|\bdips?\b|nordic.?curl)).*(\bhilf(e\b|s)|b[aä]nd(?!ag)|unterst[uü]tz))/i;
 /* Was bei einer Übung wirklich bewegt wird: Gewicht plus Anteil des Körpergewichts (bodyShare), an der Maschine mit Hilfe abzüglich der Hilfe.
    Schwankt das Körpergewicht um weniger als 2 %, gilt es als gleich, sonst würde schon ein großes Frühstück den Vorschlag ändern. */
 function loadModel(name) {
@@ -471,6 +474,7 @@ function loadModel(name) {
   return { help, body, kg: (w, ts) => (help ? (w > 0 && body ? Math.max(5, at(ts) - w) : 0) : at(ts) + (w || 0)) };
 }
 const PLAIN = { help: false, body: 0, kg: (w) => w || 0 };
+const bandEx = (name) => BAND_HELP.test(name) || (catEntry(name) || {}).e === 'band';
 const sameKey = (n) => String(n || '').trim().toLowerCase().replace(/^rudergerät \(hyrox\)$/, 'rudergerät'); // so hieß es in den ersten Fassungen
 
 /* Dieselbe Strecke mehrmals an einem Tag (Läufe zwischen den Stationen) zählt beim Vergleichen als eine Übung */
@@ -1004,7 +1008,7 @@ function nextLift(ex, p, pos, info, last) {
     // Hantel, Kabel oder Maschine: Ein Gewicht war sicher drauf, es fehlt nur der Eintrag
     if (range && !M.body && c && ['gym', 'kh', 'lh'].includes(c.e)) { const n = Math.max(1, Math.min(range.hi, more)); return out(full && !few ? { reps: range.lo, reason: `Du schaffst ${allT}. Nimm etwas mehr Gewicht und trag es ein, dann rechnet die App mit.` } : { reps: n, reason: `${aim(n)} Trag auch das Gewicht ein, dann rechnet die App mit.` }); }
     const harderBand = M.help && BAND_HELP.test(ex.name) ? variantOf(ex.name, 1) : ''; // ein Band hilft nicht in festen Kilo
-    if (M.help && full && !few) return out({ reps: range.lo, alt: harderBand, reason: `Du schaffst ${allT}. ${BAND_HELP.test(ex.name) ? `Nimm jetzt ein leichteres Band${harderBand ? ` oder versuch „${harderBand}“ ohne Hilfe` : ''}.` : 'Stell weniger Hilfe ein und trag die Kilo ein, dann rechnet die App mit.'}` });
+    if (M.help && full && !few) return out({ reps: range.lo, alt: harderBand, band: BAND_HELP.test(ex.name), reason: `Du schaffst ${allT}. ${BAND_HELP.test(ex.name) ? `Nimm jetzt ein leichteres Band${harderBand ? ` oder versuch „${harderBand}“ ohne Hilfe` : ''}.` : 'Stell weniger Hilfe ein und trag die Kilo ein, dann rechnet die App mit.'}` });
     if (!range || (r >= range.lo && r <= range.hi)) return out({ reps: r, reason: aim(r) });
     if (r < range.lo) {
       // Zweimal weit unter dem Ziel: eine leichtere Variante bringt mehr als wochenlang 4 von 12
@@ -1012,8 +1016,11 @@ function nextLift(ex, p, pos, info, last) {
       return out({ reps: r, alt: easier, reason: `${cur.reps - r >= 1.5 && tank ? `${tank}${count(r)} ${each}. So arbeitest du dich sauber an ${lowT} heran.` : `Arbeite dich an ${lowT} heran: ${r > cur.reps ? 'versuch' : 'mach'} ${wdh(r)} ${each}.`}${easier ? ` Schneller geht es, wenn du erst einmal „${easier}“ machst.` : ''}` });
     }
     if (few) return out({ reps: range.hi, reason: `${part} Schaff erst ${own ? zone : `${highT} in allen`}.` });
-    const harder = variantOf(ex.name, 1), band = !M.help && ((c && c.e === 'band') || BAND_HELP.test(ex.name)), next = band ? `ein stärkeres Band${harder ? ` oder „${harder}“` : ''}` : `Zusatzgewicht${M.body ? ' (bei kg eintragen)' : ''} oder ${harder ? `„${harder}“` : 'eine schwerere Variante'}`;
-    return out({ reps: r, alt: ring ? '' : harder, reason: more > most ? enough || `30 Wiederholungen reichen. Nimm jetzt ${next}.` : range.hi <= 6 ? `Du schaffst ${allT}. Für mehr Kraft nimm jetzt ${next}, sonst steigere die Wiederholungen.` : `Mit Absicht mehr als ${highT}: ${band ? 'Mit demselben Band' : 'Ohne Zusatzgewicht'} steigerst du dich über Wiederholungen, bis ${most}. Schneller geht es mit ${next.replace('eine schwerere', 'einer schwereren').replace('ein stärkeres', 'einem stärkeren')}.` });
+    // Mit Hilfe geht es nie über den Bereich hinaus: erst in allen Sätzen oben ankommen, dann weniger Hilfe
+    if (M.help) return out({ reps: range.hi, reason: `${aim(range.hi)} ${BAND_HELP.test(ex.name) ? 'Danach ist ein leichteres Band dran.' : 'Danach geht es mit weniger Hilfe weiter.'}` });
+    const harder = variantOf(ex.name, 1), band = bandEx(ex.name), next = band ? `ein stärkeres Band${harder ? ` oder „${harder}“` : ''}` : `Zusatzgewicht${M.body ? ' (bei kg eintragen)' : ''} oder ${harder ? `„${harder}“` : 'eine schwerere Variante'}`;
+    const fresh = band && !ring && more > most; // band = ab jetzt mit einem anderen Band
+    return out({ reps: fresh ? range.lo : r, alt: ring ? '' : harder, band: fresh, reason: more > most ? enough || `30 Wiederholungen reichen. Nimm jetzt ${next}.` : range.hi <= 6 ? `Du schaffst ${allT}. Für mehr Kraft nimm jetzt ${next}, sonst steigere die Wiederholungen.` : `Mit Absicht mehr als ${highT}: ${band ? 'Mit demselben Band' : 'Ohne Zusatzgewicht'} steigerst du dich über Wiederholungen, bis ${most}. Schneller geht es mit ${next.replace('eine schwerere', 'einer schwereren').replace('ein stärkeres', 'einem stärkeren')}.` });
   }
   if (!range) return out({ weight: topW, reps: Math.max(1, more), reason: 'Gleiches Gewicht. ' + aim(Math.max(1, more)) });
   const same = skip ? `Weiter mit ${nm(topW)}. ` : M.help ? 'Gleiche Hilfe. ' : 'Gleiches Gewicht. ';
@@ -1537,7 +1544,8 @@ const outNote = (u) => `<div class="out-note" role="status"><p class="small">${u
 /* Die bisherigen Werte hängen am genauen Namen. Fragt nur, wenn es dieselbe Übung sein kann und der alte Name sonst nirgends mehr steht */
 function renameAsk(from, to) {
   const a = catEntry(from), b = catEntry(to), k = sameKey(from), runs = (n) => S.workouts.filter((w) => (w.exercises || []).some((e) => sameKey(e.name) === sameKey(n))).length;
-  if (!str(from) || !str(to) || k === sameKey(to) || (a && b && a !== b) || !runs(from) || runs(to)) return null;
+  const late = [from, to].every((n) => HELPABLE.test(n)) && exGroup(from) === exGroup(to) && !ASSISTED.test(from) && ASSISTED.test(to); // „Klimmzüge“ werden „Klimmzüge mit Band“: Oft war das Band schon immer dabei und fehlte nur im Namen
+  if (!str(from) || !str(to) || k === sameKey(to) || (a && b && a !== b && !late) || !runs(from) || runs(to)) return null;
   return S.plans.some((q) => q.days.some((d) => d.exercises.some((e) => sameKey(e.name) === k))) ? null : { from, to, n: runs(from) };
 }
 function moveName(from, to) {
@@ -1730,12 +1738,12 @@ function renderSheet() {
     const every = catAlternatives(x.name, cx.kind === 'plan' ? planById(cx.planId) : cx.kind === 'session' && S.active ? planById(S.active.planId) : curPlan()), alt = x.alt && catEntry(x.alt), alts = (alt ? [{ name: alt.n, why: alt.t || '' }] : []).concat(every.filter((it) => !alt || it.name !== alt.n)).filter((it) => !has.includes(sameKey(it.name)));
     const sw = x.swap;
     body = `${x.ctx.kind === 'session' ? `<div class="seg" role="group" aria-label="Wie lange tauschen"><button type="button" aria-pressed="${x.scope === 'today'}" data-act="swap-scope" data-val="today">Nur heute</button><button type="button" aria-pressed="${x.scope === 'plan'}" data-act="swap-scope" data-val="plan">Auch im Plan</button></div>` : ''}
-      ${alts.length ? `<section><h4>${isStretch(x.name) ? 'Andere Übungen für die Beweglichkeit' : `Gleiche Muskeln${grp ? ': ' + esc(grp.why) : ''}`}</h4><div class="swap">${alts.map((it) => `<button class="swap-item" type="button" data-act="swap-pick" data-name="${esc(it.name)}"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</button>`).join('')}</div></section>`
+      ${alts.length ? `<section><h4>${isStretch(x.name) ? 'Andere Übungen für die Beweglichkeit' : `Gleiche Muskeln${grp ? ': ' + esc(grp.why) : ''}`}</h4><div class="swap">${alts.map((it) => `<button class="swap-item pics" type="button" data-act="swap-pick" data-name="${esc(it.name)}">${picThumb(it.name)}<span class="sw-main"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</span></button>`).join('')}</div></section>`
         : `<p class="small muted">${every.length ? 'Alles, was hier gut passt, ist an diesem Tag schon dabei.' : 'Für diese Übung kenne ich keine eingebauten Alternativen.'} Unten kannst du selbst eine eintragen.</p>`}
       ${claudeOn() ? `<section><h4>Vorschläge von Claude</h4>
         ${sw && sw.running ? '<div class="gen-status"><span class="spinner"></span><span class="small">Warte auf Claudes Antwort …</span></div>' : ''}
         ${sw && sw.error ? `<p class="err">${esc(sw.error)}</p>` : ''}
-        ${sw && sw.items.length ? `<div class="swap">${sw.items.map((it) => `<button class="swap-item" type="button" data-act="swap-pick" data-name="${esc(it.name)}"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</button>`).join('')}</div>` : ''}
+        ${sw && sw.items.length ? `<div class="swap">${sw.items.map((it) => `<button class="swap-item pics" type="button" data-act="swap-pick" data-name="${esc(it.name)}">${picThumb(it.name)}<span class="sw-main"><span>${esc(it.name)}</span>${it.why ? `<small>${esc(it.why)}</small>` : ''}</span></button>`).join('')}</div>` : ''}
         ${sw && sw.running ? '' : `<button class="btn" type="button" data-act="swap-ai">${sw && sw.items.length ? 'Andere Vorschläge holen' : 'Claude nach passenden Übungen fragen'}</button>`}
         <p class="small muted">Claude berücksichtigt deine Trainingsart, dein Level, deine Ausrüstung und deine Beschwerden.</p>
       </section>` : ''}
@@ -1749,7 +1757,7 @@ function renderSheet() {
     <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="ex-title">
       ${sheetHead(esc(grp ? grp.label : 'Übung'), esc(x.name), 'ex-close', 'ex-title')}
       <div class="sheet-tabs seg three" role="tablist">${[['info', 'Anleitung'], ['note', noteOf(x.name) ? nt + ' •' : nt], ['swap', 'Tauschen']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${x.tab === k}" aria-pressed="${x.tab === k}" data-act="ex-tab" data-tab="${k}">${l}</button>`).join('')}</div>
-      <div class="sheet-body">${x.tab === 'info' && plainWords(x.name) ? `<p class="ex-lead">${esc(plainWords(x.name))}</p>` : ''}${g && x.tab === 'info' && g.muscles ? `<p class="small muted">${esc(g.muscles)}</p>` : ''}${body}</div>
+      <div class="sheet-body">${x.tab === 'info' ? filmBox(x.name) : ''}${x.tab === 'info' && plainWords(x.name) ? `<p class="ex-lead">${esc(plainWords(x.name))}</p>` : ''}${g && x.tab === 'info' && g.muscles ? `<p class="small muted">${esc(g.muscles)}</p>` : ''}${body}</div>
     </div>`;
   const b = el.querySelector('.sheet-body'); if (b && scrollTop) b.scrollTop = scrollTop;
   focusBack(pos);
@@ -1792,6 +1800,20 @@ function oddWeights(e, cur, mode) {
   const seen = lateWeights(e.name, true), stp = stepFor(e.name); if (!seen.length || loggedWeights(e.name).some((v) => Math.abs(v - w) < 0.01) || (seen.every((v) => onStep(v, stp)) && (stp > 1 || o.step === 1))) return '';
   return `<div class="w-ask" role="status"><p><strong>Gibt es ${fmt(w, 2)} kg an diesem Gerät?</strong> Wenn nicht, trag einmal alle Gewichte ein, die dort stehen. Dann schlägt die App nur noch diese vor.</p><div class="btn-row"><button class="btn sm" type="button" data-act="odd-list" data-ex="${esc(e.id)}">Gewichte eintragen</button><button class="btn sm ghost" type="button" data-act="odd-ok" data-ex="${esc(e.id)}">Ja, gibt es</button></div></div>`;
 }
+/* „Klimmzüge“, und das Band steht nur in der Notiz: Die App kennt bloß den Namen und würde zu Zusatzgewicht raten statt zu einem leichteren Band. Dann fragt sie einmal.
+   Bei Ja kommt das Band in den Namen, überall und mit allen Werten. exset.noHelp = beantwortet mit Nein. Wer schon Gewicht eingetragen hat, braucht keine Hilfe */
+const bandName = (name) => `${str(name)} mit Band`, BAND_NOTE = /\b((gummi|widerstands|unterst[uü]tzungs|hilfs|thera|fitness|klimmzug|power|super|loop)-?)?b[aä]nd(er|ern|es)?\b/i; // nicht Bandscheibe, Armband oder Bandagen
+function bandAsk(e, cur, mode) {
+  const to = sameKey(bandName(e.name)), own = `${noteOf(e.name)} ${e.notes || ''}`.replace(/\s+/g, ' '), has = (l) => (l || []).some((x) => sameKey(x.name) === to);
+  if (!cur || mode !== 'kraft' || e.kg > 0 || e.sets.some((s) => s.done) || !HELPABLE.test(e.name) || /\bohne\b|gewicht|weighted/i.test(e.name) || ASSISTED.test(e.name) || !BAND_NOTE.test(own) || !BAND_HELP.test(own)) return '';
+  if ((S.exset[exSlug(e.name)] || {}).noHelp || loggedWeights(e.name).length || S.workouts.some((w) => has(w.exercises)) || S.plans.some((p) => p.days.some((d) => has(d.exercises)))) return '';
+  return `<div class="w-ask" role="status"><p><strong>Machst du „${esc(e.name)}“ mit einem Band als Hilfe?</strong> Dann heißt die Übung ab jetzt „${esc(bandName(e.name))}“, und die App rät dir später zu einem leichteren Band statt zu mehr Gewicht. Deine Werte bleiben.</p><div class="btn-row"><button class="btn sm" type="button" data-act="band-yes" data-ex="${esc(e.id)}">Ja, mit Band</button><button class="btn sm ghost" type="button" data-act="band-no" data-ex="${esc(e.id)}">Nein</button></div></div>`;
+}
+function toBand(from) {
+  const k = sameKey(from), to = bandName(from);
+  S.plans.forEach((p) => p.days.forEach((d) => d.exercises.forEach((x) => { if (sameKey(x.name) === k) x.name = to; })));
+  moveName(from, to); resuggest(to);
+}
 /* Neue Gewichte oder Schritte: Vorschläge im laufenden Training neu rechnen */
 function resuggest(name) {
   if (!S.active) return;
@@ -1808,6 +1830,8 @@ function setWeights(name, list) {
 }
 
 /* ---------- small view parts ---------- */
+/* Bild der Übung im Training, bei der aktuellen als Video. Ein Tipp öffnet die Anleitung */
+const picBtn = (e, runs) => { const s = runs && picSlug(e.name); return `<button class="pic" type="button" aria-label="${esc(e.name)}: Anleitung ansehen" data-act="ex-open" data-name="${esc(e.name)}" data-hint="${esc(e.notes || '')}" data-ctx="${esc(JSON.stringify({ kind: 'session', exId: e.id }))}"${s ? ` data-film="${s}" data-at="karte"` : ''}>${s ? svgI('dumb', 22) : picIn(e.name)}</button>`; };
 const moreBtn = (name, hint, ctx) => `<button class="more-btn" type="button" aria-label="${esc(name)}: Anleitung, Notiz, Tauschen" data-act="ex-open" data-name="${esc(name)}" data-hint="${esc(hint || '')}" data-ctx="${esc(JSON.stringify(ctx))}">${svgI('more', 18)}</button>`;
 const typeTag = (p) => `<span class="type-tag t-${esc(p.type)}">${esc(typeOf(p.type).label)}</span>`;
 /* Lange Hinweise und Notizen: Kennt man die Übung schon, stehen nur zwei Zeilen da, Tippen klappt den Rest auf */
@@ -1995,8 +2019,8 @@ function dayChips(p, nd, sel) {
 function dayRow(r, p, day, g) {
   const ex = r.ex, ctx = { kind: 'plan', planId: p.id, dayId: day.id, exId: ex.id }, n = noteOf(ex.name);
   return `<li class="${g ? 'ss-in' : ''}"><button class="day-row" type="button" data-act="ex-open" data-name="${esc(ex.name)}" data-hint="${esc(ex.notes || '')}" data-ctx="${esc(JSON.stringify(ctx))}">
-    <span class="ex-main"><span class="ex-name">${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(ex.name)}</span>${wordLine(ex.name, r.isNew)}<span class="ex-dose">${exDose(ex, p, r.s)}</span>${n ? `<small class="ex-mynote">${svgI('pen', 11)} ${esc(n)}</small>` : ''}</span>
-    <span class="day-val num">${r.hold ? '<span class="up hold">halten</span>' : r.grow ? `<span class="up">${svgI('up', 12)}<span class="sr">Steigerung</span></span>` : r.up ? `<span class="up">${r.help ? '' : svgI('up', 12)}<span class="sr">Steigerung </span>${r.help ? '−' : '+'}${fmt(r.up, 2)}</span>` : ''}${r.val ? `<b>${r.val}</b>` : r.isNew ? '<small class="muted">neu</small>' : ''}</span></button>${swapBox(ex.id)}</li>`;
+    ${picThumb(ex.name)}<span class="day-in"><span class="ex-main"><span class="ex-name">${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(ex.name)}</span>${wordLine(ex.name, r.isNew)}<span class="ex-dose">${exDose(ex, p, r.s)}</span>${n ? `<small class="ex-mynote">${svgI('pen', 11)} ${esc(n)}</small>` : ''}</span>
+    <span class="day-val num">${r.hold ? '<span class="up hold">halten</span>' : r.grow ? `<span class="up">${svgI('up', 12)}<span class="sr">Steigerung</span></span>` : r.up ? `<span class="up">${r.help ? '' : svgI('up', 12)}<span class="sr">Steigerung </span>${r.help ? '−' : '+'}${fmt(r.up, 2)}</span>` : ''}${r.val ? `<b>${r.val}</b>` : r.isNew ? '<small class="muted">neu</small>' : ''}</span></span></button>${swapBox(ex.id)}</li>`;
 }
 function dayCard(p, day) {
   const r = curRir(p), deload = !!(r && r.deload), rows = dayPreview(p, day), ss = ssInfo(day.exercises);
@@ -2119,12 +2143,12 @@ function viewSession() {
     return `
     <article class="ex-card ${complete ? 'complete' : ''}${cur ? ' current' : ''}${g ? ' ss-in' : ''}">
       ${complete ? `<button class="btn ghost sm fold-btn" type="button" data-act="ex-fold" data-ex="${e.id}">Einklappen</button>` : ''}
-      <header class="ex-head"><div><h3>${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(e.name)}</h3>${wordLine(e.name, !(e.sug && e.sug.lastText))}<p class="target">${[`${e.target.sets} × ${esc(rangeTxt(e.target.reps))}${sideText(e)}`, isStretch(e.name) && e.target.label !== 'Deload' ? '' : esc(e.target.label || intensity(e.target.rpe, p, mode))].filter(Boolean).join(' · ')}${(!g || g.last) && restOf(a.exercises, ei, g) ? ' · Pause ' + fmtTime(restOf(a.exercises, ei, g)) : ''}</p></div>
+      <header class="ex-head">${picBtn(e, ei === ci)}<div><h3>${g ? `<span class="ss-badge">${g.tag}</span>` : ''}${esc(e.name)}</h3>${wordLine(e.name, !(e.sug && e.sug.lastText))}<p class="target">${[`${e.target.sets} × ${esc(rangeTxt(e.target.reps))}${sideText(e)}`, isStretch(e.name) && e.target.label !== 'Deload' ? '' : esc(e.target.label || intensity(e.target.rpe, p, mode))].filter(Boolean).join(' · ')}${(!g || g.last) && restOf(a.exercises, ei, g) ? ' · Pause\u00a0' + fmtTime(restOf(a.exercises, ei, g)) : ''}</p></div>
         <div class="ex-head-r"><span class="count">${d}/${e.sets.length}</span>${moreBtn(e.name, e.notes, { kind: 'session', exId: e.id })}</div></header>${swapBox(e.id)}
       ${e.sug && (e.sug.lastText || e.sug.reason) ? `<p class="sug">${e.sug.lastText ? `<span>Zuletzt ${dateShort(e.sug.date)}: ${esc(e.sug.lastText)}</span>` : ''}${sg ? `<strong>Heute: ${esc(sg)}</strong>` : ''}${e.sug.reason && !(reach > 1 && e.sug.reason === REACH) ? `<em>${esc(e.sug.reason)}</em>` : ''}</p>` : ''}${(e.sug && (e.sug.alt || e.sug.swap)) && !d ? `<button class="btn sm sug-swap" type="button" data-act="ex-alt" data-ex="${e.id}">${e.sug.alt ? `Tauschen gegen „${esc(e.sug.alt)}“` : 'Übung tauschen'}</button>` : ''}
       ${g && g.first && g.zirkel ? `<div class="ss-line"><p><strong>Zirkel:</strong> Mach von jeder Übung einen Satz und geh direkt zur nächsten. Das ist eine Runde. Danach ${restOf(a.exercises, ei, g) ? fmtDur(restOf(a.exercises, ei, g)) + ' Pause' : 'kurz Pause'}, dann von vorn.</p><button class="btn sm" type="button" data-act="ss-off" data-ex="${e.id}">Lieber Satz für Satz</button></div>` : ''}
       ${g && g.first && !g.zirkel ? `<p class="ss-line"><strong>Supersatz ${g.tag[0]}:</strong> je einen Satz ${grp.map((x) => esc(x.name)).join(' → ')}, ohne Pause dazwischen. Pause erst nach ${esc(grp[grp.length - 1].name)}.</p>` : ''}
-      ${e.notes && !oldWalkNote(e) ? noteLine('h' + e.id, e.notes, !!(e.sug && e.sug.lastText)) : ''}${noteOf(e.name) ? noteLine('n' + e.id, noteOf(e.name), true, true) : ''}
+      ${e.notes && !oldWalkNote(e) ? noteLine('h' + e.id, e.notes, !!(e.sug && e.sug.lastText)) : ''}${noteOf(e.name) ? noteLine('n' + e.id, noteOf(e.name), true, true) : ''}${bandAsk(e, cur, mode)}
       <div class="sets">
         <div class="set-row head${rowCls(e, cols)}"><span>Satz</span>${cols.map((x) => `<span>${x[1]}</span>`).join('')}${isStretch(e.name) ? '' : `<span><button class="term-h" type="button" data-act="term" data-id="${useRir ? 'rir' : 'rpe'}" aria-label="${useRir ? 'RIR' : 'RPE'} einfach erklärt">${useRir ? 'RIR' : 'RPE'}${svgI('info', 13)}</button></span>`}<span></span></div>
         ${e.sets.map((s, i) => `
@@ -2132,7 +2156,7 @@ function viewSession() {
           <button class="set-no" type="button" aria-label="${setName(e.sets, i)} löschen" data-act="set-ask" data-ex="${e.id}" data-i="${i}">${setNo(e.sets, i)}</button>
           ${cols.map(([f, , aria]) => `<input id="${f}-${e.id}-${i}" inputmode="decimal" autocomplete="off" aria-label="${aria} ${setName(e.sets, i)}" placeholder="${esc(s.drop && f === 'r' ? '' : dvs[i][f] || (f === 't' && cols.length < 3 ? 'm:ss' : ''))}" value="${esc(s[f])}" data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="${f}">`).join('')}
           ${isStretch(e.name) ? '' : rpeSelect(`p-${e.id}-${i}`, s.rpe, `data-bind="set" data-ex="${e.id}" data-i="${i}" data-f="rpe"`, useRir, setName(e.sets, i))}
-          <button class="tick" type="button" aria-pressed="${s.done}" aria-label="${setName(e.sets, i)} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
+          <button class="tick" type="button" aria-pressed="${!!s.done}" aria-label="${setName(e.sets, i)} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}" data-act="set-done" data-ex="${e.id}" data-i="${i}">${ICON.check}</button>
         </div>`).join('')}
       </div>
       ${setAskHtml(e.id)}
@@ -2587,10 +2611,10 @@ function carryStatus(now, old) {
 /* Stillstand: Seit wie vielen Trainings war eine Übung nicht mehr besser als davor? Erst ab 6 Trainings über mindestens 4 Wochen, sonst ist es normales Auf und Ab.
    Verglichen wird die geschätzte Kraft samt Tank, damit geplante leichtere Wochen nicht als Stillstand zählen. Gemeldet wird beim 6., 10., 14. … Mal, nicht nach jedem Training */
 function stallInfo(name, mode, upTo) {
-  const l = [], M = loadModel(name);
+  const l = [], M = loadModel(name), band = bandEx(name); // ohne Kilo könnte es längst ein anderes Band sein
   for (const w of S.workouts) {
     if (w.startedAt > upTo || w.deload) continue;
-    const e = exMerged(w).find((x) => sameKey(x.name) === sameKey(name) && (x.mode || 'kraft') === mode), v = !e ? 0 : mode === 'kraft' ? effortOf({ sets: e.sets, target: e.target, date: w.startedAt }, 0, null, 0, M).e1 : maxKg(e.sets);
+    const e = exMerged(w).find((x) => sameKey(x.name) === sameKey(name) && (x.mode || 'kraft') === mode), v = !e || (band && !maxKg(e.sets)) ? 0 : mode === 'kraft' ? effortOf({ sets: e.sets, target: e.target, date: w.startedAt }, 0, null, 0, M).e1 : maxKg(e.sets);
     if (v > 0) l.push({ v, at: w.startedAt });
   }
   let n = 0; while (n < l.length - 3 && Math.max(...l.slice(0, n + 1).map((x) => x.v)) <= Math.max(...l.slice(n + 1).map((x) => x.v)) * 1.005) n++;
@@ -2666,6 +2690,8 @@ function analyzeWorkout(w, weak) {
     if (status === 'down' && carry && tr != null && was != null && tr < was) status = 'plan';
     // Wer genau das macht, was die App vorgeschlagen hat, liest nie „Weniger“
     if (status === 'down' && kraft && e.rec && e.rec.r && own.length && own.every((s, i) => { const [kg, n] = e.rec.l ? listAt(e.rec.l, i) : [e.rec.w, e.rec.r]; return (s.reps || 0) >= n && (!kg || (M.help ? s.weight <= kg : s.weight >= kg - 0.01)); })) status = tr != null && was != null && tr < was ? 'plan' : 'same';
+    // Welches Band es war, lässt sich nicht eintragen. Ein Sprung nach unten, nachdem alle Sätze am oberen Ende waren, ist fast sicher das neue, schwerere Band
+    if (status === 'down' && kraft && range && own.length && bandEx(e.name)) { const old = prev.sets.filter((s) => !s.drop), top = Math.min(...old.map((s) => s.reps || 0)); if (top >= range.hi && !maxKg(old) && !maxKg(own) && own.every((s) => s.reps <= top * 0.8)) status = 'same'; }
     const zr = mode === 'zeit' && parseRangeSec(e.target && e.target.reps);
     if (status === 'down' && zr && v >= zr.hi) status = 'same'; // Zeitziel erreicht, länger ist nicht nötig
     // Nach mindestens drei Wochen ohne diese Übung plant die App selbst leichter, das ist kein Rückschritt
@@ -2741,7 +2767,7 @@ function analyzeWorkout(w, weak) {
     if (r.effort === 'hard') {
       eff = 'Du warst näher am Limit als geplant';
       if (r.locker) t.push('Mach solche Einheiten bewusst langsamer, locker soll locker bleiben.');
-      else if (kraft) t.push({ less: `Nächstes Mal ${n && n.help ? 'gibt es mehr Hilfe' : 'wird es etwas leichter'}.`, fewer: `Nächstes Mal reichen ${n ? (n.sets ? n.sets.map((x) => x.r).join('/') : n.reps) : ''} Wiederholungen.`, same: 'Nächstes Mal dasselbe noch einmal, mit etwas mehr im Tank.' }[dir] || (free && kg ? 'Nimm beim nächsten Mal etwas weniger.' : ''));
+      else if (kraft) t.push({ less: `Nächstes Mal ${n && n.help ? 'gibt es mehr Hilfe' : 'wird es etwas leichter'}.`, fewer: `${n && n.band ? 'Mit dem neuen Band' : 'Nächstes Mal'} reichen ${n ? (n.sets ? n.sets.map((x) => x.r).join('/') : n.reps) : ''} Wiederholungen.`, same: 'Nächstes Mal dasselbe noch einmal, mit etwas mehr im Tank.' }[dir] || (free && kg ? 'Nimm beim nächsten Mal etwas weniger.' : ''));
       else if (r.carry) t.push(!r.next || r.next.deload ? '' : r.next.weight < r.next.prev ? 'Nächstes Mal wird es etwas leichter.' : 'Nächstes Mal bleibt das Gewicht gleich.');
       else if (r.mode === 'strecke' && !nextDeload && !(r.next && r.next.reason)) t.push('Nächstes Mal das Tempo halten, nicht steigern.');
     }
@@ -2784,6 +2810,9 @@ function weakBox(A) {
     <p class="small">${cut ? 'Du nimmst gerade ab, da fehlt schnell Energie. Iss etwas mehr, vor allem an Trainingstagen, und schlaf genug.' : 'Oft fehlen Schlaf oder Essen, oder es war einfach viel los. Iss genug und schlaf dich aus.'}${e ? ' Du kannst auch die leichte Woche vorziehen.' : ''}</p>
     ${e ? `<div class="btn-row"><button class="btn" type="button" data-act="deload-now" data-plan="${esc(A.p.id)}">Deload vorziehen</button>${termBtn('deload', 'Was ist das?')}</div>` : ''}</section>`;
 }
+/* Die Begründungen sind für den Tag geschrieben, an dem man trainiert („Heute etwas länger als letztes Mal“). In der Auswertung vom selben Tag ist „letztes Mal“ aber noch heute */
+const LATER = { Heute: 'Nächstes Mal', heute: 'nächstes Mal', 'Ab heute': 'Ab dem nächsten Mal', 'Letztes Mal': 'Heute', 'letztes Mal': 'heute', 'Beim letzten Mal': 'Heute', 'beim letzten Mal': 'heute', 'vom letzten Mal': 'von heute' };
+const laterWhy = (t) => t.replace(/Ab heute|[Bb]eim letzten Mal|vom letzten Mal|[Ll]etztes Mal|[Hh]eute/g, (x, at) => (x === 'Heute' && !at ? 'Dann' : LATER[x]));
 function viewFeedback() {
   const w = S.workouts.find((x) => x.id === S.ui.feedbackId);
   if (!w) { S.view = 'verlauf'; return viewHistory(); }
@@ -2792,7 +2821,7 @@ function viewFeedback() {
   const cw = S.ui.coach && S.ui.coach.id === w.id ? S.ui.coach : null;
   const endurance = A.p && ['hyrox', 'ausdauer'].includes(A.p.type);
   const today = dayKey(w.startedAt) === dayKey(Date.now()), reps = w.exercises.reduce((a, e) => a + e.sets.reduce((x, y) => x + (y.reps || 0), 0), 0), bodyMoves = A.rows.some((r) => r.mode === 'kraft' && bodyShare(r.name));
-  const holdMin = Math.round(A.rows.reduce((a, r) => a + r.sets.reduce((x, y) => x + (r.mode === 'zeit' ? y.sec || 0 : 0), 0) * (r.sides ? 2 : 1), 0) / 60); // pro Seite: beide Seiten zählen
+  const holdMin = Math.min(minutesOf(w) || Infinity, Math.round(A.rows.reduce((a, r) => a + r.sets.reduce((x, y) => x + (r.mode === 'zeit' ? y.sec || 0 : 0), 0) * (r.sides ? 2 : 1), 0) / 60)); // pro Seite: beide Seiten zählen. Nie mehr als das ganze Training, wenn jemand erst hinterher abhakt
   const showVol = st.vol && !(endurance && st.dist >= 1000), third = showVol ? `<div class="tile"><b>${st.vol >= 10000 ? fmt(st.vol / 1000, 1) + ' t' : fmt(st.vol, 0)}</b><span>Volumen${st.vol >= 10000 ? '' : ' (kg)'}</span>${w.deload ? '<span class="muted" style="display:block">Deload: weniger ist gewollt</span>' : dv != null ? `<span class="${dv >= 0 ? 'pos' : A.light || A.ups >= A.downs ? 'muted' : 'neg'}" style="display:block">${dv > 0 ? '+' : dv < 0 ? '−' : '±'}${Math.abs(dv)} % zu letztem Mal</span>` : ''}</div>`
     : st.dist ? `<div class="tile"><b>${fmt(st.dist / 1000, 1)}</b><span>Kilometer</span></div>`
     : reps && holdMin < 3 ? `<div class="tile"><b>${fmt(reps, 0)}</b><span>${reps === 1 ? 'Wieder\u00adholung' : 'Wieder\u00adholungen'}</span></div>`
@@ -2814,7 +2843,7 @@ function viewFeedback() {
       <p class="small num"><strong>${today ? 'Heute' : dateShort(w.startedAt)}:</strong> ${esc(setsText(r.sets, r.mode))}${!w.deload && metricText(r) ? ` <span class="muted">(${esc(metricText(r))})</span>` : ''}</p>
       ${r.odd ? `<div class="w-ask"><p>${esc(r.odd)} Stimmt das?</p><button class="btn" type="button" data-act="hist-fix" data-id="${w.id}">Nein, ändern</button></div>` : ''}
       ${r.prev ? `<p class="small muted num">${w.deload ? (calmWk ? 'Davor' : 'Vor dem Deload') : today ? 'Letztes Mal' : 'Davor'} (${dateShort(r.prev.date)}): ${esc(setsText(r.prev.sets, r.prev.mode))}</p>` : ''}
-      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>${w.deload ? (calmWk ? 'Danach' : 'Nach dem Deload') : A.nextDeload ? (calmWk ? 'Nächstes Mal (leichte Woche)' : 'Nächstes Mal (Deload)') : 'Nächstes Mal'}: ${esc(sugText(r.next, r.mode))}${/^[\d, ]+$/.test(sugText(r.next, r.mode)) ? ' Wdh.' : ''}</strong>${r.next.reason ? `<span>${esc(r.next.reason)}</span>` : ''}</p>` : ''}
+      ${r.next && sugText(r.next, r.mode) ? `<p class="fb-next num"><strong>${w.deload ? (calmWk ? 'Danach' : 'Nach dem Deload') : A.nextDeload ? (calmWk ? 'Nächstes Mal (leichte Woche)' : 'Nächstes Mal (Deload)') : 'Nächstes Mal'}: ${esc(sugText(r.next, r.mode))}${/^[\d, ]+$/.test(sugText(r.next, r.mode)) ? ' Wdh.' : ''}</strong>${r.next.reason ? `<span>${esc(today ? laterWhy(r.next.reason) : r.next.reason)}</span>` : ''}</p>` : ''}
     </article>`).join('')}
     ${!w.deload && A.rows.some((r) => /Maximalkraft/.test(metricText(r))) ? `<p class="small">${termBtn('maximalkraft', 'Was ist die geschätzte Maximalkraft?')}</p>` : ''}
   </section>

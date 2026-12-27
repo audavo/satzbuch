@@ -6,7 +6,7 @@ img { max-width: 100%; }
 
 /* Layout: one phone-first logbook column, sticky header, bottom tab bar; set rows are a strict 5-column grid */
 /* Farben: dunkle Basis nach Farbkonzept (Standard), dazu ein heller Modus.
-   data-theme an <html>: "dark" (Standard), "light" oder "auto" (folgt dem iPhone). Gesetzt im Kopf von index.html. */
+   data-theme an <html>: "dark" (Standard), "light" oder "auto" (folgt dem iPhone). Gesetzt in js/anfang.js. */
 :root {
   --bg: #F1F3F6; --surface: #FFFFFF; --surface-2: #E6E9EF; --line: #D3D8E0; --field: #788496;
   --fg: #11141A; --muted: #546070;
@@ -553,6 +553,7 @@ body.sheet-open { overflow: hidden; }
 .ex-card .note { font-size: 0.82rem; }
 button.note, button.my-note { width: 100%; min-height: 44px; border-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; }
 button.note { border-left: 2px solid var(--line); background: none; }
+.care-stop { display: grid; gap: 10px; justify-items: start; } .care-stop p { margin: 0; } .care-stop .btn { color: var(--fg); }
 button.cut > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 button.cut.open > span { display: block; }
 button.cut > svg:last-child { flex: none; color: var(--muted); transform: rotate(90deg); }
@@ -844,14 +845,17 @@ html[data-size] :is(.ex-name, .ex-word, .row-link strong, .ed-main strong, .tile
 @media (max-width: 360px) { .figure { gap: 4px; } .figure svg { width: 50px; height: 132px; } }
 .m-skin { fill: color-mix(in srgb, var(--muted) 17%, var(--surface)); }
 .m-off { fill: color-mix(in srgb, var(--muted) 32%, var(--surface)); }
-.m-mid { fill: color-mix(in srgb, var(--accent-text) 55%, var(--surface)); }
-.m-hi { fill: var(--accent-text); }
+.m-mid { fill: color-mix(in srgb, var(--mus, var(--accent-text)) 55%, var(--surface)); }
+.m-hi { fill: var(--mus, var(--accent-text)); }
 .day-rows { list-style: none; margin: 0; padding: 0; }
 .day-rows li { border-top: 1px solid var(--line); }
 .day-rows li.ss-in { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
-.day-row { width: 100%; min-height: 50px; border: 0; background: none; padding: 6px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; text-align: left; }
-.day-row .ex-main { flex: 1 1 6.5em; } /* wird es für den Namen zu eng, rutscht der Wert darunter */
-.day-row .ex-name { font-weight: 600; line-height: 1.3; }
+.day-row { width: 100%; min-height: 50px; border: 0; background: none; padding: 8px 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.day-in { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; }
+.day-row .ex-main { display: block; flex: 1 1 6.5em; flex: 1 1 min-content; } /* passt das längste Wort im Namen nicht neben den Wert, rutscht der Wert darunter */
+.day-row .ex-main > span { display: block; }
+.day-row .ex-name { font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
+.day-row .ex-name, html[data-size] .day-row .ex-name { hyphens: manual; -webkit-hyphens: manual; } /* sonst zählen Silben als kürzeste Breite, und der Wert bleibt neben dem Namen stehen */
 .day-val { display: flex; align-items: center; gap: 8px; }
 .day-val b { font-size: 1.05rem; }
 .up { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8rem; font-weight: 700; color: var(--good); }
@@ -899,6 +903,7 @@ html[data-size] :is(.ex-name, .ex-word, .row-link strong, .ed-main strong, .tile
 .nut-ring b { font-size: 1.25rem; }
 .nut-ring small { font-size: 0.8rem; color: var(--muted); }
 .nut-ring .ring-in b { font-family: var(--font-display); font-size: 2.35rem; line-height: 1; color: var(--fg); }
+.nut-ring.solo .ring-in small { max-width: 88px; line-height: 1.2; } /* bei großer Schrift in zwei Zeilen, sonst stößt es an den Ring */
 .panel.meals { padding: 0 16px; gap: 0; }
 .meals .meal { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0; }
 .meals .meal:first-child { border-top: 0; }
@@ -1106,6 +1111,7 @@ html[data-size="riesig"] .mail-row { flex-wrap: wrap; }
 }
 .savewarn { position: sticky; top: calc(59px + env(safe-area-inset-top, 0px)); z-index: 8; background: var(--signal); color: var(--signal-fg); padding: 10px 0; font-size: 0.9rem; }
 .savewarn p { margin: 0 0 8px; }
+body.ob-on .savewarn { top: 0; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
 .savewarn .btn { background: transparent; color: inherit; border-color: currentColor; }
 .stale-note { border-color: var(--signal); }
 
@@ -1162,3 +1168,31 @@ html[data-size="riesig"] .mail-row { flex-wrap: wrap; }
 .push-time input { width: auto; min-width: 118px; min-height: 44px; padding: 8px 10px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
 .push-row + .push-row { margin-top: 2px; }
 .or-self { gap: 10px; margin-top: 6px; }
+
+/* ---------- Übungsbilder und Videos (js/bilder.js) ---------- */
+:root { --pic: #F1F3F7; }
+:root[data-theme="dark"] { --pic: #232B39; } /* genau die Hintergrundfarbe der Videos */
+:root[data-muskel="rot"] { --mus: #DF2E28; }
+:root[data-muskel="rot"][data-theme="dark"] { --mus: #EE4238; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --pic: #232B39; } :root[data-muskel="rot"][data-theme="auto"] { --mus: #EE4238; } }
+.pic { flex: none; position: relative; width: 80px; height: 60px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; border: 0; padding: 0; background: var(--pic); color: var(--muted); }
+.pic > svg { opacity: 0.45; }
+.pic img, .pic video, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ex-head .pic { width: 88px; height: 66px; }
+.ex-head .pic + div { flex: 1; }
+.ex-head-r { flex-direction: column; align-items: flex-end; gap: 0; } /* Zähler über dem Menü, so bleibt auch „Schrägbankdrücken“ bei 320 px in einer Zeile */
+.ex-head-r .count { line-height: 1.2; }
+html:not([data-size]) .ex-head h3 { hyphens: manual; -webkit-hyphens: manual; }
+.ex-head h3 { text-wrap: wrap; } /* „balance“ trennt sonst Wörter, die ganz in die Zeile passen */
+.film { position: relative; border-radius: 14px; overflow: hidden; background: var(--pic); }
+.film::before { content: ''; display: block; padding-top: 75%; }
+.film button { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; color: var(--fg); background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.film.leer { display: none; } /* ohne Netz und noch nie geladen: dann nur der Text */
+.sheet-body { grid-auto-rows: max-content; } /* sonst fällt das Video in der Höhe zusammen */
+.swap-item.pics, .ac-opt { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.swap-item.pics { padding: 6px; }
+.sw-main { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.swap-item .pic, .ac-opt .pic { width: 64px; height: 48px; border-radius: 9px; }
+.mus-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+@media (max-width: 374px) { .ex-head .pic { width: 72px; height: 54px; } }
+@media (max-width: 345px) { .day-row .pic, .ex-head .pic { width: 64px; height: 48px; } }
