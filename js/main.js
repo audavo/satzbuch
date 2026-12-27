@@ -1,7 +1,7 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.23.0';
+const APP_VERSION = '2.23.1';
 const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, mitteilungen: viewPush, datenschutz: viewPrivacy, quellen: viewSources, installieren: viewInstall };
 /* Lässt sich mit den Daten jede Seite bauen? Nur zur Probe nach dem Laden eines Backups, angezeigt wird nichts */
 function viewsOk() {

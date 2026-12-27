@@ -16,7 +16,7 @@ Fitness-App fürs iPhone: Trainingspläne mit Zyklus, Satz-Log mit Gewichtsvorsc
 ## Das Wichtigste zuerst
 
 1. **Bei jeder Änderung an ausgelieferten Dateien zwei Werte gemeinsam hochzählen:** `APP_VERSION` in `js/main.js` und `CACHE` in `sw.js` (`satzbuch-vN` → `vN+1`). Bleibt `sw.js` unverändert, bemerken installierte Apps das Update nicht und laufen mit den alten Dateien weiter. Reine Doku-Änderungen wie diese Datei brauchen das nicht.
-2. **Neue Datei = zwei Einträge:** `<script>` in `index.html` (Reihenfolge beachten) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
+2. **Neue Datei = zwei Einträge:** `<script defer>` in `index.html` (Reihenfolge beachten, ohne `defer` laden die Dateien wegen der Content-Security-Policy einzeln nacheinander) und `ASSETS` in `sw.js`. Fehlt auch nur eine Datei aus `ASSETS` auf dem Server, schlägt die Installation des Service Workers fehl und alle bleiben auf der alten Version.
 3. **Nutzerdaten nie gefährden.** Ohne Konto gibt es keine Kopie auf einem Server. Gespeicherte Felder nicht umbenennen oder umdeuten, ohne alte Daten beim Start zu übernehmen.
 4. **Das Repo ist öffentlich.** Keine Namen, E-Mails, Schlüssel oder echten Trainingsdaten in Code, Beispielen oder Commits. Einzige Ausnahme sind die Betreiberangaben und der öffentliche Schlüssel in `SERVER` (`js/account.js`), vom Betreiber so freigegeben. Commits mit der GitHub-noreply-Adresse machen (Einrichtung unter „Arbeiten an mehreren Rechnern“).
 5. **Nur nach ausdrücklicher Freigabe pushen**, weil jeder Push sofort live ist.
@@ -280,6 +280,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.22.0 | v32 | Fast alle Punkte aus der großen Prüfung: Tipp auf die Pausenleiste führt zur aktuellen Übung, Benachrichtigungen vorbereitet (noch ausgeschaltet), klügere Vorschläge bei Ausreißern, Pyramiden und fester Wiederholungszahl, die Gewichte vom Kabelturm gelten für alle Übungen daran, Stillstand wird erkannt, ruhige Wochen und „So lassen“, Pläne mit Rücksicht auf Beschwerden, Alter, Geräte und Termin, mehrere Pläne nebeneinander, Training ohne Plan und andere Sportarten, eigener Plan als Text, Pläne kopieren, Alltagslebensmittel mit Portionen und eigene Gerichte, sicherere Kalorienziele, Abgleich erkennt Gelöschtes, größere Schrift wählbar, Bedienung mit Tastatur und Vorlesefunktion |
 | 2.22.1 | v33 | Benachrichtigungen aufs Handy eingeschaltet: Pausenende, Training, Wiegen und Essen |
 | 2.23.0 | v34 | Zu jeder Übung ein eigenes Video, die Farbe der Muskeln ist wählbar (Blau oder Rot). Hilfsband bei Klimmzügen und Dips richtig verstanden, egal wie die Übung heißt. Schutz vor Datenverlust: kaputter oder leerer Speicher löscht nie das Konto, der Server hebt die letzten fünf Stände auf. Backup und Konto werden beim Laden geprüft. Kein Kalorienziel und kein Hyrox-Plan in der Schwangerschaft, Kalorien werden nie zu weit gesenkt, klare Meldungen beim Teilen von Produkten. Die Auswertung begründet den nächsten Vorschlag aus Sicht von heute (`laterWhy`) |
+| 2.23.1 | v35 | Das allererste Öffnen geht schneller: Alle Skripte laden gleichzeitig (`defer`) |
 
 ## Offene Punkte
 

@@ -2,7 +2,7 @@
    Each version is cached as one complete set, so old and new files never mix.
    A new version is loaded fresh from the network (bypassing the HTTP cache) and
    the page reloads once when it takes over. */
-const CACHE = 'satzbuch-v34';
+const CACHE = 'satzbuch-v35';
 const PICS = 'satzbuch-bilder-1', PICS_MAX = 260; // Übungsbilder und Videos (js/bilder.js): eigener Speicher, bleibt bei neuen Fassungen erhalten
 const ASSETS = [
   './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/anfang.js', 'js/core.js', 'js/pruefen.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/bilder.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
