@@ -66,13 +66,20 @@ function cleanWorkout(w, live) {
   return true;
 }
 function cleanSug(s) { fixNum(s, ['weight', 'reps', 'sec', 'dist', 'n']); fixText(s, ['reason', 'lastText']); if (s.sets != null) { s.sets = rowsOf(s.sets); s.sets.forEach((x) => fixNum(x, ['w', 'r'])); } }
-function cleanEntry(e) { fixWord(e, ['id', 'foodId', 'meal', 'source', 'unit']); needText(e, 'name'); fixText(e, ['brand']); fixNum(e, NUT_NUMS.concat('amount', 'ts')); }
+function cleanEntry(e) { fixWord(e, ['id', 'foodId', 'meal', 'source', 'unit', 'plan']); needText(e, 'name'); fixText(e, ['brand']); fixNum(e, NUT_NUMS.concat('amount', 'ts')); }
 function cleanFood(f) {
   fixWord(f, ['id', 'ean', 'source', 'unit']); needText(f, 'name'); fixText(f, ['brand', 'quantity']); fixNum(f, ['portion', 'lastAmount', 'usedAt', 'uses', 'n']);
   if (!isRow(f.per100)) f.per100 = {}; fixNum(f.per100, NUT_NUMS);
   if (f.portions != null) f.portions = (Array.isArray(f.portions) ? f.portions : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[1] > 0 && typeof x[1] === 'number');
   if (f.parts != null) { f.parts = rowsOf(f.parts); f.parts.forEach(cleanEntry); }
   const o = fixRow(f, 'orig'); if (f.orig) cleanFood(o);
+}
+/* Essensplan: hier nur Form und Zeichen. Ob es die Gerichte und Zutaten gibt, prüft auspacken() in essensplan.js */
+function cleanMeals(m) {
+  if (!isRow(m)) return null; fixNum(m, ['v', 'off', 'start']); if (m.off) return { off: m.off }; const a = m.ask; if (!isRow(a)) return null;
+  fixWord(a, ['stil', 'mahl', 'mittag']); ['kein', 'allergie', 'unv', 'nicht', 'lieb'].forEach((k) => { a[k] = a[k] || []; fixList(a, k); a[k] = a[k].filter((x) => typeof x === 'string'); });
+  a.nie = rowsOf(a.nie).filter((x) => { fixWord(x, ['r']); return typeof x.t === 'string'; }); fixNum(a, ['zeit', 'pers']); if (!(a.pers >= 1 && a.pers <= 6)) a.pers = 1; a.pulver = a.pulver === true;
+  if (m.week != null && !isRow(m.week)) m.week = null; fixDay(m, 'from'); fixList(m, 'goal'); m.got = fixMap(m.got, (_, x) => typeof x === 'number'); return m;
 }
 /* Alle Daten auf einmal, so wie dataPayload() sie liefert. Ändert den übergebenen Stand direkt und gibt ihn zurück, null = das sind keine Daten */
 function cleanData(d) {
@@ -87,6 +94,7 @@ function cleanData(d) {
   ['exinfo', 'exnotes', 'exset'].forEach((k) => { if (d[k] != null) d[k] = fixMap(d[k], (_, x) => x != null); });
   Object.entries(d.exinfo || {}).forEach(([k, x]) => { if (!isRow(x)) { delete d.exinfo[k]; return; } fixText(x, ['name', 'muscles', 'setup', 'breathing']); ['steps', 'cues', 'mistakes'].forEach((l) => fixLines(x, l)); });
   Object.values(d.exset || {}).forEach((x) => { if (!isRow(x)) return; fixNum(x, ['step']); if (x.weights != null) x.weights = (Array.isArray(x.weights) ? x.weights : []).filter((v) => typeof v === 'number'); fixWord(x, ['g']); });
+  if (d.meals != null) d.meals = cleanMeals(d.meals);
   const nut = fixRow(d, 'nut');
   if (nut.days != null) nut.days = fixMap(nut.days, (k, x) => /^\d{4}-\d\d-\d\d$/.test(k) && isRow(x));
   Object.values(nut.days || {}).forEach((x) => { fixWord(x, ['date']); fixNum(x, ['water']); x.entries = rowsOf(x.entries); x.entries.forEach(cleanEntry); });

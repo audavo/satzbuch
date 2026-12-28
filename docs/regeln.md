@@ -148,9 +148,25 @@ Dazu gehören immer: Anleitung in `guides.js` (Aufbau, 3 bis 5 Schritte, je 3 Pu
 - **Eigene Gerichte:** `parts` und `n` (Portionen). Die Einheit „Portion“ rechnet mit `per100` = 100 Portionen, damit überall dieselbe Rechnung gilt.
 - **Mengen (`amountProblem`):** Was fast immer ein Tippfehler ist, fragt die App einmal nach.
 
+## Essensplan
+
+Rechnung und Seite: `js/essensplan.js`, Zutaten und Rezepte: `js/rezepte.js`. Freiwillig, 80 eigene Rezepte, für gesunde Erwachsene.
+
+- **Das Ziel ist immer das Tagesziel der App** (`epGoal` liest `goals()`), auch ein selbst eingetragenes. Fehlt darin das Eiweiß, gelten 1,6 g je kg, höchstens 30 % der Kalorien. Ohne berechnetes Ziel führt die Seite zuerst zum Zielrechner. Wo es kein Kalorienziel gibt (`noCalc`), gibt es auch keinen Plan.
+- **Neues Ziel, gleiche Woche:** Gespeichert sind nur die Gerichte, nie Mengen. `setGoals` ruft `epFollow` auf, dann ziehen die Mengen nach. Erst wo das nicht reicht, kommt ein anderes Frühstück oder ein anderer Snack, zur Not ein anderes Hauptgericht (`nachziehen`). Eine kurze Meldung sagt es.
+- **Wie genau:** Kalorien auf etwa 3 %, Eiweiß mindestens 97 % und möglichst nicht über 108 %, Fett auf etwa 15 %. Kohlenhydrate sind der Rest. Sie liegen meist 10 % unter dem Ziel, weil im BLS auch Ballaststoffe Kalorien haben. Schafft der Plan ein Ziel nicht, sagt er es (`epHints`).
+- **Verteilung (`TEILE`):** bei vier Mahlzeiten morgens 24 %, mittags und abends je 32 %, Snack 12 % der Kalorien, vom Eiweiß je ein Drittel mittags und abends. Frühstück und Snacks füllen auf, was an dem Tag noch fehlt. Auswärts rechnet der Plan ein übliches Essen ein.
+- **Woche (`FOLGE`):** „Alles“ hat abends zweimal Fleisch und einmal Fisch, „Wenig Fleisch“ je einmal, dazwischen Gemüse, Eier und Hülsenfrüchte. Rotes Fleisch höchstens einmal, mindestens 400 g Obst und Gemüse am Tag, dieselbe Beilage nicht zweimal hintereinander.
+- **Kein Zufall und keine KI:** Gleiche Angaben ergeben dieselbe Woche (`streu`). „Andere Woche planen“ zählt nur `start` weiter.
+- **Was nicht geht, kommt gar nicht erst in die Auswahl (`regeln`).** Das gilt für Ernährungsform, Allergien, Unverträglichkeiten und „mag ich nicht“. Vor dem Anzeigen prüft `sauber` jede Zutat noch einmal. Reichen die Rezepte nicht, gibt es keinen Plan statt eines falschen (`fehlt`, `epNone`).
+- **Allergie ist nicht Unverträglichkeit:** Bei Milcheiweiß fällt Milch ganz weg, bei Laktose kommt sie laktosefrei auf die Liste. Bei Gluten bleiben Hafer und Sojasoße nur in der glutenfreien Fassung. Bei Fruktose fehlen Apfel und Birne. Bei Histamin fehlen die Auslöser aus dem Merkblatt unten, und mittags gibt es keinen Rest vom Vorabend, weil Fleisch und Fisch nicht aufgewärmt werden sollen.
+- **Je nach Marke (`k`):** Kann eine Zutat etwas enthalten, das nicht geht, steht das im Rezept und im Einkauf dabei. Spuren kennt der Plan nicht, das sagt die Seite.
+- **Neue Zutat:** zuerst `a`, `k` und `u`, dann `tools/make-rezepte.py`. Danach alle Allergien und Unverträglichkeiten mit jeder Ernährungsform durchrechnen. Erlaubt ist kein einziger Treffer.
+- **Rezepte sind gerechnet, nicht gekocht.** Das steht auf der Seite und bleibt dort, bis sie jemand nachgekocht hat.
+
 ## Quellen
 
-Abgeglichen am 20.12.2026, ergänzt am 26.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die Sicherheit dabei. „Festlegung“ heißt: eigene Entscheidung ohne direkte Studie.
+Abgeglichen am 20.12.2026, ergänzt am 26. und 28.12.2026. Nicht alles ist gleich gut belegt, deshalb steht die Sicherheit dabei. „Festlegung“ heißt: eigene Entscheidung ohne direkte Studie.
 
 | Regel | Beleg | Sicherheit |
 |---|---|---|
@@ -197,6 +213,14 @@ Abgeglichen am 20.12.2026, ergänzt am 26.12.2026. Nicht alles ist gleich gut be
 | Trinkmenge | DGE, Referenzwerte Wasser | Empfehlung |
 | Ballaststoffe mindestens 30 g, Salz höchstens 6 g am Tag | DGE | Empfehlung |
 | Mindestens 1.200 und 1.500 kcal ohne ärztliche Begleitung | verbreitete Empfehlung, keine Leitlinie geprüft | Praxis |
+| Essensplan, pro Woche: ein- bis zweimal 120 g Fleisch und 60 g Wurst, ein- bis zweimal 120 g Fisch, 125 g Hülsenfrüchte, ein Ei. Am Tag: fünf Portionen Obst und Gemüse, 25 g Nüsse | DGE-Ernährungskreis (dge.de/gesunde-ernaehrung/gut-essen-und-trinken/dge-ernaehrungskreis). Für das Eiweiß beim Krafttraining liegt der Plan bei Eiern (etwa 9) und Fisch (etwa 300 g roh) darüber, „Alles“ auch beim Fleisch (etwa 530 g roh). „Wenig Fleisch“ bleibt dort darunter (etwa 225 g) | Empfehlung, bewusst nicht ganz eingehalten |
+| Eiweiß auf die Mahlzeiten verteilen, etwa 0,4 g je kg | Schoenfeld und Aragon 2018 (PubMed 29497353) | mittel |
+| Vegan nur mit Vitamin B12 als Präparat | DGE-Ernährungskreis | Empfehlung |
+| 14 Allergene müssen auf der Packung stehen, Laktose zählt zur Milch, „Kann Spuren enthalten“ ist freiwillig | Verbraucherzentrale NRW (Kennzeichnung von Allergenen und Zusatzstoffen) | Gesetz |
+| Laktose: Etwa 12 g auf einmal vertragen die meisten, in Hartkäse sind nur Spuren | EFSA, nach aok.de (Laktoseintoleranz) und Pharmazeutische Zeitung | mittel, je Person verschieden |
+| Hafer bei Zöliakie nur glutenfrei und langsam einschleichen | Leitlinie der DGVS zur Zöliakie | Leitlinie |
+| Fruktose: Sorbit und viel Fruchtzucker meiden, nicht dauerhaft auf Obst verzichten | aok.de und dak.de (Fruktoseintoleranz) | Empfehlung |
+| Histamin: welche Lebensmittel wegfallen, Fleisch und Fisch nicht aufwärmen | Merkblatt „Histaminintoleranz“, Klinikum rechts der Isar der TU München, März 2016 | Empfehlung, je Person verschieden, kein sicherer Labortest |
 | Fünf und zehn Tage Erholung nach sehr langen Läufen | keine Übersicht gefunden, eine kleine Studie (PubMed 17661071) | Praxis |
 | Eine Minute Pause nach Aufwärmsätzen | keine Studie | Praxis |
 | Obergrenzen je Laufziel, Stufen beim Laufeinstieg, zwei zurück je drei Wochen Pause, 75 % und halbe Strecke nach zwei und vier Wochen | keine direkte Studie | Festlegung |
@@ -205,3 +229,4 @@ Abgeglichen am 20.12.2026, ergänzt am 26.12.2026. Nicht alles ist gleich gut be
 | Genaue Werte pro Woche, leichterer erster Zyklus, Wochen nach der Pause, Level tiefer nach langer Pause, Deload nach 6 bis 8 Wochen | keine direkte Studie, üblich sind 4 bis 8 | Festlegung |
 | 5, 10 und 20 % bei mehr Gewicht, schwacher Tag zählt nicht, beim schwereren Gewicht bleiben, 3 Wochen, 6 Wochen und 3 Monate Pause, Regeln für Ausreißer, Tragen und Schlitten | keine direkte Studie | Festlegung |
 | Ein Viertel des Gewichts über BMI 30, Obergrenzen beim Eiweiß, Bewertung der Tage, Schwellen für Hinweise | keine direkte Studie | Festlegung |
+| Essensplan: Verteilung auf die Mahlzeiten, Reihenfolge der Gerichte, Mengen je Zutat, erlaubte Abweichung vom Ziel | keine direkte Studie | Festlegung |

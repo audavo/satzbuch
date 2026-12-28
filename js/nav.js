@@ -25,7 +25,7 @@ document.addEventListener('keydown', (ev) => {
 
 /* ---------- Angefangene Formulare ---------- */
 /* Sie gehören zu ihrer Seite. Wer kurz woandershin geht, findet sie beim Zurückkommen wieder. Den Abgleich mit dem Konto halten sie dort nicht auf */
-const FORMS = ['nutAdd', 'goalEdit', 'goalDraft', 'bodyEdit', 'meEdit', 'trainEdit', 'bodyProf', 'hed'], PARK_MAX = 3 * 3600e3;
+const FORMS = ['nutAdd', 'goalEdit', 'goalDraft', 'bodyEdit', 'meEdit', 'trainEdit', 'bodyProf', 'hed', 'epEdit'], PARK_MAX = 3 * 3600e3;
 let parked = {}; // {Ansicht: {at, y, ui}}
 function parkForms(view) {
   const ui = {}, na = S.ui.nutAdd;
@@ -59,7 +59,7 @@ function show(view, back) {
   if (S.view === view) { render(); return; }
   stopLiveScan(); parkForms(S.view);
   S.view = view;
-  ['confirm', 'undoFood', 'exs', 'entry', 'skipped', 'trainDay', 'push'].forEach((k) => { S.ui[k] = null; });
+  ['confirm', 'undoFood', 'exs', 'entry', 'skipped', 'trainDay', 'push', 'epUndo'].forEach((k) => { S.ui[k] = null; });
   const y = takeForms(view, back);
   render(); pageTo(y);
   if (!seen(curEl())) focusTop(); // der Knopf hierher ist weg: mit der Überschrift der neuen Seite weitermachen
@@ -79,7 +79,7 @@ function goBack() {
   if (at > 0 && navLog[at - 1] === to) { navWait = performance.now() + 500; history.go(at - 1 - navPos); return; }
   navSet('replace', to); show(to, true);
 }
-const obStep = () => (S.ui.ob && !(accGate() && !S.ui.ob.test) && !GATE_VIEWS.includes(S.view) ? obPos(S.ui.ob.page) : 0);
+const obStep = () => (S.ui.ob && !(accGate() && !S.ui.ob.test) && !GATE_VIEWS.includes(S.view) ? obPos(S.ui.ob.page) : epAsking() ? S.ui.epEdit.step + 1 : 0); // offene Frage im Einstieg oder im Essensplan
 const winOpen = () => !!(bridgeJob || !$('#scanner').hidden || S.ui.term || S.ui.entry || S.ui.data || S.ui.exs || S.ui.confirm);
 const layerOpen = () => winOpen() || obStep() > 0;
 /* Schließt das oberste offene Fenster. false = es war keins offen */
@@ -91,7 +91,7 @@ function closeLayer() {
   else if (S.ui.data) { S.ui.data = null; renderData(); }
   else if (S.ui.exs) { const b = $('#ex-title-close'); if (b) b.click(); else { S.ui.exs = null; render(); } }
   else if (S.ui.confirm) { S.ui.confirm = null; render(); }
-  else if (obStep() > 0) obAct('ob-back', {});
+  else if (obStep() > 0) { if (epAsking()) epAct('ep-back', {}); else obAct('ob-back', {}); }
   else return false;
   return true;
 }
@@ -128,7 +128,7 @@ document.addEventListener('click', (ev) => {
   if (!ev.isTrusted || performance.now() >= tapUntil || (tapOk && tapOk(ev.target))) return;
   ev.preventDefault(); ev.stopImmediatePropagation();
 }, true);
-const scene = () => { const u = S.ui; return [S.view, u.ob ? u.ob.page : '', u.confirm ? u.confirm.kind : '', !!u.exs, !!u.entry, !!u.data, !!u.term, !!bridgeJob, $('#scanner').hidden, u.nutAdd ? u.nutAdd.step : '', !!u.goalEdit, !!u.bodyEdit, !!u.bodyProf, !!u.meEdit, !!u.trainEdit, !!u.hed, !!S.active, S.gen ? S.gen.status : ''].join('|'); };
+const scene = () => { const u = S.ui, p = u.ep || {}; return [S.view, u.ob ? u.ob.page : '', u.epEdit ? u.epEdit.step : '', p.tab, p.day, p.open, p.swap, p.ing, u.confirm ? u.confirm.kind : '', !!u.exs, !!u.entry, !!u.data, !!u.term, !!bridgeJob, $('#scanner').hidden, u.nutAdd ? u.nutAdd.step : '', !!u.goalEdit, !!u.bodyEdit, !!u.bodyProf, !!u.meEdit, !!u.trainEdit, !!u.hed, !!S.active, S.gen ? S.gen.status : ''].join('|'); };
 /* Um jeden Tipp herum: Hat sich etwas geöffnet oder gewechselt, gelten beide Regeln von oben */
 function aroundTap(run, ev) {
   const was = scene(), step = obStep(), nav = ev.target.closest('[data-nav]'), locked = tapUntil, outer = tapEl;

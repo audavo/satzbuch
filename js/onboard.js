@@ -135,7 +135,7 @@ function obAskBind(key, v, left) { const o = S.ui.ob; if (!o) return; o.f[key] =
 function obSee(k) { requestAnimationFrame(() => { const el = app.querySelector(`[data-q="${k}"]`); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); }
 
 /* ---------- Seiten ---------- */
-const obCards = (k, list, cur, cls) => `<div class="ob-cards ${cls || ''}" role="group">${list.map((x) => `<button class="ob-card" type="button" aria-pressed="${Array.isArray(cur) ? cur.includes(x.id) : cur === x.id}" data-act="ob-set" data-k="${k}" data-val="${esc(x.id)}"><span><strong>${esc(x.label)}</strong>${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</span><i aria-hidden="true">${svgI('check', 16)}</i></button>`).join('')}</div>`;
+const obCards = (k, list, cur, cls, act) => `<div class="ob-cards ${cls || ''}" role="group">${list.map((x) => `<button class="ob-card" type="button" aria-pressed="${Array.isArray(cur) ? cur.includes(x.id) : cur === x.id}" data-act="${act || 'ob-set'}" data-k="${k}" data-val="${esc(x.id)}"><span><strong>${esc(x.label)}</strong>${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</span><i aria-hidden="true">${svgI('check', 16)}</i></button>`).join('')}</div>`;
 const obPills = (k, list, cur, label) => `<div class="ob-pills" role="group" aria-label="${esc(label)}">${list.map((x) => `<button type="button" aria-pressed="${cur === x.id}" data-act="ob-set" data-k="${k}" data-val="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>`;
 const obTitle = (t, sub) => `<header class="ob-title"><h2>${t}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}</header>`;
 const obDayMin = (d) => dayMinutes(d.exercises.map((ex) => ({ ex, sets: ex.sets })));

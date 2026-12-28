@@ -77,8 +77,8 @@ Am Ende der Datei stehen Befehle, mit denen du gemeldete Produkte ansiehst, wied
 
 Der Coach kostet pro Frage Geld. Abgerechnet wird über ein eigenes Konto bei Anthropic, ein Claude-Abo reicht dafür nicht automatisch. Solange `chat: false` in `js/account.js` steht, sieht man in der App nichts davon.
 
-1. Auf **platform.claude.com** anmelden, Guthaben kaufen und unter den Abrechnungseinstellungen eine **monatliche Obergrenze** setzen.
-2. Dort einen API-Schlüssel anlegen. Er ist geheim: nur bei Supabase eintragen, nie in die App, ins Repo oder in einen Chat.
+1. Auf **platform.claude.com** anmelden oder ein Konto anlegen. Unter **Billing** Guthaben kaufen und unter **Spend limits** eine monatliche Obergrenze setzen. Bei Claude Max, Ultra und Team gehört monatliches Guthaben dazu, das man auf claude.ai unter **Settings → Billing → API credits** erst mit dem Konto verbinden muss.
+2. Unter **platform.claude.com/keys/api-keys** auf **Create key** klicken, bei der Frage nach anderen Wegen auf **Somewhere else**. **Expires:** „Never“, sonst hört alles an dem Tag auf. **Linked account:** der eigene Name. **Scope:** der Standard-Workspace, nicht „Organization“, sonst lehnt Anthropic die Anfragen ab. Der Schlüssel wird nur einmal gezeigt und ist geheim: nur bei Supabase eintragen, nie in die App, ins Repo oder in einen Chat.
 3. Bei Supabase unter **Edge Functions → Secrets** eintragen: Name `ANTHROPIC_API_KEY`, Wert der Schlüssel. Wer ein anderes Modell will, trägt zusätzlich `CHAT_MODEL` ein, zum Beispiel `claude-sonnet-5-5` oder `claude-haiku-5-5`. Ohne Eintrag gilt `claude-opus-5-5`.
 4. Im **SQL Editor** den Inhalt von `schema_chat.sql` ausführen. Darin stehen auch die Grenzen: 20 Fragen pro Person und 200 für alle zusammen am Tag.
 5. Unter **Edge Functions → Deploy a new function → Via Editor** den Namen `chat` vergeben, den Inhalt von `functions/chat/index.ts` einfügen und auf **Deploy function** klicken.
@@ -100,6 +100,18 @@ Damit meldet sich das Handy, wenn die Pause vorbei ist, und erinnert auf Wunsch 
 So läuft es: Alle 10 Sekunden schaut die Datenbank, ob gleich etwas fällig ist. Nur dann ruft sie die Funktion, die bis zur genauen Sekunde wartet und die Nachricht verschlüsselt an Apple, Google oder Mozilla gibt. Kommt lange nichts an, stehen Fehler unter **Edge Functions → push → Logs**. Bei Apple heißt `BadJwtToken`, dass der Ausweis des Servers nicht stimmt, `BadDeviceToken`, dass es die Adresse des Handys nicht gibt.
 
 Abschalten: `select cron.unschedule('satzbuch-push');`. Das Schlüsselpaar in `push.config` nicht löschen, sonst müssen alle ihre Benachrichtigungen neu einschalten (die App macht das beim nächsten Öffnen von allein).
+
+## 10. Nährwerttabelle vom Foto
+
+Findet der Barcode nichts, fotografiert man die Nährwerttabelle, und die Werte stehen im Formular. Das Foto geht dafür über die Funktion `etikett` an ein kleines Modell von Anthropic. Nutzer brauchen dort kein Konto, bezahlt wird über das des Betreibers: rund 0,05 Cent je Foto (Stand Dezember 2026). Solange `label: false` in `js/account.js` steht, sieht man in der App nichts davon.
+
+1. Konto, Guthaben, Obergrenze und Schlüssel wie beim Coach (Abschnitt 8, Punkte 1 bis 3). Ist der Schlüssel `ANTHROPIC_API_KEY` schon eingetragen, gilt er für beides. Ein anderes Modell steht bei Bedarf in `LABEL_MODEL`, ohne Eintrag gilt `claude-haiku-5-5`.
+2. Im **SQL Editor** den Inhalt von `schema_etikett.sql` ausführen. Darin stehen auch die Grenzen: 30 Fotos pro Person und 400 für alle zusammen am Tag.
+3. Unter **Edge Functions → Deploy a new function → Via Editor** den Namen `etikett` vergeben, den Inhalt von `functions/etikett/index.ts` einfügen und auf **Deploy function** klicken.
+4. Testen, bevor alle es sehen: In der App auf dem eigenen Rechner in `satzbuch.testserver` nur `{"label": true}` eintragen. Dann spricht sie mit dem echten Server.
+5. In `js/account.js` `label: true` setzen, Version hochzählen und veröffentlichen.
+
+Abschalten geht sofort: die Funktion bei Supabase entfernen. Die Werte trägt man dann wieder von Hand ein.
 
 ## Vor dem ersten Einsatz prüfen
 

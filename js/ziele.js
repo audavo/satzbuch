@@ -12,11 +12,11 @@ function goals() { const g = S.nut.goals, no = noCalc(); return g && (g.none ? n
 /* Das Ziel, das an diesem Tag galt. Alte Tage behalten so ihre Bewertung, auch wenn sich das Ziel ändert */
 function goalsAt(k) { const g = goals(), old = ((S.nut.goals || {}).was || []).filter((x) => k < x.until).sort((a, b) => (a.until < b.until ? -1 : 1))[0]; return old || g; }
 const goalAim = (g) => g.target || (g.body && g.body.target) || 'halten';
-/* Neues Ziel speichern, das alte bleibt für die Tage davor gemerkt */
+/* Neues Ziel speichern, das alte bleibt für die Tage davor gemerkt. Der Essensplan zieht gleich mit (epFollow) */
 function setGoals(vals) {
   const old = S.nut.goals, today = dayKey(Date.now()), was = old ? (old.was || []).slice() : [];
   if (old && (!old.at || dayKey(old.at) !== today) && !was.some((x) => x.until === today)) was.push({ until: today, kcal: old.kcal, protein: old.protein, carbs: old.carbs, fat: old.fat, water: old.water, target: goalAim(old), none: old.none });
-  S.nut.goals = Object.assign({}, vals, { at: Date.now(), was: was.slice(-24) });
+  S.nut.goals = Object.assign({}, vals, { at: Date.now(), was: was.slice(-24) }); epFollow();
 }
 
 /* ---------- Rechnen: Grundumsatz nach Mifflin-St Jeor mal Alltag, 7.700 kcal je kg Körpergewicht ---------- */

@@ -6,6 +6,7 @@ const PAGES = {
   start: { title: 'Heute', nav: 'start' },
   training: { title: 'Training', nav: 'training' },
   ernaehrung: { title: 'Ernährung', nav: 'ernaehrung' },
+  essensplan: { title: 'Essensplan', nav: 'ernaehrung', up: 'ernaehrung' },
   fortschritt: { title: 'Fortschritt', nav: 'fortschritt' },
   plan: { title: 'Pläne', nav: 'training', up: 'training' },
   erstellen: { title: 'Neuer Plan', nav: 'training', up: 'plan' },

@@ -60,7 +60,7 @@ function dateLabel(k) {
 /* ---------- entry detail sheet ---------- */
 const ENTRY_ROWS = [['kcal', 'Kalorien', 'kcal', 0], ['protein', 'Eiweiß', 'g', 1], ['carbs', 'Kohlenhydrate', 'g', 1], ['sugar', 'davon Zucker', 'g', 1], ['fat', 'Fett', 'g', 1], ['fiber', 'Ballaststoffe', 'g', 1], ['salt', 'Salz', 'g', 2]];
 function findEntry(id) { const day = S.nut.days[S.ui.nutDate]; return day ? day.entries.find((e) => e.id === id) || null : null; }
-function entrySource(e, food) { return food && food.source === 'off' ? 'Open Food Facts' : food && food.source === 'bls' ? 'Bundeslebensmittelschlüssel' : food && food.source === 'est' ? 'Typischer Schätzwert' : food && food.source === 'shared' ? 'Von anderen Nutzern' : food && food.parts ? 'Eigenes Gericht' : food && /^m-/.test(food.id) ? 'Von dir eingetragen' : food ? 'Eigenes Produkt' : e.estimated ? 'Geschätzt von Claude' : e.foodId && !S.nut.foods[e.foodId] ? 'Steht nicht mehr in deiner Liste' : 'Manuell eingetragen'; }
+function entrySource(e, food) { return food && food.source === 'off' ? 'Open Food Facts' : food && food.source === 'bls' ? 'Bundeslebensmittelschlüssel' : food && food.source === 'est' ? 'Typischer Schätzwert' : food && food.source === 'shared' ? 'Von anderen Nutzern' : food && food.parts ? 'Eigenes Gericht' : food && /^m-/.test(food.id) ? 'Von dir eingetragen' : food ? 'Eigenes Produkt' : e.plan ? 'Aus deinem Essensplan' : e.estimated ? 'Geschätzt von Claude' : e.foodId && !S.nut.foods[e.foodId] ? 'Steht nicht mehr in deiner Liste' : 'Manuell eingetragen'; }
 function scaleEntry(e, amt) { const k = amt / e.amount, now = {}; ENTRY_ROWS.forEach(([key]) => { if (e[key] != null) now[key] = key === 'kcal' ? Math.round(e[key] * k) : key === 'salt' ? Math.round(e[key] * k * 100) / 100 : r1(e[key] * k); }); return now; }
 function entryRows(e, food, amountStr) {
   const amt = amountOf(amountStr);
@@ -502,8 +502,44 @@ async function readBarcodeAI() {
     if (r && r.ean) { a.step = 'scan-fail'; handleEan(r.ean); } else backFromBusy(a, 'Auch Claude konnte keine Nummer lesen. Tippe sie bitte ein.');
   } catch (e) { if (S.ui.nutAdd === a) backFromBusy(a, aiErr(e)); }
 }
+/* Nährwerttabelle vom Foto: Das Handy verkleinert das Foto, unser Server lässt es ablesen (server/functions/etikett) und schickt nur die Werte zurück.
+   Geht angemeldet und nur, wenn in SERVER `label: true` steht. Sonst bleibt der Weg über den eigenen Claude-Chat (claudeOn). */
+const labelOn = () => !!SERVER.label && shareOn();
+const LABEL_ERR = {
+  unreadable: 'Auf dem Foto war keine Nährwerttabelle zu lesen. Geh näher ran und halte das Handy gerade, oder trag die Werte selbst ein.',
+  image: 'Dieses Bild lässt sich nicht öffnen. Mach bitte ein neues Foto.', limit_user: 'Für heute sind es genug Fotos. Morgen geht es weiter, bis dahin trag die Werte bitte selbst ein.',
+  limit_all: 'Heute haben schon sehr viele fotografiert. Morgen geht es weiter, bis dahin trag die Werte bitte selbst ein.', net: 'Keine Verbindung. Prüf dein Internet oder trag die Werte selbst ein.',
+  other: 'Das Ablesen klappt gerade nicht. Versuch es später noch einmal oder trag die Werte selbst ein.'
+};
+async function labelImage(file) {
+  const { img, url } = await loadImage(file);
+  try { return toCanvas(img, 1600).toDataURL('image/jpeg', 0.85).split(',')[1]; } finally { URL.revokeObjectURL(url); }
+}
+async function labelPhoto(a, file) {
+  const ctl = setBusy(a, 'Ich lese die Nährwerttabelle …'), still = () => S.ui.nutAdd === a && !ctl.signal.aborted;
+  let r = null, err = '';
+  try {
+    const image = await labelImage(file).catch(() => ''); if (!still()) return;
+    if (image.length < 1000) err = LABEL_ERR.image;
+    else { r = await srvMe('/functions/v1/etikett', { body: { image } }); if (!r || !r.readable || !r.per100) err = LABEL_ERR.unreadable; }
+  } catch (e) { err = (e && e.text) || (e && e.net ? LABEL_ERR.net : LABEL_ERR[e && e.code] || LABEL_ERR.other); }
+  if (!still()) return;
+  if (!err) labelFill(a, r);
+  backFromBusy(a, err || null);
+}
+function labelFill(a, r) {
+  const d = a.draft;
+  if (!d.name && r.name) d.name = str(r.name);
+  if (!d.brand && r.brand) d.brand = str(r.brand);
+  if (r.unit === 'ml') d.unit = 'ml';
+  if (r.portion != null && num(r.portion)) d.portion = fmt(num(r.portion));
+  NUTRIENTS.forEach(([k]) => { const v = num(r.per100[k]); if (v != null) d.per100[k] = fmt(v, 2); });
+  delete d.per100.own;
+  a.labelRead = true; a.labelGap = NUTRIENTS.filter(([k]) => k !== 'fiber' && num(r.per100[k]) == null).map(([k, l]) => (k === 'kcal' ? 'Kalorien' : l.replace(/^davon | \(g\)$/g, '')));
+}
 async function readLabel(file) {
   const a = S.ui.nutAdd; if (!a || !a.draft) return;
+  if (labelOn()) { labelPhoto(a, file); return; }
   const ctl = setBusy(a, 'Warte auf Claudes Antwort …');
   const prompt = [
     'Das Foto zeigt die Verpackung bzw. die Nährwerttabelle eines Lebensmittels. Lies die Nährwerte pro 100 g (bei Getränken pro 100 ml) ab.',
@@ -516,14 +552,7 @@ async function readLabel(file) {
     const r = await AI.json(prompt, { images: file, signal: ctl.signal });
     if (S.ui.nutAdd !== a) return;
     if (!r || r.readable === false || !r.per100) { backFromBusy(a, 'Auf dem Foto war keine lesbare Nährwerttabelle. Versuch ein schärferes Foto oder trag die Werte selbst ein.'); return; }
-    const d = a.draft;
-    if (!d.name && r.name) d.name = str(r.name);
-    if (!d.brand && r.brand) d.brand = str(r.brand);
-    if (r.unit === 'ml') d.unit = 'ml';
-    if (r.portion != null && num(r.portion)) d.portion = fmt(num(r.portion));
-    NUTRIENTS.forEach(([k]) => { const v = num(r.per100[k]); if (v != null) d.per100[k] = fmt(v, 2); });
-    delete d.per100.own;
-    a.labelRead = true; backFromBusy(a, null);
+    labelFill(a, r); backFromBusy(a, null);
   } catch (e) { if (S.ui.nutAdd === a) backFromBusy(a, aiErr(e)); }
 }
 // Auf 5 runden, kleine Werte (unter 5) aber nicht auf 0 fallen lassen.
@@ -626,9 +655,10 @@ function addPanel() {
     const d = a.draft, has = S.nut.foods[d.id], src = has && (has.source || foodOrig(has)), pcs = d.unit === 'Portion', per = pcs ? 'Portion' : `100 ${d.unit}`;
     body = `<div class="stack">
       <p class="eyebrow">${S.nut.foods[d.id] ? 'Produkt bearbeiten' : 'Neues Produkt'}${d.ean ? ' · EAN ' + esc(d.ean) : ''}</p>
-      ${d.ean && !S.nut.foods[d.id] ? `<p class="small muted">${esc(a.offNote || 'Dieses Produkt kennt dein Satzbuch noch nicht.')} Trag die Werte von der Packung ein${claudeOn() ? ' oder lass Claude das Etikett lesen' : ''}.</p>` : ''}
-      ${claudeOn() ? `<button class="btn" type="button" data-act="label-photo">${a.labelRead ? 'Etikett noch einmal lesen lassen' : 'Etikett von Claude lesen lassen'}</button>` : ''}
-      ${a.labelRead ? '<p class="small ok-note">Werte übernommen. Bitte kurz mit der Packung vergleichen.</p>' : ''}
+      ${d.ean && !S.nut.foods[d.id] ? `<p class="small muted">${esc(a.offNote || 'Dieses Produkt kennt dein Satzbuch noch nicht.')} ${labelOn() ? 'Fotografier die Nährwerttabelle auf der Packung oder trag die Werte ein' : `Trag die Werte von der Packung ein${claudeOn() ? ' oder lass Claude das Etikett lesen' : ''}`}.</p>` : ''}
+      ${labelOn() ? (pcs ? '' : `<button class="btn${has || a.labelRead ? '' : ' primary'}" type="button" data-act="label-photo">${svgI('camera', 20)} ${a.labelRead ? 'Noch einmal fotografieren' : 'Nährwerttabelle fotografieren'}</button>${askBox(a.labelAsk, 'label-photo', 'Verstanden, Foto machen')}`)
+        : claudeOn() ? `<button class="btn" type="button" data-act="label-photo">${a.labelRead ? 'Etikett noch einmal lesen lassen' : 'Etikett von Claude lesen lassen'}</button>` : ''}
+      ${a.labelRead ? `<p class="small ok-note">Werte übernommen. ${(a.labelGap || []).length ? `Nicht zu lesen: ${esc(a.labelGap.join(', '))}. Trag das bitte nach und vergleich den Rest kurz.` : 'Bitte kurz mit der Packung vergleichen.'}</p>` : ''}
       <div class="day-fields"><label class="field">Name<input id="pd-name" value="${esc(d.name)}" placeholder="z. B. Skyr Natur" data-bind="draft" data-f="name"></label>
       <label class="field">Einheit<select id="pd-unit" data-bind="draft" data-f="unit"><option value="g" ${d.unit === 'g' ? 'selected' : ''}>g</option><option value="ml" ${d.unit === 'ml' ? 'selected' : ''}>ml</option>${pcs ? '<option value="Portion" selected>Portion</option>' : ''}</select></label></div>
       <div class="row2"><label class="field">Marke<input id="pd-brand" value="${esc(d.brand)}" placeholder="optional" data-bind="draft" data-f="brand"></label>
@@ -715,6 +745,7 @@ function mealSection(m, day) {
     <div class="meal-head"><div><h3>${m.label}</h3><span class="small muted num">${items.length ? `${fmt(t.kcal, 0)} kcal · ${macroText(t)}` : 'Noch nichts eingetragen'}</span></div>
     ${open ? '' : `<button class="icon-btn add" type="button" data-act="nut-add" data-meal="${m.id}" aria-label="Zu ${m.label} hinzufügen">${ICON.plus}</button>`}</div>
     ${items.length ? `<ul class="food-list">${items.map((e) => `<li><button class="food-main food-open" type="button" data-act="entry-open" data-id="${e.id}" aria-label="${esc(e.name)}: Nährwerte ansehen"><span class="food-name">${esc(e.name)}</span><span class="small muted num">${e.amount ? esc(amtText(e, e.amount)) + ' · ' : ''}${macroText(e)}</span></button><span class="food-kcal num">${fmt(e.kcal, 0)}</span><button class="icon-btn sm" type="button" aria-label="${esc(e.name)} entfernen" data-act="entry-del" data-id="${e.id}">${ICON.x}</button></li>`).join('')}</ul>` : ''}
+    ${open ? '' : epDue(m.id, S.ui.nutDate, items)}
     ${undo && undo.k === S.ui.nutDate && undo.meal === m.id ? `<p class="undo-row small" role="status"><span>${esc(undo.text)}</span><button class="link" type="button" data-act="entry-undo">Rückgängig</button></p>` : ''}
     ${open ? addPanel() : ''}
   </section>`;
@@ -755,7 +786,7 @@ function viewNutDay() {
   </section>
   ${S.ui.goalEdit ? viewGoals() : k === today ? goalHint() : ''}
   <section class="panel meals">${MEALS.map((x) => mealSection(x, day)).join('')}</section>
-  <div class="duo one">${tileBtn('barcode', 'Barcode scannen', 'für ' + quick.label, `data-act="quick-scan" data-meal="${quick.id}"`)}</div>
+  <div class="duo${noCalc() ? ' one' : ''}">${tileBtn('barcode', 'Barcode scannen', 'für ' + quick.label, `data-act="quick-scan" data-meal="${quick.id}"`)}${noCalc() ? '' : tileBtn('pot', 'Essensplan', epHas() ? 'Rezepte, Einkauf' : 'passend zum Ziel', 'data-act="ep-go"')}</div>
   <section class="panel">
     <div class="section-head"><h3>Trinken</h3><span class="small muted num">${fmt(day.water / 1000, 2)} / ${fmt(g.water / 1000, 2)} l</span></div>
     <div class="cups" aria-hidden="true">${Array.from({ length: Math.max(cups, full) }, (_, i) => `<span class="${i < full ? 'on' : ''}"></span>`).join('')}</div>

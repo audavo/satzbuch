@@ -8,14 +8,15 @@ In der App (http://localhost:8765) in der Browser-Konsole einschalten und neu la
 Einladungscodes: TEST1 bis TEST9. Code aus der "E-Mail": 123456.
 Für den Coach zusätzlich chat:true eintragen. Die Antworten sind fest eingebaut, es wird nichts an Claude geschickt.
 Benachrichtigungen (push:true) merkt sich der Testserver nur, er verschickt keine. {"dump":1} zeigt Geräte und Termine.
-/_test steuert den Server: {"chat":"ok|refusal|cut|error|drop|limit_user|limit_all|not_set_up"}, {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
+Für die Nährwerttabelle vom Foto label:true eintragen. Auch hier kommt immer dieselbe Testantwort, das Foto wird nicht gelesen.
+/_test steuert den Server: {"chat":"ok|refusal|cut|error|drop|limit_user|limit_all|not_set_up"}, {"label":"ok|gap|unreadable|error|limit_user|limit_all|not_set_up"}, {"reset":1}, {"down":1}, {"expire":1} (Anmeldungen ungültig machen), {"dump":1}.
 """
 import json, re, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
 LOCK, DB = Lock(), {}
-def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', asked={}, last=None, foods={}, reports={}, consents={}, push={}, push_key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
+def reset(): DB.update(users={}, state={}, access={}, refresh={}, invites={f'TEST{i}' for i in range(1, 10)}, down=False, confirm=False, log=[], chat='ok', label='ok', asked={}, last=None, foods={}, reports={}, consents={}, push={}, push_key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')
 reset()
 
 class H(BaseHTTPRequestHandler):
@@ -38,6 +39,7 @@ class H(BaseHTTPRequestHandler):
                 if 'down' in b: DB['down'] = bool(b['down'])
                 if 'confirm' in b: DB['confirm'] = bool(b['confirm'])
                 if 'chat' in b: DB['chat'] = b['chat']
+                if 'label' in b: DB['label'] = b['label']
                 if 'push_key' in b: DB['push_key'] = b['push_key']
                 if b.get('push_gone'): DB['push'].clear()
                 if b.get('expire'): DB['access'].clear()
@@ -74,6 +76,12 @@ class H(BaseHTTPRequestHandler):
                 me['pw'] = b['password']; return self.out(200, {'id': uid})
             if p.startswith('/auth/v1/logout'): return self.out(204)
             if p == '/functions/v1/chat': chat = uid, b
+            if p == '/functions/v1/etikett':
+                m, img = DB['label'], str(b.get('image', '')); DB['last'] = {'jpeg': img.startswith('/9j/'), 'len': len(img)}
+                if m in ('error', 'not_set_up') or m.startswith('limit'): return self.out({'error': 502, 'not_set_up': 503}.get(m, 429), {'code': m})
+                if m == 'unreadable': return self.out(200, {'readable': False})
+                v = {'kcal': 381, 'protein': 33, 'carbs': 37, 'sugar': 3.4, 'fat': 12.1, 'fiber': 5.1, 'salt': 0.58}
+                return self.out(200, {'readable': True, 'name': 'Testriegel', 'brand': 'Testmarke', 'unit': 'g', 'per100': {**v, **({'fat': None, 'salt': None} if m == 'gap' else {})}, 'portion': 55})
             row = DB['state'].get(uid)
             if p.startswith('/rest/v1/app_state'): return self.out(200, [{k: row[k] for k in (('rev', 'data') if 'data' in p else ('rev',))}] if row else [])
             if p == '/rest/v1/rpc/save_state':

@@ -58,6 +58,8 @@ Vanilla JavaScript als klassische Scripts (keine ES-Module), die sich **einen gl
 | `js/training.js` | Pläne, Zyklus, Vorschläge, laufendes Training, Verlauf, Auswertung, Fortschritt |
 | `js/ziele.js` | Tagesziele aus den Körperdaten (`calcGoals`), Bewertung der Tage, Hinweise, wenn ein Ziel nicht mehr passt |
 | `js/nutrition.js` | Ernährung, Suche, Scanner, Open Food Facts, Grundlebensmittel aus dem BLS, gemeinsame Produktliste (`sharedByEan`, `shareFood`), eigene Gerichte |
+| `js/rezepte.js` | Zutaten mit Allergenen und Nährwerten, 80 eigene Rezepte (`EP_DATA`). Die Zeile `const W` erzeugt `tools/make-rezepte.py` aus dem BLS |
+| `js/essensplan.js` | Essensplan: Rechnung (`EP`), Fragen, Seite (`viewMealPlan`), Weg ins Tagebuch (`epEat`, `epDue`), Nachziehen bei neuem Ziel (`epFollow`) |
 | `js/body.js` | Körpermaße und Gewicht (`bodyPanel`), Ansicht „Körper“ |
 | `js/fragen.js` | Die Fragen für einen Plan (`planAsks`), gemeinsam für Einstieg, „Neuer Plan“ und Trainingsprofil |
 | `js/profile.js` | Profilseite (`viewProfile`), Grunddaten (`about`, `setMe`), Trainingsprofil ändern |
@@ -76,7 +78,7 @@ Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.
 
 - `S` ist der gesamte Zustand. `S.ui` und `S.form` sind flüchtig und werden nicht gespeichert.
 - `render()` baut die Ansicht aus `VIEWS[S.view]` als HTML-Text komplett neu. Danach folgen Pausenleiste und Blätter (`#sheet`, `#entrysheet`). `#bridge`, `#datasheet` und `#termsheet` haben eigene Render-Funktionen.
-- **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `onTap()` (`main.js`). Namen mit `ob-`, `acc-`, `chat-` und `push-` gehen an `obAct`, `accAct`, `chatAct` und `pushAct`. Keine einzelnen Event-Listener.
+- **Klicks:** `data-act="…"` am Element, dazu ein `case` im großen `switch` in `onTap()` (`main.js`). Namen mit `ob-`, `acc-`, `chat-`, `push-` und `ep-` gehen an `obAct`, `accAct`, `chatAct`, `pushAct` und `epAct`. Keine einzelnen Event-Listener.
 - **Eingaben:** `data-bind="…"` und `data-f="feld"`, verarbeitet in `onBind()`. Beim Tippen kein `render()`, sonst verliert das Feld den Fokus. Dafür gibt es `saveSoon()`. Beim Verlassen eines Feldes auch nicht: Der Tipp auf den nächsten Knopf ginge verloren, weil es den Knopf dann nicht mehr gibt.
 - **Immer `esc()`** für Nutzereingaben und fremde Daten (Open Food Facts, Claude-Antworten) im HTML.
 - **Keine Befehle im HTML:** Die Content-Security-Policy im Kopf von `index.html` lässt nur Dateien aus der App laufen. Ein `onclick=` oder ein `<script>` mit Inhalt tut deshalb nichts. Eine neue fremde Adresse (Server, Schrift, Bild) muss dort eingetragen sein.
@@ -112,6 +114,7 @@ Dazu `data/bls.json` (Bundeslebensmittelschlüssel, erzeugt mit `tools/make-bls.
 | `active` | Laufendes Training oder `null`. `rest` ist die laufende Pause (nur über `setRest()` ändern), `lastAt` der Zeitpunkt des letzten Hakens, `away` längere Lücken, `tired` die beim Start müden Muskeln, `scale` die Anzeige des Plans, `free` ohne Plan, `out` heute Ausgelassenes. An der Übung: `hold` = halten statt steigern, `ok` = bestätigte Nachfragen, `ssSet` = im Training verbunden oder gelöst. Am Satz: `pre` = von der App aus dem Satz davor übernommen |
 | `nut` | `days` (Einträge, Wasser), `foods` (bekannte Produkte), `goals`. `goals.at` und `goals.was` merken sich, welches Ziel wann galt. `goals.none` = bewusst kein Ziel (Schwangerschaft, Stillen), `goals.body.own` = selbst eingetragene Werte, die App rechnet sie nie neu |
 | `nut.foods` | Bekannte Produkte. `source` ist `off`, `bls`, `shared` oder fehlt (selbst angelegt), `shared: true` heißt „von diesem Nutzer geteilt“. `orig` = Werte der Quelle vor eigenen Änderungen, `portions` = übliche Portionen, `parts` und `n` = eigenes Gericht. Kennungen: Barcode, `bls-…`, `atg-…` (Alltag), `m-…` (von Hand), `d…` (Gericht) |
+| `meals` | Essensplan `{v, ask, start, week, from, got, goal}` oder `{off}` = gelöscht, Aufbau am Anfang von `essensplan.js`. Gespeichert sind Antworten und Gerichte, nie Mengen: Die rechnet die App jedes Mal aus `goals()`. Was daraus gegessen ist, steht als normaler Eintrag im Tagebuch, mit `plan` = Platz im Tag (`F`, `M`, `A`, `S0`, `S1`) |
 | `body` | Messungen `{id, at, weight, waist, shoulders, chest, hips, glutes, armL, armR, legL, legR, neck, note}`, neueste zuerst, alle Werte optional |
 | `me` | Grunddaten `{name, sex, age, ageAt, height, target, wish}` und Merker (`lowAt`, `sound`, `intro`, `hide`, `claude`, `preg` = schwanger oder stillend, solange es kein Trainingsprofil gibt), alle optional. `ageAt` = wann das Alter eingetragen wurde, es wächst von allein mit. Alter, Größe und Geschlecht stehen auch in `nut.goals.body`, `setMe()` hält beide gleich. Der Name geht nie in einen Claude-Prompt |
 | `exinfo`, `exnotes`, `exset` | Pro Übung: geladene Erklärung, eigene Notiz `{name, text, at}`, Gewichtsschritt (`step`), eigene Gewichtsliste (`weights`), anderes Gerät als die übrigen Kabelübungen (`other`), Frage nach krummen Gewichten beantwortet (`asked`), kein Band als Hilfe (`noHelp`) oder Muskel einer eigenen Übung (`g`). Schlüssel ist `exSlug(name)` |
@@ -137,6 +140,7 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 - **Das Handy ist der Hauptspeicher.** Auf dem Server liegt pro Konto ein Datensatz mit dem Inhalt von `dataPayload()`, ohne `active`. Jede Speicherung läuft über `lsWrite()` und stößt dort mit `accChanged()` den Abgleich an, 4 Sekunden später.
 - `satzbuch.konto` enthält Anmeldung, `rev` (letzter bekannter Stand des Servers) und `hash` (Daten beim letzten gemeinsamen Stand). Weicht der Hash ab, gibt es Änderungen auf dem Handy. Der Server nimmt nur an, was auf seinem aktuellen `rev` aufbaut.
 - **Verzeichnis (`satzbuch.abgleich`, `syncIndex`):** ein Fingerabdruck je Eintrag vom letzten gemeinsamen Stand. Daran erkennt die App, wer etwas geändert oder gelöscht hat. Regel (`syncPick`): nur dort geändert → dort gilt, hier oder auf beiden geändert → dieses Handy gilt, auf einer Seite gelöscht und auf der anderen unverändert → weg. Ohne Verzeichnis bleibt alles stehen. Wasser von beiden Geräten zählt zusammen. Die letzten 42 Tage Ernährung werden je Eintrag verglichen, ältere als ganzer Tag.
+- **Essensplan (`meals`):** Eine Fassung vor 2.24.0 kennt ihn nicht und lädt den Stand ohne ihn hoch. Deshalb heißt „fehlt“ nie „gelöscht“: Das Handy mit dem Plan behält ihn und lädt ihn wieder hoch. Gelöscht wird mit `{off: Zeitpunkt}`.
 - **Solange ein Gerät noch eine Fassung vor 2.22.0 hat**, kennt es das Verzeichnis nicht: Gelöschtes kann dann wieder auftauchen, und Namen können zurückspringen.
 - Das Verzeichnis wird nur geschrieben, wenn die Daten wirklich auf dem Handy stehen (`syncMark`). Sonst sähe es bei vollem Speicher so aus, als hätte jemand alles gelöscht.
 - **Ein leerer Start leert nie das Konto.** Ließ sich der Speicher nicht lesen (`lsLost`) oder ist er bei angemeldetem Konto plötzlich leer (`accLost()`), holt die App zuerst den Stand vom Server (`lostBack()`). Bis dahin ist `ACC.lost` gesetzt, und nichts geht hoch.
@@ -167,6 +171,13 @@ Die Intensität wird immer als **RPE** gespeichert. Bei `plan.scale === 'rir'` r
 - Der Verlauf liegt nur auf dem Handy (`satzbuch.chat`), nicht im Backup und nicht im Konto. Beim Abmelden wird er gelöscht.
 - Grenzen pro Tag stehen in `server/schema_chat.sql`. Regeln für die Antworten stehen im Text `RULES` auf dem Server, dafür braucht es kein App-Update.
 - Testen ohne Kosten: `tools/testserver.py` mit `chat:true`.
+
+### Nährwerttabelle vom Foto
+- Weg: `readLabel` → `labelPhoto` (`js/nutrition.js`, verkleinert auf 1600 px) → Edge Function `etikett` (`server/functions/etikett/index.ts`) → kleines Modell von Anthropic. Zurück kommen nur Werte, die der Server auf mögliche Bereiche prüft. Einrichten: `server/ANLEITUNG.md`, Abschnitt 10.
+- Sichtbar nur mit `label: true` in `SERVER` und angemeldet (`labelOn`). Ohne den Schalter bleibt der alte Weg über den eigenen Claude-Chat.
+- Vor dem ersten Foto erklärt die App einmal, wohin es geht (`S.me.label`). Ändert sich das, auch `viewPrivacy()` anpassen.
+- Das Foto wird nirgends gespeichert, gezählt wird nur die Zahl pro Tag (`server/schema_etikett.sql`).
+- Die Werte landen nur im Formular. Gespeichert wird erst, wenn man sie bestätigt.
 
 ### Service Worker
 
@@ -206,6 +217,8 @@ Alles dazu steht in [docs/regeln.md](docs/regeln.md), mit Quellen und wie sicher
 - Tage und Wochen über den Kalender rechnen, nie mit festen 24 Stunden.
 - Kein Kalorienziel unter 18, in der Schwangerschaft und beim Stillen (`noCalc()`). Eigene Werte gehen bei Erwachsenen trotzdem, und die App ändert sie nie. Kein Abnehmen bei Untergewicht.
 - Kein Hyrox-Plan in der Schwangerschaft und beim Stillen (`careStop()`), die App bietet stattdessen „Gesund und fit“ an.
+- Der Essensplan nimmt sein Ziel nur aus `goals()`, und Ziele ändern sich nur über `setGoals()`. Sonst läuft beides auseinander.
+- Neue Zutat im Essensplan heißt zuerst: Allergene und Unverträglichkeiten eintragen. Ein Fehler dort landet bei jemandem mit Allergie auf dem Teller.
 - Neue Übung heißt auch: Anleitung, Belastung, Geräteangabe, Bild und Video und oft ein deutscher Satz dazu.
 - In Texten nur versprechen, was belegt ist, und bei Gesundheitsfragen immer auf Arzt oder Beratungsstelle verweisen.
 
@@ -284,6 +297,7 @@ git config user.email audavo@users.noreply.github.com
 | 2.23.0 | v34 | Zu jeder Übung ein eigenes Video, die Farbe der Muskeln ist wählbar (Blau oder Rot). Hilfsband bei Klimmzügen und Dips richtig verstanden, egal wie die Übung heißt. Schutz vor Datenverlust: kaputter oder leerer Speicher löscht nie das Konto, der Server hebt die letzten fünf Stände auf. Backup und Konto werden beim Laden geprüft. Kein Kalorienziel und kein Hyrox-Plan in der Schwangerschaft, Kalorien werden nie zu weit gesenkt, klare Meldungen beim Teilen von Produkten. Die Auswertung begründet den nächsten Vorschlag aus Sicht von heute (`laterWhy`) |
 | 2.23.1 | v35 | Das allererste Öffnen geht schneller: Alle Skripte laden gleichzeitig (`defer`) |
 | 2.23.2 | v36 | Kopfzeile und untere Leiste bleiben beim Scrollen immer an ihrem Platz: Es scrollt nur noch der Kasten dazwischen, nicht mehr das Dokument. Ein Tipp auf die Kopfzeile führt nach oben |
+| 2.24.0 | v37 | Essensplan für eine Woche, der am Kalorienziel hängt und bei einem neuen Ziel von allein nachzieht: mit Allergien, Unverträglichkeiten und Abneigungen, 80 eigenen Rezepten, Einkaufsliste und einem Tipp ins Tagebuch. Vorbereitet, noch ausgeschaltet: Findet der Barcode nichts, fotografiert man die Nährwerttabelle, und die Werte stehen im Formular. Gelesen wird über den eigenen Server, niemand braucht ein Konto bei Claude |
 
 ## Offene Punkte
 

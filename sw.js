@@ -2,10 +2,10 @@
    Each version is cached as one complete set, so old and new files never mix.
    A new version is loaded fresh from the network (bypassing the HTTP cache) and
    the page reloads once when it takes over. */
-const CACHE = 'satzbuch-v36';
+const CACHE = 'satzbuch-v37';
 const PICS = 'satzbuch-bilder-1', PICS_MAX = 260; // Übungsbilder und Videos (js/bilder.js): eigener Speicher, bleibt bei neuen Fassungen erhalten
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/anfang.js', 'js/core.js', 'js/pruefen.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/bilder.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
+  './', 'index.html', 'styles.css', 'guides.js', 'catalog.js', 'js/anfang.js', 'js/core.js', 'js/pruefen.js', 'js/planrules.js', 'js/load.js', 'js/figure.js', 'js/bilder.js', 'js/training.js', 'js/ziele.js', 'js/nutrition.js', 'js/rezepte.js', 'js/essensplan.js', 'js/body.js', 'js/fragen.js', 'js/profile.js', 'js/onboard.js', 'js/account.js', 'js/chat.js', 'js/begriffe.js', 'js/home.js', 'js/nav.js', 'js/push.js', 'js/main.js',
   'vendor/zxing.min.js', 'data/bls.json', 'data/alltag.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];

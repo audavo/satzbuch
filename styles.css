@@ -1193,3 +1193,58 @@ html:not([data-size]) .ex-head h3 { hyphens: manual; -webkit-hyphens: manual; }
 .mus-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 @media (max-width: 374px) { .ex-head .pic { width: 72px; height: 54px; } }
 @media (max-width: 345px) { .day-row .pic, .ex-head .pic { width: 64px; height: 48px; } }
+
+/* ---------- Essensplan (js/essensplan.js) ---------- */
+.seg.ep-four { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.6fr); }
+.ep-goal { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.ep-goal p { min-width: 0; }
+.ep-goal .link { flex: none; min-height: 44px; }
+.day-chips.ep-days { gap: 0; }
+.day-chips.ep-days button { padding-inline: 0; min-width: 44px; }
+.day-chips.ep-days button:first-child { padding-inline: 7px; }
+@media (max-width: 345px) { .day-chips.ep-days button { min-width: 36px; } }
+.ep-h { font-size: 1.35rem; }
+.ep-big b { font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; line-height: 1; }
+.panel.ep-meal { padding: 0; gap: 0; }
+.ep-open { display: grid; gap: 3px; width: 100%; padding: 14px 14px 12px; border: 0; background: none; text-align: left; }
+.ep-open strong { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1.2; }
+.ep-when { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; font-size: 0.85rem; color: var(--muted); }
+.ep-when b { font-weight: 600; color: var(--accent-text); }
+.ep-vals { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ep-vals svg, .ep-ing svg { flex: none; transform: rotate(90deg); }
+[aria-expanded="true"] > .ep-vals svg, .ep-ing[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.ep-in, .ep-swap { display: grid; gap: 12px; padding: 0 14px 14px; }
+.ep-list, .ep-steps { list-style: none; margin: 0; padding: 0; }
+.ep-list li { border-top: 1px solid var(--line); }
+.ep-list li:last-child { border-bottom: 1px solid var(--line); }
+.ep-ing { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; text-align: left; }
+.ep-ing span:first-child { flex: 1; min-width: 0; }
+.ep-ing .num { color: var(--muted); white-space: nowrap; }
+.ep-ing svg { color: var(--accent-text); }
+.ep-other { display: grid; gap: 8px; padding: 2px 0 14px; }
+.ep-steps { display: grid; gap: 10px; counter-reset: ep; }
+.ep-steps li { position: relative; padding-left: 34px; counter-increment: ep; }
+.ep-steps li::before { content: counter(ep); position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 0.8rem; font-weight: 700; }
+.ep-in .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.ep-btns { display: flex; gap: 8px; padding: 0 14px 14px; }
+.ep-btns .btn { flex: 1; min-width: 0; padding-inline: 8px; }
+.ep-btns .btn[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--good-fg); }
+.ep-hint { padding: 10px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--warn) 6%, var(--surface)); }
+.ep-hint b { color: var(--warn); }
+.panel.ep-wday { width: 100%; gap: 5px; text-align: left; }
+.ep-wday strong { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+.ep-line { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); gap: 10px; line-height: 1.35; }
+.ep-tick { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 0; border-top: 1px solid var(--line); }
+.week-label + .ep-tick { border-top: 0; margin-top: 2px; }
+.ep-tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.ep-tick span:nth-child(2) { flex: 1; min-width: 0; }
+.ep-tick small { display: block; color: var(--warn); font-size: 0.8rem; line-height: 1.35; }
+.ep-tick .num { color: var(--muted); white-space: nowrap; }
+.ep-tick input:checked ~ span { color: var(--muted); text-decoration: line-through; }
+.ep-ans { padding-block: 8px; }
+.ep-ans > span { flex: 1; min-width: 0; display: grid; }
+.ep-ans small { white-space: normal; line-height: 1.4; }
+.ep-due { display: flex; align-items: center; gap: 10px; }
+.ep-due .food-main { flex: 1; }
+.ep-due .btn { flex: none; }
+.ep-foot { display: grid; gap: 8px; }

@@ -233,7 +233,7 @@ const RPE_OPTS = ['', '5', '6', '7', '8', '9', '10'];
 const S = {
   profile: null, plans: [], sel: null, workouts: [], active: null,
   nut: { days: {}, foods: {}, goals: null },
-  exinfo: {}, exnotes: {}, exset: {}, body: [], me: {},
+  exinfo: {}, exnotes: {}, exset: {}, body: [], me: {}, meals: null,
   view: 'training',
   form: { type: 'bodybuilding', goal: 'muskel', level: '', did: '', pause: '', tech: '', days: '3', minutes: '60', equipment: 'gym', gear: [], khMax: '', focus: [], sports: [], run: '', bestD: '10000', best: '', hclass: '', eventAt: '', extra: '', care: [], ab: false, event: '', limits: '', notes: '', importText: '' },
   ui: { tab: 'new', edit: false, confirm: null, openHist: null, openDays: {}, progEx: null, newEx: '', nutDate: dayKey(Date.now()), nutView: 'tag', nutWeek: weekStart(Date.now()), nutMonth: null, nutAdd: null, goalEdit: false, goalDraft: null, foodQuery: '' },
@@ -249,7 +249,7 @@ function setRest(v) { restT = v; if (S.active) { if (v) S.active.rest = v; else 
 /* ---------- storage: everything stays on this device ---------- */
 const LS_KEY = 'satzbuch.v1';
 const DATA_REV = 1; // Stand der gespeicherten Daten, siehe migrateData()
-function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me }; }
+function dataPayload() { return { rev: DATA_REV, profile: S.profile, plans: S.plans, sel: S.sel, workouts: S.workouts, active: S.active, nut: S.nut, exinfo: S.exinfo, exnotes: S.exnotes, exset: S.exset, body: S.body, me: S.me, meals: S.meals || undefined }; }
 let lsLast = null; // was dieses Fenster zuletzt gelesen oder geschrieben hat
 let lsLost = ''; // beim letzten Lesen: '' = Daten da, 'weg' = nichts gespeichert, 'defekt' = nicht lesbar. Wichtig fürs Konto (accBoot): Ein leerer Start darf es nie leeren
 function lsRead() {
@@ -346,6 +346,7 @@ function applyData(d) {
   S.body = Array.isArray(d.body) ? d.body.filter((e) => e && e.at).slice() : [];
   S.body.sort((a, b) => b.at - a.at);
   S.me = d.me && typeof d.me === 'object' ? d.me : {};
+  S.meals = d.meals || null;
 }
 function sortWorkouts() { S.workouts.sort((a, b) => b.startedAt - a.startedAt); }
 

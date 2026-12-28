@@ -1946,7 +1946,7 @@ function deloadNote(p) {
   if (before && pos.week === 1 && (weekRir(p, before.weeks, pos.cycle - 1) || {}).deload && !S.workouts.some((w) => w.planId === p.id && w.startedAt >= start)) return box(`Zyklus ${pos.cycle} beginnt`, 'Ab jetzt trainierst du wieder normal und steigerst dich Woche für Woche.');
   return '';
 }
-const flash = () => { const f = S.ui.flash; S.ui.flash = null; if (f) say(f); return f ? `<p class="flash" role="status">${esc(f)}</p>` : ''; };
+const flash = () => { const f = [S.ui.flash, S.ui.epNote].filter(Boolean).join(' '); S.ui.flash = S.ui.epNote = null; if (f) say(f); return f ? `<p class="flash" role="status">${esc(f)}</p>` : ''; };
 
 /* ---------- views ---------- */
 function startChoices() {

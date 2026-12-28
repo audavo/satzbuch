@@ -1,8 +1,8 @@
 /* Satzbuch main: rendering, navigation, rest timer, event handling, backup, boot. */
 'use strict';
 
-const APP_VERSION = '2.23.2';
-const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, mitteilungen: viewPush, datenschutz: viewPrivacy, quellen: viewSources, installieren: viewInstall };
+const APP_VERSION = '2.24.0';
+const VIEWS = { start: viewStart, training: viewTraining, plan: viewPlan, ernaehrung: viewNutrition, essensplan: viewMealPlan, verlauf: viewHistory, begriffe: viewTerms, fortschritt: viewProgress, erstellen: viewCreate, auswertung: viewFeedback, koerper: viewBody, uebung: viewExercise, muskeln: viewMuscles, erholung: viewRecovery, profil: viewProfile, chat: viewChat, konto: viewAccount, mitteilungen: viewPush, datenschutz: viewPrivacy, quellen: viewSources, installieren: viewInstall };
 /* Lässt sich mit den Daten jede Seite bauen? Nur zur Probe nach dem Laden eines Backups, angezeigt wird nichts */
 function viewsOk() {
   const ui = S.ui, view = S.view, sel = S.sel; S.ui = Object.assign({}, ui, { ob: null });
@@ -17,7 +17,7 @@ function render() {
   // Ohne Konto und ohne Daten gibt es nur Begrüßung, Anmeldung und Datenschutz
   const gate = accGate() && !(S.ui.ob && S.ui.ob.test), form = gate && GATE_VIEWS.includes(S.view);
   const fn = gate && !form ? viewGate : S.ui.ob && !form ? viewOnboard : VIEWS[S.view] || viewStart;
-  document.body.classList.toggle('ob-on', (gate || !!S.ui.ob) && !form);
+  document.body.classList.toggle('ob-on', (gate || !!S.ui.ob || epAsking()) && !form);
   document.body.classList.toggle('gate-on', form); document.body.classList.toggle('train-on', !!S.active); // Platz für die Pausenleiste
   const at = focusHold(app);
   app.innerHTML = fn(); app.dataset.view = fn === viewOnboard ? 'einstieg' : fn === viewGate ? 'willkommen' : S.view;
@@ -469,7 +469,12 @@ function onTap(ev) {
     case 'scan-cancel': stopLiveScan(); if (S.ui.nutAdd) { S.ui.nutAdd.step = nutHome(S.ui.nutAdd); render(); } break;
     case 'scan-manual': { stopLiveScan(); const na = S.ui.nutAdd; if (!na) break; na.step = 'scan-fail'; na.error = null; render(); const el = document.getElementById('ean-in'); if (el) el.focus(); break; }
     case 'scan-photo': { stopLiveScan(); const inp = $('#file-barcode'); inp.value = ''; inp.click(); break; }
-    case 'label-photo': readLabel(true); break;
+    case 'label-photo': {
+      const na = S.ui.nutAdd; if (!na) break; if (!labelOn()) { readLabel(true); break; }
+      if (!S.me.label && !ds.yes) { na.labelAsk = 'Zum Ablesen geht dein Foto über unseren Server an Claude, eine KI der Firma Anthropic in den USA. Wir speichern es nicht. Fotografier bitte nur die Packung.'; render(); showErr('.add-panel .w-ask'); break; }
+      if (ds.yes) { S.me.label = Date.now(); na.labelAsk = ''; save(); render(); } // nur beim ersten Mal
+      const inp = $('#file-label'); inp.value = ''; inp.click(); break;
+    }
     case 'meal-photo': estimateMeal(true); break;
     case 'ean-lookup': handleEan(S.ui.nutAdd && S.ui.nutAdd.eanInput, true); break;
     case 'barcode-ai': readBarcodeAI(); break;
@@ -592,7 +597,7 @@ function onTap(ev) {
     case 'train-save': if (trainSave()) { guardGoal(); save(); } render(); scrollToOpen('.train-form .err'); break;
     case 'goal-fresh': case 'goal-keep': case 'goal-later': case 'goal-same': case 'goal-shift': case 'goal-seen': case 'low-seen': goalAct(a, ds); break;
     case 'goal-weigh': bodyOpen(null); go('koerper'); scrollToOpen('.body-form'); break;
-    case 'goal-edit': closeForms(); S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); break;
+    case 'goal-edit': closeForms(); S.ui.goalDraft = initGoalDraft(); S.ui.goalEdit = true; render(); scrollToOpen('.goal-form'); break;
     case 'goal-cancel': S.ui.goalEdit = false; render(); break;
     case 'goal-save': if (goalSave(ds.yes === '1')) save(); render(); scrollToOpen('.goal-form .err'); if (S.ui.goalEdit) showErr('.goal-form .w-ask'); break;
     /* history & feedback */
@@ -664,7 +669,7 @@ function onTap(ev) {
     case 'lost-save': { const b = brokenRead(); if (!b) break; S.ui.data = { msg: null, err: false, pending: null, at: 'backup' }; renderData(); giveFile(b.text, `satzbuch-unlesbar-${dayKey(b.at)}.txt`, 'text/plain', 'Unlesbare Daten'); break; }
     case 'lost-ask': if (S.ui.data) { S.ui.data.drop = ds.val === '1'; renderData(); } break;
     case 'lost-drop': brokenDrop(); lostWarn(); if (S.ui.data) { S.ui.data.drop = false; renderData(); } break;
-    default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds); else if (a.startsWith('chat-')) chatAct(a, ds); else if (a.startsWith('push-')) pushAct(a, ds);
+    default: if (a.startsWith('ob-')) obAct(a, ds); else if (a.startsWith('acc-')) accAct(a, ds); else if (a.startsWith('chat-')) chatAct(a, ds); else if (a.startsWith('push-')) pushAct(a, ds); else if (a.startsWith('ep-')) epAct(a, ds);
   }
 }
 
@@ -737,6 +742,7 @@ function onBind(ev) {
   else if (kind === 'histq' || kind === 'histm') { S.ui.hq = Object.assign({}, S.ui.hq, { [kind === 'histq' ? 'q' : 'm']: v }); S.ui.openHist = null; const o = document.getElementById('hist-list'); if (o) o.innerHTML = histList(); }
   else if (kind === 'form') { S.form[ds.f] = v; S.ui.formDirty = true; if (ev.type === 'change') askCheck(S.form, ds.f); }
   else if (kind === 'push') pushBind(ds.f, v);
+  else if (kind === 'ep') epBind(ds.f, v, ds);
   else if (kind === 'obf') obAskBind(ds.f, v, ev.type === 'change');
   else if (kind === 'nutf') { if (S.ui.nutAdd) S.ui.nutAdd[ds.f] = v; }
   else if (kind === 'bridge') { if (bridgeJob) { bridgeJob.answer = v; claudeKeep(); } }
@@ -1060,7 +1066,7 @@ function dayTurn() {
   const k = dayKey(Date.now()); if (k === shownDay || S.ui.entry || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) return;
   if (S.ui.nutDate === shownDay) S.ui.nutDate = k;
   shownDay = k; if (!S.ui.edit) pickPlan(); renderHead();
-  if (S.view === 'start' || S.view === 'ernaehrung' || (S.view === 'training' && !S.active)) render();
+  if (S.view === 'start' || S.view === 'ernaehrung' || S.view === 'essensplan' || (S.view === 'training' && !S.active)) render();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { dayTurn(); if (themeNow() === 'auto') setTheme('auto'); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.active) requestWake(); });
